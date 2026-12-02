@@ -12,10 +12,11 @@ import com.brandon.nightsky.processing.SkyHunt;
 
 /**
  * Sky Hunt's pictures (3.4), drawn: each set's emblem, a card's face (its snapshot when caught, the emblem as a
- * silhouette with a question mark when not), and the badges as round patches.
+ * silhouette with a question mark when not; a Moon phase's card shows the Moon in that phase), and the badges as round
+ * patches.
  */
 final class HuntArt {
-    static final int GOLD = 0xFFFFD54F, DARK = 0xFF0B1016, EDGE = 0xFF37474F;
+    static final int GOLD = 0xFFFFD54F, DARK = 0xFF0B1016, EDGE = 0xFF37474F, UNLIT = 0xFF19222A;
 
     private HuntArt() {}
 
@@ -45,8 +46,16 @@ final class HuntArt {
         }
     }
 
-    /** A card's face, {@code px} square: its snapshot (caught), or its set's emblem dimmed with a question mark. */
+    /** A card's face, {@code px} square, a Moon phase as northern skies show it. */
     static Bitmap card(SkyHunt.Card c, boolean caught, boolean locked, Bitmap snap, int px) {
+        return card(c, caught, locked, snap, px, false);
+    }
+
+    /**
+     * A card's face, {@code px} square: its snapshot (caught), or its set's emblem dimmed with a question mark (a Moon
+     * phase's card: the Moon in that phase, lit on the left while waxing if {@code south}ern skies).
+     */
+    static Bitmap card(SkyHunt.Card c, boolean caught, boolean locked, Bitmap snap, int px, boolean south) {
         // (no alpha: half the memory, a whole collection of them on one page; the corners are the page's black)
         Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.RGB_565);
         Canvas cv = new Canvas(b);
@@ -66,7 +75,11 @@ final class HuntArt {
             cv.drawBitmap(snap, src, all, p);
             cv.restore();
         } else {
-            emblem(cv, shape(c.set), px / 2f, px * 0.44f, px * 0.3f, caught ? GOLD : 0xFF455A64, caught ? DARK : DARK, p);
+            if (c.set == SkyHunt.Set.PHASES) {
+                phase(cv, c.id, px / 2f, px * 0.44f, px * 0.28f, caught ? GOLD : 0xFF455A64, caught ? 0xFF2A2716 : UNLIT, south, p);
+            } else {
+                emblem(cv, shape(c.set), px / 2f, px * 0.44f, px * 0.3f, caught ? GOLD : 0xFF455A64, DARK, p);
+            }
             if (!caught) {
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(0xFF90A4AE);
@@ -108,6 +121,46 @@ final class HuntArt {
         cv.drawCircle(c, c, r - px * 0.1f, p);
         emblem(cv, g.shape, c, c, px * 0.24f, earned ? col : 0xFF546E7A, earned ? 0xFF1B1B1B : 0xFF151A1F, p);
         return b;
+    }
+
+    /** How much of the Moon a phase card shows lit: 1/4 a crescent, 1/2 a quarter, 3/4 gibbous, all of it full. */
+    static double litShare(String phaseId) {
+        if (phaseId.endsWith("crescent")) return 0.25;
+        if (phaseId.endsWith("quarter")) return 0.5;
+        if (phaseId.endsWith("gibbous")) return 0.75;
+        return 1;
+    }
+
+    /** Whether a phase card's Moon is waxing (growing: lit on the right in northern skies). */
+    static boolean waxing(String phaseId) {
+        return phaseId.startsWith("phase:waxing") || phaseId.equals("phase:first-quarter");
+    }
+
+    /**
+     * The Moon in a phase card's phase, {@code r} across from (cx, cy): the dark disk in {@code unlit}, the lit part in
+     * {@code col}, bounded by the limb and the terminator (a half-ellipse |1 - 2k| r across, for a share k lit).
+     */
+    static void phase(Canvas cv, String phaseId, float cx, float cy, float r, int col, int unlit, boolean south, Paint p) {
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(unlit);
+        cv.drawCircle(cx, cy, r, p);
+        double k = litShare(phaseId);
+        Path lit = new Path();
+        lit.addCircle(cx, cy, r, Path.Direction.CW);
+        if (k < 1) {
+            boolean right = waxing(phaseId) != south;
+            Path half = new Path();
+            half.addRect(right ? cx : cx - r - 1, cy - r - 1, right ? cx + r + 1 : cx, cy + r + 1, Path.Direction.CW);
+            lit.op(half, Path.Op.INTERSECT);
+            float a = (float) Math.abs(1 - 2 * k) * r;
+            if (a > 0.5f) {
+                Path term = new Path();
+                term.addOval(new RectF(cx - a, cy - r, cx + a, cy + r), Path.Direction.CW);
+                lit.op(term, k < 0.5 ? Path.Op.DIFFERENCE : Path.Op.UNION);
+            }
+        }
+        p.setColor(col);
+        cv.drawPath(lit, p);
     }
 
     /** A 5-pointed (or n-pointed) star round (cx, cy). */

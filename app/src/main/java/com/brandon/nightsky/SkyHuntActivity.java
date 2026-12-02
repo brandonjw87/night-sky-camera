@@ -68,8 +68,10 @@ public final class SkyHuntActivity extends Activity {
     final Map<String, LinearLayout> cells = new HashMap<String, LinearLayout>();
     final Map<String, TextView> cellWords = new HashMap<String, TextView>();
     final List<LinearLayout> missionRows = new ArrayList<LinearLayout>();
-    /** The faces drawn on the worker: each caught card's by its id, each set's silhouette by {@link #silhouetteKey}. */
+    /** The faces drawn on the worker: each caught card's by its id, the silhouettes by {@link #silhouetteKey}. */
     Map<String, Bitmap> faces = new HashMap<String, Bitmap>();
+    /** Southern skies: the Moon's phases drawn lit on the other side. */
+    boolean south;
     TextView rankText, pointsText, countText;
     boolean filled;
 
@@ -127,7 +129,8 @@ public final class SkyHuntActivity extends Activity {
                 }
                 if (d != null && Hunt.tonight(ctx, h, p, passes, now)) Hunt.save(ctx, h);
                 final Map<String, String> hs = d != null ? hints(ctx, d, h, p, passes, now) : new HashMap<String, String>();
-                final Map<String, Bitmap> fs = d != null ? faces(ctx, d, h, faceSize()) : new HashMap<String, Bitmap>();
+                final boolean sth = p != null && p.latDeg < 0;
+                final Map<String, Bitmap> fs = d != null ? faces(ctx, d, h, faceSize(), sth) : new HashMap<String, Bitmap>();
                 main.post(new Runnable() {
                     @Override
                     public void run() {
@@ -136,6 +139,7 @@ public final class SkyHuntActivity extends Activity {
                         hunt = h;
                         hints = hs;
                         faces = fs;
+                        south = sth;
                         fill();
                     }
                 });
@@ -375,25 +379,27 @@ public final class SkyHuntActivity extends Activity {
         return Math.min(FACE_MAX, (getResources().getDisplayMetrics().widthPixels - dp(44)) / PER_ROW);
     }
 
-    static String silhouetteKey(SkyHunt.Set set) {
-        return "set:" + set.name();
+    /** Which silhouette a card still out there shows: its set's (one for the whole set), or a Moon phase's own. */
+    static String silhouetteKey(SkyHunt.Card c) {
+        return c.set == SkyHunt.Set.PHASES ? "sil:" + c.id : "set:" + c.set.name();
     }
 
     /**
-     * On the worker: every caught card's face (its snapshot read from its file) and one silhouette for each set, so a
-     * long collection doesn't hold up the page. Short of memory, the rest are drawn as the page is made.
+     * On the worker: every caught card's face (its snapshot read from its file) and the silhouettes (one for each set,
+     * each Moon phase its own), so a long collection doesn't hold up the page. Short of memory, the rest are drawn as
+     * the page is made.
      */
-    static Map<String, Bitmap> faces(Context ctx, SkyHunt.Deck d, SkyHunt h, int face) {
+    static Map<String, Bitmap> faces(Context ctx, SkyHunt.Deck d, SkyHunt h, int face, boolean south) {
         Map<String, Bitmap> fs = new HashMap<String, Bitmap>();
         try {
             for (SkyHunt.Card c : d.cards) {
                 SkyHunt.Caught k = h.caught.get(c.id);
                 if (k != null) {
                     Bitmap snap = Hunt.snap(ctx, k, face);
-                    fs.put(c.id, HuntArt.card(c, true, k.locked, snap, face));
+                    fs.put(c.id, HuntArt.card(c, true, k.locked, snap, face, south));
                     if (snap != null) snap.recycle();
-                } else if (!fs.containsKey(silhouetteKey(c.set))) {
-                    fs.put(silhouetteKey(c.set), HuntArt.card(c, false, false, null, face));
+                } else if (!fs.containsKey(silhouetteKey(c))) {
+                    fs.put(silhouetteKey(c), HuntArt.card(c, false, false, null, face, south));
                 }
             }
         } catch (OutOfMemoryError e) {
@@ -417,11 +423,11 @@ public final class SkyHuntActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setAdjustViewBounds(true);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Bitmap b = faces.get(k != null ? c.id : silhouetteKey(c.set));
+        Bitmap b = faces.get(k != null ? c.id : silhouetteKey(c));
         if (b == null) {
             // not drawn on the worker (caught since, or short of memory there)
-            b = k != null ? HuntArt.card(c, true, k.locked, Hunt.snap(this, k, face), face) : HuntArt.card(c, false, false, null, face);
-            if (k == null) faces.put(silhouetteKey(c.set), b);
+            b = k != null ? HuntArt.card(c, true, k.locked, Hunt.snap(this, k, face), face, south) : HuntArt.card(c, false, false, null, face, south);
+            if (k == null) faces.put(silhouetteKey(c), b);
         }
         iv.setImageBitmap(b);
         l.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -479,7 +485,7 @@ public final class SkyHuntActivity extends Activity {
         LinearLayout box = card();
         int side = Math.min(getResources().getDisplayMetrics().widthPixels - dp(80), dp(300));
         ImageView iv = new ImageView(this);
-        iv.setImageBitmap(HuntArt.card(c, true, k.locked, Hunt.snap(this, k, Hunt.SNAP), side));
+        iv.setImageBitmap(HuntArt.card(c, true, k.locked, Hunt.snap(this, k, Hunt.SNAP), side, south));
         box.addView(iv, new LinearLayout.LayoutParams(side, side));
         box.addView(text(SkyWindowActivity.cap(c.title()), 22, GOLD, true), gap(10));
         if (!c.about.isEmpty() && c.set != SkyHunt.Set.CONSTELLATIONS && c.set != SkyHunt.Set.SOLAR) {

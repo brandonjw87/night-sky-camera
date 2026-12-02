@@ -254,7 +254,7 @@ A collecting game in the Sky Window. Tap **Open Sky Hunt** on the main screen (u
    earns a bonus and starts a streak; each night in a row adds more.
 4. **The collection** shows your rank (nine of them, from Stargazer to Galactic Legend), tonight's missions with
    **Find**, the 16 badges, and all 242 cards set by set. A card still out there is a silhouette that says when it's
-   up; tap it and the Sky Window turns you to it. Tap a caught card for its snapshot and when you caught it.
+   up (a Moon phase's shows the Moon in that phase); tap it and the Sky Window turns you to it. Tap a caught card for its snapshot and when you caught it.
 
 Nothing counts below the horizon, in time travel, or near the Sun. By day only the Moon can be caught.
 

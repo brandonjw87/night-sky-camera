@@ -555,8 +555,30 @@ public class Window {
         TextView cw = hs.cellWords.get(id);
         check("the collection: the card caught, with its day", cw != null && cw.getText().toString().startsWith("Caught"), cw == null ? "no card" : cw.getText().toString());
         check("tonight's missions listed", hs.missionRows.size() == 3, hs.missionRows.size() + " rows");
-        check("the faces drawn on the worker: the card caught and each set's silhouette", hs.faces.containsKey(id)
-                && hs.faces.size() == a.hunt.caught.size() + SkyHunt.Set.values().length, hs.faces.size() + " faces");
+        java.util.Set<String> wanted = new java.util.HashSet<String>();
+        for (SkyHunt.Card c : hs.deck.cards) wanted.add(a.hunt.caught.containsKey(c.id) ? c.id : SkyHuntActivity.silhouetteKey(c));
+        check("the faces drawn on the worker: each card caught, each set's silhouette, each Moon phase's own", hs.faces.containsKey(id)
+                && hs.faces.keySet().equals(wanted), hs.faces.size() + " faces, " + wanted.size() + " wanted");
+        // the Moon's phases still out there, each drawn as it looks: how much is lit, and on which side
+        StringBuilder ph = new StringBuilder();
+        boolean phOk = true;
+        int phN = 0;
+        for (SkyHunt.Card c : hs.deck.cards) {
+            if (c.set != SkyHunt.Set.PHASES || a.hunt.caught.containsKey(c.id)) continue;
+            Bitmap pf = hs.faces.get(SkyHuntActivity.silhouetteKey(c));
+            if (pf == null) {
+                phOk = false;
+                ph.append(c.id).append(" not drawn; ");
+                continue;
+            }
+            double[] m = litShareAndSide(pf);
+            double share = HuntArt.litShare(c.id);
+            boolean right = HuntArt.waxing(c.id) != hs.south;
+            phOk &= Math.abs(m[0] - share) < 0.07 && (share >= 1 ? Math.abs(m[1]) < 0.05 : right ? m[1] > 0.1 : m[1] < -0.1);
+            phN++;
+            ph.append(String.format(Locale.US, "%s %.2f lit, %+.2f; ", c.id.substring(6), m[0], m[1]));
+        }
+        check("each Moon phase still out there drawn as it looks (how much lit, which side)", phOk && phN > 0, ph.toString());
         check("the rank and the points", hs.pointsText != null && hs.pointsText.getText().toString().startsWith(a.hunt.points + " points"),
                 hs.pointsText == null ? "" : hs.rankText.getText() + " · " + hs.pointsText.getText());
         int hinted = 0;
@@ -578,6 +600,26 @@ public class Window {
 
     // ------------------------------------------------------------------------------------------------
     // the phone in a hand
+
+    /** A phase card's Moon (the disk HuntArt draws there): the share of it lit, and the lit part's middle across, in radii. */
+    static double[] litShareAndSide(Bitmap f) {
+        int px = f.getWidth();
+        double cx = px / 2.0, cy = px * 0.44, r = px * 0.28;
+        int all = 0, lit = 0;
+        double sx = 0;
+        for (int y = (int) (cy - r); y <= (int) (cy + r) + 1; y++) {
+            for (int x = (int) (cx - r); x <= (int) (cx + r) + 1; x++) {
+                double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+                if (dx * dx + dy * dy > (r - 0.5) * (r - 0.5)) continue;
+                all++;
+                if (((f.getPixel(x, y) >> 8) & 0xFF) >= 60) {
+                    lit++;
+                    sx += dx;
+                }
+            }
+        }
+        return new double[] {all == 0 ? 0 : (double) lit / all, lit == 0 ? 0 : sx / lit / r};
+    }
 
     static double[] enu(double azDeg, double altDeg) {
         double az = Math.toRadians(azDeg), h = Math.toRadians(altDeg);

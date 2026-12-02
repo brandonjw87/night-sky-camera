@@ -27,7 +27,8 @@ the catch, and three new missions every night. Plus a steadier Moonshot.
     space station. **Double when the star lock checks the catch** (after dark, once the labels have locked onto the
     stars): the card gets a ★. A card caught without the lock earns the rest when it's caught again with it.
   - **The Moon in every phase.** Catching the Moon gives its phase's card too, and the Moon counts again in each new
-    phase. All seven earn the **Moon Phases** badge.
+    phase. Each phase's card shows the Moon in that phase until it's caught ("The Moon is like this now" when it is).
+    All seven earn the **Moon Phases** badge.
   - **Nine ranks:** Stargazer, Sky Scout (100 points), Star Navigator (300), Space Cadet (600), Astronomer (1,000),
     Mission Specialist (1,600), Flight Commander (2,500), Mission Commander (4,000) and Galactic Legend (6,000).
   - **16 badges:** First Catch, Planet Parade (the five planets you can see), Ice Giants (Uranus and Neptune), Moon
@@ -96,7 +97,8 @@ All off the device: nothing in 3.4 has run on a Pixel yet.
   simulated nights were not run again: 3.4 doesn't touch the night photos.
 - A robot phone (a simulated Pixel 10 Pro XL) played **Sky Hunt** in the real Sky Window under a simulated sky: it
   made tonight's missions, held Jupiter in the middle until it was caught with the stars' check (double points, the
-  buzz, the banner, the snapshot), caught a mission and went up a rank, then opened the collection and a card. 63
+  buzz, the banner, the snapshot), caught a mission and went up a rank, then opened the collection (each of the
+  Moon's phases drawn as it looks, measured: a crescent a quarter lit, on the right side while waxing) and a card. 64
   checks, all passed.
 - The robot's **Moonshot** on this week's real 38% crescent: found, metered and focused (0.073 against the lens's
   sharpest 0.07), shot, stacked; then the staged ISS crossing caught by itself, found in 7 frames and named; Focus
