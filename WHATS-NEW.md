@@ -73,9 +73,35 @@ the catch, and three new missions every night. Plus a steadier Moonshot.
   tracks through three candidates too.
 - Tests: `HuntTest` (the deck, aiming, holding, points, the lock, the Moon's phases, by day, ranks, badges, missions
   and streaks, the JSON); `MoonFocusTest` (100 shaky hands, the new focus against the old); `TransitShotTest` now
-  also runs the robot's own crossings, blurred frames and all, and 14 short ones over a crescent; and the robot's Window run plays Sky Hunt: it makes
-  tonight's missions, catches Jupiter checked by the stars (double points, the banner, the snapshot), finishes a
-  mission and opens the collection.
+  also runs the robot's own crossings, blurred frames and all, and 14 short ones over a crescent; and the robot's
+  Window run plays Sky Hunt: it makes tonight's missions, catches Jupiter checked by the stars (double points, the
+  banner, the snapshot), finishes a mission and opens the collection.
+
+### Try it this week (the eastern US)
+
+1. **After dark, about 8 PM:** open the Sky Window and wait for **★ Star lock** at the top. **Saturn** is high in
+   the south (30 points, 60 with the lock) and **Neptune** is right beside it (50, or 100). **Uranus** is up in the
+   east (40, or 80): with Neptune that's the **Ice Giants** badge. Those two need binoculars to see, but the window
+   knows exactly where they are.
+2. **Before school, about 6 AM:** **Jupiter** and **Mars** high in the south, **Venus** low in the south-east, and
+   the crescent **Moon** in the south-east (its phase card comes with it). Three planets in one go towards the
+   **Planet Parade** badge.
+3. **Every night:** the three missions on the Sky Hunt screen. All three in a night starts a streak.
+
+### Tested
+
+All off the device: nothing in 3.4 has run on a Pixel yet.
+
+- The test gate on the committed code: **59 of 59** simulator tests passed, the new ones included. The six
+  simulated nights were not run again: 3.4 doesn't touch the night photos.
+- A robot phone (a simulated Pixel 10 Pro XL) played **Sky Hunt** in the real Sky Window under a simulated sky: it
+  made tonight's missions, held Jupiter in the middle until it was caught with the stars' check (double points, the
+  buzz, the banner, the snapshot), caught a mission and went up a rank, then opened the collection and a card. 63
+  checks, all passed.
+- The robot's **Moonshot** on this week's real 38% crescent: found, metered and focused (0.073 against the lens's
+  sharpest 0.07), shot, stacked; then the staged ISS crossing caught by itself, found in 7 frames and named; Focus
+  again 0.067. 113 checks, all passed. Its **Jupiter's moons** (42 checks) and a whole **night** passed too, and a
+  robot tapping every button on 40 screens (1,038 taps) broke nothing.
 
 ## Version 3.3: the Sky Window
 
