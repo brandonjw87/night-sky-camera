@@ -64,11 +64,12 @@ public final class SkyHuntActivity extends Activity {
     LinearLayout col;
     /** A caught card's story, over the page. */
     FrameLayout detail;
-    /** For the robots: each card's cell and its words, by id; the missions' rows; the faces shared by a set's silhouettes. */
+    /** For the robots: each card's cell and its words, by id; the missions' rows. */
     final Map<String, LinearLayout> cells = new HashMap<String, LinearLayout>();
     final Map<String, TextView> cellWords = new HashMap<String, TextView>();
     final List<LinearLayout> missionRows = new ArrayList<LinearLayout>();
-    private final Map<SkyHunt.Set, Bitmap> silhouettes = new HashMap<SkyHunt.Set, Bitmap>();
+    /** The faces drawn on the worker: each caught card's by its id, each set's silhouette by {@link #silhouetteKey}. */
+    Map<String, Bitmap> faces = new HashMap<String, Bitmap>();
     TextView rankText, pointsText, countText;
     boolean filled;
 
@@ -126,6 +127,7 @@ public final class SkyHuntActivity extends Activity {
                 }
                 if (d != null && Hunt.tonight(ctx, h, p, passes, now)) Hunt.save(ctx, h);
                 final Map<String, String> hs = d != null ? hints(ctx, d, h, p, passes, now) : new HashMap<String, String>();
+                final Map<String, Bitmap> fs = d != null ? faces(ctx, d, h, faceSize()) : new HashMap<String, Bitmap>();
                 main.post(new Runnable() {
                     @Override
                     public void run() {
@@ -133,6 +135,7 @@ public final class SkyHuntActivity extends Activity {
                         deck = d;
                         hunt = h;
                         hints = hs;
+                        faces = fs;
                         fill();
                     }
                 });
@@ -350,7 +353,7 @@ public final class SkyHuntActivity extends Activity {
         col.addView(bs, gap(12));
 
         // the sets
-        int face = Math.min(FACE_MAX, (getResources().getDisplayMetrics().widthPixels - dp(44)) / PER_ROW);
+        int face = faceSize();
         for (SkyHunt.Set set : SkyHunt.Set.values()) {
             List<SkyHunt.Card> cards = deck.of(set);
             col.addView(text(String.format(Locale.US, "%s · %d of %d", set.title, hunt.count(deck, set), cards.size()), 18, GOLD, true), gap(18));
@@ -365,6 +368,38 @@ public final class SkyHuntActivity extends Activity {
             }
             if (crow != null) for (int k = cards.size() % PER_ROW; k > 0 && k < PER_ROW; k++) crow.addView(new View(this), cellParams());
         }
+    }
+
+    /** A card's face across (px): three to a row, at most {@link #FACE_MAX}. */
+    int faceSize() {
+        return Math.min(FACE_MAX, (getResources().getDisplayMetrics().widthPixels - dp(44)) / PER_ROW);
+    }
+
+    static String silhouetteKey(SkyHunt.Set set) {
+        return "set:" + set.name();
+    }
+
+    /**
+     * On the worker: every caught card's face (its snapshot read from its file) and one silhouette for each set, so a
+     * long collection doesn't hold up the page. Short of memory, the rest are drawn as the page is made.
+     */
+    static Map<String, Bitmap> faces(Context ctx, SkyHunt.Deck d, SkyHunt h, int face) {
+        Map<String, Bitmap> fs = new HashMap<String, Bitmap>();
+        try {
+            for (SkyHunt.Card c : d.cards) {
+                SkyHunt.Caught k = h.caught.get(c.id);
+                if (k != null) {
+                    Bitmap snap = Hunt.snap(ctx, k, face);
+                    fs.put(c.id, HuntArt.card(c, true, k.locked, snap, face));
+                    if (snap != null) snap.recycle();
+                } else if (!fs.containsKey(silhouetteKey(c.set))) {
+                    fs.put(silhouetteKey(c.set), HuntArt.card(c, false, false, null, face));
+                }
+            }
+        } catch (OutOfMemoryError e) {
+            android.util.Log.w("NightSky", "sky hunt faces", e);
+        }
+        return fs;
     }
 
     private LinearLayout.LayoutParams cellParams() {
@@ -382,12 +417,11 @@ public final class SkyHuntActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setAdjustViewBounds(true);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Bitmap b;
-        if (k != null) {
-            b = HuntArt.card(c, true, k.locked, Hunt.snap(this, k, face), face);
-        } else {
-            b = silhouettes.get(c.set);
-            if (b == null) silhouettes.put(c.set, b = HuntArt.card(c, false, false, null, face));
+        Bitmap b = faces.get(k != null ? c.id : silhouetteKey(c.set));
+        if (b == null) {
+            // not drawn on the worker (caught since, or short of memory there)
+            b = k != null ? HuntArt.card(c, true, k.locked, Hunt.snap(this, k, face), face) : HuntArt.card(c, false, false, null, face);
+            if (k == null) faces.put(silhouetteKey(c.set), b);
         }
         iv.setImageBitmap(b);
         l.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

@@ -555,6 +555,8 @@ public class Window {
         TextView cw = hs.cellWords.get(id);
         check("the collection: the card caught, with its day", cw != null && cw.getText().toString().startsWith("Caught"), cw == null ? "no card" : cw.getText().toString());
         check("tonight's missions listed", hs.missionRows.size() == 3, hs.missionRows.size() + " rows");
+        check("the faces drawn on the worker: the card caught and each set's silhouette", hs.faces.containsKey(id)
+                && hs.faces.size() == a.hunt.caught.size() + SkyHunt.Set.values().length, hs.faces.size() + " faces");
         check("the rank and the points", hs.pointsText != null && hs.pointsText.getText().toString().startsWith(a.hunt.points + " points"),
                 hs.pointsText == null ? "" : hs.rankText.getText() + " · " + hs.pointsText.getText());
         int hinted = 0;
