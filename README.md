@@ -1037,7 +1037,8 @@ checked; rising and setting against NOAA's; the way to things; the night picture
 The 3.4 tests: `HuntTest` (Sky Hunt's deck, what the middle catches and what it doesn't, the hold, points with and
 without the lock, the Moon's phases, by day, ranks, badges, tonight's missions, streaks and the JSON) and
 `MoonFocusTest` (an output folder and how many hands, 100 by default: the Moonshot's refocus by a shaking hand, the
-sharpest of five frames against the old middle of three); `TransitShotTest` also runs the robot's crossings.
+sharpest of five frames against the old middle of three); `TransitShotTest` also runs the robot's crossings and
+short ones over a crescent (with a crossing due), and bursts with one due and no station.
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 

@@ -54,6 +54,12 @@ the catch, and three new missions every night. Plus a steadier Moonshot.
   station's faint silhouette, so a crossing seen in too few frames was thrown out. Once the station's track is found,
   it's now followed through the blurred frames too. 80 simulated crossings, none missed; 60 bursts without the
   station, nothing made up.
+- **Even across a thin crescent.** There the station is over the lit part for a fifth of a second, only five or six
+  frames, and a shaking hand blurs some of those, so 3.3 could miss it (the robot's Moonshot did once, on this
+  week's crescent). When the Transit Hunter has a crossing due in the burst, the Moonshot now also follows a track
+  seen in just three frames, if it comes when the crossing is due, at its speed, and the frames along it show the
+  station in one unbroken run. Over a 38% crescent: 13 of 14 crossings found (3.3: 9); 252 bursts with a crossing due
+  and no station: nothing made up. An ordinary Moon photo is looked at exactly as before.
 
 ### Under the hood
 
@@ -63,10 +69,11 @@ the catch, and three new missions every night. Plus a steadier Moonshot.
   snapshots; `HuntArt` draws the cards, silhouettes and badges; `SkyHuntActivity` is the collection.
 - `FocusSweep.handHeld`: the sharpest of five frames at each lens setting, for the Moonshot and Jupiter's moons.
 - `MoonStack`: a crossing's track, once found, confirmed frame by frame along it, and a ring check against the
-  Moon's own dark craters.
+  Moon's own dark craters; with a crossing due (`Options.crossDueS`, `crossSpeed` from the Transit Hunter), short
+  tracks through three candidates too.
 - Tests: `HuntTest` (the deck, aiming, holding, points, the lock, the Moon's phases, by day, ranks, badges, missions
   and streaks, the JSON); `MoonFocusTest` (100 shaky hands, the new focus against the old); `TransitShotTest` now
-  also runs the robot's own crossings, blurred frames and all; and the robot's Window run plays Sky Hunt: it makes
+  also runs the robot's own crossings, blurred frames and all, and 14 short ones over a crescent; and the robot's Window run plays Sky Hunt: it makes
   tonight's missions, catches Jupiter checked by the stars (double points, the banner, the snapshot), finishes a
   mission and opens the collection.
 

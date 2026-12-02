@@ -69,6 +69,12 @@ public final class MoonStack {
         public double fineKernel = 0.36, coarseKernel = 0.85;
         /** A space station's crossing was shot: its silhouettes are found, kept out of the stack and laid on the photo. */
         public boolean transit;
+        /**
+         * A crossing due in the burst (3.4, from the Transit Hunter): when the station is nearest the Moon's middle
+         * (seconds from the first frame) and how fast it goes (the Moon's radii a second; NaN if unknown). NaN: none due.
+         * Then a short crossing (a thin crescent's fifth of a second) is looked for too, near that time and speed.
+         */
+        public double crossDueS = Double.NaN, crossSpeed = Double.NaN;
     }
 
     /** The Moon's disk found in a picture. */
@@ -988,8 +994,9 @@ public final class MoonStack {
         Crossing cross = null;
         if (opt.transit) {
             pr.update("Looking for the station", 0.69f);
-            cross = crossing(lums, warps, frames, R, w, h, disk, pr);
+            cross = crossing(lums, warps, frames, R, w, h, disk, opt.crossDueS, opt.crossSpeed, pr);
             log.append(cross != null ? "; a station crossing " + cross : "; no station crossing found");
+            if (!Double.isNaN(opt.crossDueS)) log.append(String.format(Locale.US, " (one was due %.1f s in)", opt.crossDueS));
         }
         // the sharpest that lined up, and not clouded
         Integer[] order = byQuality(q);
@@ -1133,6 +1140,19 @@ public final class MoonStack {
      * track says the station was (3.4): twice the darkest the noise makes there.
      */
     static final double CROSS_CONFIRM = 0.06;
+    /**
+     * A short crossing (3.4), looked for when the Transit Hunter has one due in the burst: across a thin crescent the
+     * station is over the lit Moon for only a fifth of a second, and the hand blurs some of those few frames past a
+     * candidate. A track through this many candidates is taken when the frames along it show the station in at least
+     * five frames, in {@link #CROSS_SHORT_SHARE} of all the frames between the first and the last (one run, as a
+     * crossing is), at a station's speed ({@link #CROSS_SHORT_SPEED}, the Moon's radii a second).
+     */
+    static final int CROSS_SHORT_SEEN = 3;
+    static final double CROSS_SHORT_SHARE = 0.75;
+    static final double[] CROSS_SHORT_SPEED = {0.8, 5};
+    /** A short crossing only when one is due: this near its time (s), within these shares of its speed. */
+    static final double CROSS_SHORT_DUE_S = 2.5;
+    static final double[] CROSS_SHORT_SPEED_MATCH = {0.6, 1.6};
 
     /** The frame warped onto the reference over a box (the reference elsewhere), blurred by {@code sigma}. */
     static float[] warped(float[] F, Warp wp, float[] R, int w, int h, int[] box, double sigma) {
@@ -1154,7 +1174,8 @@ public final class MoonStack {
      * a blurred frame's dimmer crater rims stay put, and the shimmer's spots don't line up); then the frames along it
      * whose silhouette was too faint for a candidate ({@link #confirmed}). Null if there is none.
      */
-    static Crossing crossing(List<float[]> lums, List<Warp> warps, List<Frame> frames, float[] R, int w, int h, Disk disk, Progress pr) {
+    static Crossing crossing(List<float[]> lums, List<Warp> warps, List<Frame> frames, float[] R, int w, int h, Disk disk, double dueS,
+                             double dueSpeed, Progress pr) {
         int n = lums.size();
         float top = percentile(R, 0.995);
         float[] RS = blur(R, w, h, 0.7);
@@ -1226,12 +1247,15 @@ public final class MoonStack {
             pr.update("Looking for the station", 0.69f + 0.03f * (i + 1f) / n);
         }
         int m = cand.size();
-        if (m < 5) return null;
+        if (m < CROSS_SHORT_SEEN) return null;
         // the straight, steady track through the most frames: from pairs a few frames apart
         Random rnd = new Random(17);
         double[] best = null;
         int bestCount = 0;
         double[] bestD = new double[n];
+        // tracks through fewer candidates, each set of frames once, for a short crossing
+        List<double[]> shorts = new ArrayList<double[]>();
+        java.util.Set<String> shortSets = new java.util.HashSet<String>();
         for (int it = 0; it < 6000; it++) {
             double[] a = cand.get(rnd.nextInt(m)), b = cand.get(rnd.nextInt(m));
             int gap = (int) Math.abs(a[0] - b[0]);
@@ -1248,8 +1272,38 @@ public final class MoonStack {
                 bestCount = cnt;
                 best = tr;
             }
+            if (!Double.isNaN(dueS) && cnt >= CROSS_SHORT_SEEN && cnt < 5 && sp >= CROSS_SHORT_SPEED[0] * disk.r
+                    && sp <= CROSS_SHORT_SPEED[1] * disk.r && shorts.size() < 40) {
+                StringBuilder key = new StringBuilder();
+                for (int f = 0; f < n; f++) if (bestD[f] < CROSS_TOL) key.append(f).append(',');
+                if (shortSets.add(key.toString())) shorts.add(tr);
+            }
         }
-        if (best == null || bestCount < 5) return null;
+        if (best != null && bestCount >= 5) {
+            Crossing c = along(best, 5, 0.6, Double.NaN, Double.NaN, cand, lums, warps, frames, R, RS, w, h, box, lit, top, disk);
+            if (c != null) return c;
+        }
+        // a short crossing, when one is due: the track whose frames show the station most often
+        Crossing bestShort = null;
+        for (double[] tr : shorts) {
+            if (pr.cancelled()) throw new CancelledException();
+            Crossing c = along(tr, CROSS_SHORT_SEEN, CROSS_SHORT_SHARE, dueS, dueSpeed, cand, lums, warps, frames, R, RS, w, h, box, lit, top, disk);
+            if (c != null && (bestShort == null || c.frames.length > bestShort.frames.length)) bestShort = c;
+        }
+        return bestShort;
+    }
+
+    /**
+     * The crossing along a track: fitted to its candidates (at least {@code minSeen}), the frames confirmed along it,
+     * then taken if it shows in at least five and in {@code minShare} of the frames between its first and last where
+     * its place is on the lit Moon. A short one (fewer than five candidates) must also come within
+     * {@link #CROSS_SHORT_DUE_S} of the time a crossing is due ({@code dueS}) at about its speed ({@code dueSpeed}, the
+     * Moon's radii a second, NaN if unknown), and show in one run of frames. Null if not.
+     */
+    static Crossing along(double[] best, int minSeen, double minShare, double dueS, double dueSpeed, List<double[]> cand, List<float[]> lums,
+                          List<Warp> warps, List<Frame> frames, float[] R, float[] RS, int w, int h, int[] box, boolean[] lit, float top, Disk disk) {
+        int n = lums.size();
+        long t0 = frames.get(0).tNs;
         // least squares on the track's own, twice
         for (int pass = 0; pass < 2; pass++) {
             double st = 0, stt = 0, sx = 0, sxt = 0, sy = 0, syt = 0;
@@ -1264,13 +1318,22 @@ public final class MoonStack {
                 k++;
             }
             double den = k * stt - st * st;
-            if (k < 5 || Math.abs(den) < 1e-12) return null;
+            if (k < minSeen || Math.abs(den) < 1e-12) return null;
             double vx = (k * sxt - st * sx) / den, vy = (k * syt - st * sy) / den;
             best = new double[]{(sx - vx * st) / k, (sy - vy * st) / k, vx, vy};
         }
         List<double[]> on = onTrack(cand, best, n, CROSS_TOL);
-        if (on.size() < 5) return null;
+        if (on.size() < minSeen) return null;
+        if (minSeen < 5) {
+            double v2 = best[2] * best[2] + best[3] * best[3], sp = Math.sqrt(v2) / disk.r;
+            if (sp < CROSS_SHORT_SPEED[0] || sp > CROSS_SHORT_SPEED[1]) return null;
+            if (!Double.isNaN(dueSpeed) && (sp < CROSS_SHORT_SPEED_MATCH[0] * dueSpeed || sp > CROSS_SHORT_SPEED_MATCH[1] * dueSpeed)) return null;
+            // nearest the Moon's middle when the crossing is due
+            double tNear = -((best[0] - disk.cx) * best[2] + (best[1] - disk.cy) * best[3]) / v2;
+            if (Double.isNaN(dueS) || Math.abs(tNear - dueS) > CROSS_SHORT_DUE_S) return null;
+        }
         on = confirmed(on, best, lums, warps, frames, R, RS, w, h, box, lit, top);
+        if (on.size() < 5) return null;
         // it must show in most frames between its first and last where its place is on the lit Moon
         int f0 = (int) on.get(0)[0], f1 = (int) on.get(on.size() - 1)[0], expected = 0;
         for (int i = f0; i <= f1; i++) {
@@ -1279,7 +1342,14 @@ public final class MoonStack {
             int x = (int) Math.round(best[0] + best[2] * tt), y = (int) Math.round(best[1] + best[3] * tt);
             if (x >= 0 && y >= 0 && x < w && y < h && lit[y * w + x]) expected++;
         }
-        if (on.size() < 0.6 * expected) return null;
+        if (on.size() < minShare * expected) return null;
+        if (minSeen < 5) {
+            // a short crossing shows in one run of frames, not here and there along a long track that leaves the lit
+            // Moon between (as the shimmer's spots over a dim crescent can line up by chance)
+            int span = 0;
+            for (int i = f0; i <= f1; i++) if (warps.get(i).ok) span++;
+            if (on.size() < minShare * span) return null;
+        }
         Crossing c = new Crossing();
         c.x0 = best[0];
         c.y0 = best[1];
