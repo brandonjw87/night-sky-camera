@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrixColorFilter;
@@ -42,6 +43,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -53,6 +55,7 @@ import com.brandon.nightsky.processing.CameraModel;
 import com.brandon.nightsky.processing.Figures;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatCatalog;
+import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyPointer;
 import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.StarLock;
@@ -82,6 +85,10 @@ import java.util.TimeZone;
  * Find steers the phone to anything (an arrow, then a ring, then a buzz); the Moon and Jupiter, once in the 5x camera's
  * frame, go straight on to the Moonshot or Jupiter's moons. Time travel slides the sky twelve hours either way; red keeps
  * your eyes used to the dark.
+ * <p>
+ * Sky Hunt (3.4) plays in the window: hold its middle on something not yet in the collection (or one of tonight's
+ * missions) and a ring fills; a second later it's caught as a card ({@link SkyHunt}), with a snapshot of the window, its
+ * points (double when the star lock checks the catch), and a banner for what it earned.
  */
 public final class SkyWindowActivity extends Activity implements SkyCamera.Listener, SkyCamera.Pose, SensorEventListener {
     /** What to find when opened ("the Moon", "Jupiter"), and the screen it was opened from ("moon", "jupiter"). */
@@ -94,6 +101,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** How often the guide's ring and arrow pulse when nothing else redraws the window (ms). */
     static final long PULSE_MS = 40;
     static final float MIN_ZOOM = 0.5f, MAX_ZOOM = 8f;
+    /** Sky Hunt: a star lock this recent checks a catch (ms); a catch's banner and its burst (ms); a new card's colour. */
+    static final long LOCK_TRUST_MS = 10 * 60_000L, BANNER_MS = 5000, BURST_MS = 800;
+    static final int HUNT = 0xFF4DD0E1;
     /** The picture's mesh: how finely the lens's distortion is followed. */
     static final int MESH_W = 16, MESH_H = 12;
     private static final double[] I3 = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -172,6 +182,31 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** The window as last drawn (for taps and the robots). */
     volatile SkyWindow.View lastView;
 
+    // Sky Hunt (3.4): the collection, every card, the middle held on one, the last catch
+    SkyHunt hunt;
+    volatile SkyHunt.Deck deck;
+    final SkyHunt.Hold hold = new SkyHunt.Hold();
+    /** What the middle is on to catch (null: nothing new there), how far along its catch is, and a catch being made. */
+    SkyHunt.Aim aiming;
+    double aimProgress;
+    boolean catching;
+    /** The last catch (for the robots), and when its burst began (uptime ms; 0: none). */
+    SkyHunt.Outcome lastCatch;
+    long burstMs;
+    /** Drawing the window for a catch's snapshot: no ring, no catching. */
+    boolean snapping;
+    Button bHunt;
+    LinearLayout banner;
+    ImageView bannerArt;
+    TextView bannerTitle, bannerLines;
+    private final Runnable hideBanner = new Runnable() {
+        @Override
+        public void run() {
+            if (banner != null) banner.setVisibility(View.GONE);
+            window.invalidate();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -190,6 +225,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         }
         place = Locator.best(this, prefs);
         decl = Locator.declination(place);
+        hunt = Hunt.load(this);
         work = new HandlerThread("sky-window");
         work.start();
         wh = new Handler(work.getLooper());
@@ -247,7 +283,45 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         plp.leftMargin = dp(8);
         top.addView(pill, plp);
+        bHunt = chip("Hunt", false);
+        bHunt.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openHunt();
+            }
+        });
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.leftMargin = dp(8);
+        top.addView(bHunt, hlp);
         overlay.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // Sky Hunt's banner for a catch, under the top: the card, what it earned (a tap opens the collection)
+        banner = card();
+        LinearLayout brow = new LinearLayout(this);
+        brow.setOrientation(LinearLayout.HORIZONTAL);
+        brow.setGravity(Gravity.CENTER_VERTICAL);
+        bannerArt = new ImageView(this);
+        brow.addView(bannerArt, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        LinearLayout bcol = new LinearLayout(this);
+        bcol.setOrientation(LinearLayout.VERTICAL);
+        bannerTitle = text("", 18, GOLD, true);
+        bannerLines = text("", 14, WHITE, false);
+        bcol.addView(bannerTitle);
+        bcol.addView(bannerLines, gap(3));
+        LinearLayout.LayoutParams bclp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        bclp.leftMargin = dp(12);
+        brow.addView(bcol, bclp);
+        banner.addView(brow);
+        banner.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openHunt();
+            }
+        });
+        banner.setVisibility(View.GONE);
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        blp.setMargins(dp(12), dp(58), dp(12), 0);
+        overlay.addView(banner, blp);
 
         // the first-time tip, in the middle
         tipView = text("Hold the phone up like a window on the sky.\nTap anything for its story. Pinch to zoom.", 16, WHITE, true);
@@ -450,6 +524,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         applyRed();
         hideBars();
         updatePill();
+        updateHuntChip();
     }
 
     /** The status and navigation bars out of the way: a window on the sky has no frame. A swipe brings them back. */
@@ -517,12 +592,15 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             public void run() {
                 BrightStars stars = SkyCatalog.get(ctx);
                 catalogue = new SkyWindow.Catalogue(stars);
+                Hunt.adopt(catalogue);
                 Locator.Place p = place;
                 SkyCamera cam = camera;
                 if (cam != null && p != null) cam.setSky(stars, p.latDeg, p.lonDeg);
                 placeSkyNow();
+                deck = Hunt.deck(ctx);
                 tele(ctx);
                 satellitesNow(ctx);
+                huntMissions(ctx);
             }
         });
     }
@@ -567,6 +645,28 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         } catch (RuntimeException | OutOfMemoryError e) {
             android.util.Log.w("NightSky", "sky window satellites", e);
         }
+    }
+
+    /**
+     * Sky Hunt: tonight's missions, when tonight's aren't made yet (on the worker, once the station passes are known; the
+     * collection itself is changed on the main thread).
+     */
+    private void huntMissions(Context ctx) {
+        final String night = SkyHunt.nightOf(System.currentTimeMillis(), TimeZone.getDefault());
+        SkyHunt h = hunt;
+        if (h == null || night.equals(h.night) && !h.missions.isEmpty()) return;
+        final List<SkyHunt.Mission> ms = Hunt.missionsFor(ctx, night, place, passes);
+        if (ms == null) return;
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                SkyHunt hh = hunt;
+                if (hh == null || isFinishing()) return;
+                hh.setNight(night, ms);
+                Hunt.save(SkyWindowActivity.this, hh);
+                updateHuntChip();
+            }
+        });
     }
 
     /** Places the sky again, at the window's time (any thread). */
@@ -689,6 +789,20 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         wh.postDelayed(satTick, 300);
         wh.postDelayed(skyTick, 20_000);
         updatePill();
+        // Sky Hunt: the collection as the collection's screen left it, and a new night's missions
+        hunt = Hunt.load(this);
+        hold.reset();
+        aiming = null;
+        catching = false;
+        updateHuntChip();
+        if (deck != null) {
+            wh.post(new Runnable() {
+                @Override
+                public void run() {
+                    huntMissions(getApplicationContext());
+                }
+            });
+        }
     }
 
     @Override
@@ -726,6 +840,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                         @Override
                         public void run() {
                             satellitesNow(getApplicationContext());
+                            if (deck != null) huntMissions(getApplicationContext());
                         }
                     });
                 }
@@ -737,6 +852,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     @Override
     protected void onPause() {
         super.onPause();
+        hold.reset();
+        aiming = null;
         stopSensors();
         closeCamera();
         wh.removeCallbacks(satTick);
@@ -1237,6 +1354,128 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     }
 
     // ------------------------------------------------------------------------------------------------
+    // Sky Hunt: the catch
+
+    /** The labels on the stars, from a lock recent enough to check a catch. */
+    boolean locked() {
+        return fix != null && System.currentTimeMillis() - fixMs < LOCK_TRUST_MS;
+    }
+
+    /** The collection's screen (back to it, when that's where the window was opened from). */
+    void openHunt() {
+        if ("hunt".equals(from)) finish();
+        else startActivity(new Intent(this, SkyHuntActivity.class));
+    }
+
+    /** The top's Hunt chip: the points so far, lit while the middle is on something to catch. */
+    void updateHuntChip() {
+        SkyHunt h = hunt;
+        if (bHunt == null || h == null) return;
+        String t = h.points > 0 ? "Hunt · " + h.points : "Hunt";
+        if (!t.contentEquals(bHunt.getText())) bHunt.setText(t);
+        chipStyle(bHunt, aiming != null);
+    }
+
+    /**
+     * The middle held on a card long enough: caught. The window's snapshot kept with it (a new card's, or a better catch's:
+     * the stars checking it now), the points, the buzz, a burst and the banner.
+     */
+    void catchIt(SkyHunt.Aim a, boolean locked) {
+        catching = false;
+        SkyHunt h = hunt;
+        SkyHunt.Deck d = deck;
+        if (h == null || d == null || a == null || isFinishing()) return;
+        Bitmap snap = snapshot();
+        SkyHunt.Outcome o = h.caught(d, a.card, System.currentTimeMillis(), locked, TimeZone.getDefault(), a.phase);
+        if (snap != null) {
+            SkyHunt.Caught k = h.caught.get(a.card.id);
+            if (k != null && (o.fresh || o.lockUpgrade || k.snap.isEmpty())) {
+                String name = Hunt.keepSnap(this, k.id, snap);
+                if (!name.isEmpty()) k.snap = name;
+            }
+            SkyHunt.Caught kp = o.phase != null ? h.caught.get(o.phase.id) : null;
+            if (kp != null && (o.phaseFresh || kp.snap.isEmpty())) {
+                String name = Hunt.keepSnap(this, kp.id, snap);
+                if (!name.isEmpty()) kp.snap = name;
+            }
+        }
+        Hunt.save(this, h);
+        lastCatch = o;
+        burstMs = SystemClock.uptimeMillis();
+        hideTip();
+        window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        showBanner(o, snap);
+        if (snap != null) snap.recycle();
+        updateHuntChip();
+        window.invalidate();
+    }
+
+    /** What a catch earned, under the top, for a few seconds (longer for more news). */
+    void showBanner(SkyHunt.Outcome o, Bitmap snap) {
+        SkyHunt.Card shown = o.phase != null && o.phaseFresh && !o.fresh ? o.phase : o.card;
+        SkyHunt.Caught k = hunt != null ? hunt.caught.get(shown.id) : null;
+        Bitmap face = HuntArt.card(shown, true, k != null ? k.locked : o.locked, snap, dp(76));
+        bannerArt.setImageBitmap(face);
+        List<String> l = o.lines();
+        bannerTitle.setText(l.get(0) + (o.points > 0 ? "  +" + o.points : ""));
+        StringBuilder b = new StringBuilder();
+        for (int i = 1; i < l.size(); i++) b.append(i > 1 ? "\n" : "").append(l.get(i));
+        bannerLines.setText(b);
+        bannerLines.setVisibility(b.length() == 0 ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) banner.getLayoutParams();
+        int top = topBar != null && topBar.getBottom() > 0 ? topBar.getBottom() + dp(4) : dp(58);
+        if (lp.topMargin != top) {
+            lp.topMargin = top;
+            banner.setLayoutParams(lp);
+        }
+        banner.setVisibility(View.VISIBLE);
+        banner.setAlpha(0f);
+        banner.setTranslationY(-dp(16));
+        banner.animate().alpha(1f).translationY(0).setDuration(250).start();
+        main.removeCallbacks(hideBanner);
+        main.postDelayed(hideBanner, BANNER_MS + 1200L * Math.max(0, l.size() - 2));
+    }
+
+    /**
+     * The window around its middle as it is now (the camera's picture under the sky's drawing), {@link Hunt#SNAP} pixels
+     * square; null if it can't be made.
+     */
+    Bitmap snapshot() {
+        int w = window.getWidth(), h = window.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        int side = Hunt.SNAP;
+        float crop = Math.min(w, h) * 0.62f, k = side / crop;
+        Bitmap out = null, cam = null;
+        try {
+            out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            c.drawColor(Color.BLACK);
+            c.scale(k, k);
+            c.translate(-(w - crop) / 2f, -(h - crop) / 2f);
+            // by day the camera's own preview shows under the drawing (by night the window draws its picture itself)
+            if (camOn && texture.isAvailable() && texture.getWidth() > 0 && texture.getHeight() > 0) {
+                int tw = texture.getWidth(), th = texture.getHeight();
+                cam = texture.getBitmap(Math.max(1, Math.round(tw * k)), Math.max(1, Math.round(th * k)));
+                if (cam != null) {
+                    float px = texture.getLeft() + tw / 2f, py = texture.getTop() + th / 2f, sx = texture.getScaleX(), sy = texture.getScaleY();
+                    RectF dst = new RectF(px - tw * sx / 2f, py - th * sy / 2f, px + tw * sx / 2f, py + th * sy / 2f);
+                    c.drawBitmap(cam, null, dst, new Paint(Paint.FILTER_BITMAP_FLAG));
+                }
+            }
+            snapping = true;
+            window.draw(c);
+            return out;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            android.util.Log.w("NightSky", "sky hunt snapshot", e);
+            if (out != null) out.recycle();
+            return null;
+        } finally {
+            snapping = false;
+            if (cam != null) cam.recycle();
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // the caption: what's in the middle, or the way to what's being found
 
     void caption(String c, String s) {
@@ -1512,6 +1751,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             frame5x(c, v);
             guide(c, v, nowMs);
             reticle(c, w, h);
+            huntStep(c, v, w, h, s, toEnu, nowMs);
             middle(v, w, h);
         }
 
@@ -1927,9 +2167,13 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 }
             });
             // the middle, the bars at the top and bottom (with the caption) and the tip are kept clear
-            RectF mid = new RectF(w / 2f - dp(22), h / 2f - dp(22), w / 2f + dp(22), h / 2f + dp(22));
+            float mr = aiming != null ? dp(54) : dp(22);
+            RectF mid = new RectF(w / 2f - mr, h / 2f - mr, w / 2f + mr, h / 2f + mr);
             placed.add(mid);
             if (topBar != null && topBar.getHeight() > 0) placed.add(new RectF(0, 0, w, topBar.getBottom()));
+            if (banner != null && banner.getVisibility() == View.VISIBLE && banner.getHeight() > 0) {
+                placed.add(new RectF(0, 0, w, banner.getBottom()));
+            }
             if (bottomBar != null && bottomBar.getHeight() > 0) {
                 float top = bottomBar.getBottom();
                 for (int k = 0; k < bottomBar.getChildCount(); k++) {
@@ -2045,6 +2289,97 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             postInvalidateDelayed(PULSE_MS);
         }
 
+        /**
+         * Sky Hunt: what the middle is on to catch (only now, not in time travel), the ring filling while it's held there
+         * and what it's worth, then the catch; and the burst after one.
+         */
+        void huntStep(Canvas c, SkyWindow.View v, int w, int h, SkyWindow.Sky s, double[] toEnu, long nowMs) {
+            if (snapping) return;
+            long up = SystemClock.uptimeMillis();
+            SkyHunt hu = hunt;
+            SkyHunt.Deck d = deck;
+            boolean locked = locked();
+            SkyHunt.Aim a = null;
+            if (hu != null && d != null && s != null && offsetMs == 0 && !catching) {
+                double[] axis = v.axis(), aj = new double[3];
+                Rot.apply(Rot.transpose(toEnu), axis[0], axis[1], axis[2], aj);
+                a = hu.aim(d, s, liveSats(nowMs), axis, aj, locked);
+            }
+            boolean was = aiming != null;
+            aimProgress = hold.update(a != null ? a.card.id : null, up);
+            aiming = a;
+            if (was != (a != null)) updateHuntChip();
+            float cx = w / 2f, cy = h / 2f, r = dp(27);
+            if (a != null) {
+                int col = a.mission ? GOLD : a.fresh ? HUNT : GREEN;
+                stroke.setStrokeWidth(dp(5));
+                stroke.setColor(0x50FFFFFF);
+                c.drawCircle(cx, cy, r, stroke);
+                stroke.setColor(col);
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+                c.drawArc(new RectF(cx - r, cy - r, cx + r, cy + r), -90, (float) (360 * aimProgress), false, stroke);
+                stroke.setStrokeCap(Paint.Cap.BUTT);
+                // what it's worth, over the ring
+                String worth = "+" + hu.worth(d, a, locked);
+                textP.setColor(col);
+                textP.setTextSize(dp(16));
+                textP.setTypeface(Typeface.DEFAULT_BOLD);
+                c.drawText(worth, cx - textP.measureText(worth) / 2, cy - r - dp(9), textP);
+                textP.setTypeface(Typeface.DEFAULT);
+                textP.setTextSize(dp(13));
+                textP.setColor(WHITE);
+                if (aimProgress >= 1) {
+                    catching = true;
+                    hold.reset();
+                    final SkyHunt.Aim got = a;
+                    final boolean lk = locked;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            catchIt(got, lk);
+                        }
+                    });
+                }
+                postInvalidateDelayed(PULSE_MS);
+            }
+            if (burstMs > 0) {
+                float t = (up - burstMs) / (float) BURST_MS;
+                if (t >= 1 || t < 0) {
+                    burstMs = 0;
+                } else {
+                    int alpha = (int) (255 * (1 - t));
+                    stroke.setStrokeWidth(dp(1) + dp(4) * (1 - t));
+                    stroke.setColor((alpha << 24) | (GOLD & 0xFFFFFF));
+                    c.drawCircle(cx, cy, r + dp(90) * t, stroke);
+                    stroke.setColor((alpha << 24) | (HUNT & 0xFFFFFF));
+                    c.drawCircle(cx, cy, r + dp(50) * t, stroke);
+                    for (int k = 0; k < 12; k++) {
+                        double ang = Math.PI * k / 6 + 0.26;
+                        float r0 = r + dp(20) + dp(70) * t, r1 = r0 + dp(14) * (1 - t);
+                        c.drawLine(cx + (float) Math.cos(ang) * r0, cy + (float) Math.sin(ang) * r0, cx + (float) Math.cos(ang) * r1,
+                                cy + (float) Math.sin(ang) * r1, stroke);
+                    }
+                    postInvalidateDelayed(PULSE_MS);
+                }
+            }
+        }
+
+        /** The satellites where they're drawn now (copies: the list is the worker's). */
+        List<SkyWindow.Item> liveSats(long nowMs) {
+            List<SkyWindow.Item> ss = sats, out = new ArrayList<SkyWindow.Item>();
+            long at = satsMs;
+            for (SkyWindow.Item it : ss) {
+                double[] e = SkyWindow.satAt(it, at, nowMs);
+                if (e == null) continue;
+                SkyWindow.Item q = new SkyWindow.Item(it.name, it.kind);
+                q.norad = it.norad;
+                q.enu = e;
+                q.altDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, e[2]))));
+                out.add(q);
+            }
+            return out;
+        }
+
         /** The middle of the window. */
         void reticle(Canvas c, int w, int h) {
             float cx = w / 2f, cy = h / 2f, r = dp(16);
@@ -2060,6 +2395,16 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         /** The caption, when nothing's being found: what's in the middle, and where the window looks. */
         void middle(SkyWindow.View v, int w, int h) {
             if (target != null && targetEnu != null) return;
+            SkyHunt.Aim a = aiming;
+            SkyHunt hu = hunt;
+            SkyHunt.Deck d = deck;
+            if (a != null && hu != null && d != null) {
+                String what = a.mission ? "Tonight's mission! " : a.phase != null && !hu.has(a.phase) && hu.has(a.card.id) ? "New phase! "
+                        : a.fresh ? "New! " : "";
+                caption(what + cap(a.card.title()), String.format(Locale.US, "Hold it in the middle to catch it · +%d points%s", hu.worth(d, a, locked()),
+                        a.upgrade ? " now the stars check it" : ""));
+                return;
+            }
             double[] axis = v.axis();
             double alt = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, axis[2])))), az = (Math.toDegrees(Math.atan2(axis[0], axis[1])) + 360) % 360;
             int best = -1;

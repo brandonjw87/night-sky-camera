@@ -1128,6 +1128,11 @@ public final class MoonStack {
     static final double CROSS_THRESHOLD = 0.12;
     /** Candidates on the track: within this of it (reference px). */
     static final double CROSS_TOL = 1.5;
+    /**
+     * Along a track found, a frame without a candidate on it shows the station if it is darker than this where the
+     * track says the station was (3.4): twice the darkest the noise makes there.
+     */
+    static final double CROSS_CONFIRM = 0.06;
 
     /** The frame warped onto the reference over a box (the reference elsewhere), blurred by {@code sigma}. */
     static float[] warped(float[] F, Warp wp, float[] R, int w, int h, int[] box, double sigma) {
@@ -1146,7 +1151,8 @@ public final class MoonStack {
      * A space station's crossing (3.0, the Transit Hunter): in each frame lined up on the reference, the spots darker
      * than the reference by {@link #CROSS_THRESHOLD} of its brightness over the lit Moon; then the straight track at a
      * steady speed through the most of them, one a frame (a station flies straight across the Moon in a second or two;
-     * a blurred frame's dimmer crater rims stay put, and the shimmer's spots don't line up). Null if there is none.
+     * a blurred frame's dimmer crater rims stay put, and the shimmer's spots don't line up); then the frames along it
+     * whose silhouette was too faint for a candidate ({@link #confirmed}). Null if there is none.
      */
     static Crossing crossing(List<float[]> lums, List<Warp> warps, List<Frame> frames, float[] R, int w, int h, Disk disk, Progress pr) {
         int n = lums.size();
@@ -1192,16 +1198,7 @@ public final class MoonStack {
                     }
                     if (!peak) continue;
                     // compact, as a station is: not a cloud's edge or a dimmed patch (darker all round)
-                    double ring = 0;
-                    int rn = 0;
-                    for (int q = 0; q < 12; q++) {
-                        int xx = (int) Math.round(x + 5 * Math.cos(q * Math.PI / 6)), yy = (int) Math.round(y + 5 * Math.sin(q * Math.PI / 6));
-                        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-                        int kk = yy * w + xx;
-                        ring += (RS[kk] - FS[kk]) / Math.max(RS[kk], 0.1f * top);
-                        rn++;
-                    }
-                    if (rn > 0 && ring / rn > 0.4 * d) continue;
+                    if (ring(RS, FS, w, h, x, y, top) > 0.4 * d) continue;
                     // the parabola's top between the pixels
                     double l = (RS[k - 1] - FS[k - 1]) / Math.max(RS[k - 1], 0.1f * top), r = (RS[k + 1] - FS[k + 1]) / Math.max(RS[k + 1], 0.1f * top);
                     double u = (RS[k - w] - FS[k - w]) / Math.max(RS[k - w], 0.1f * top), dn = (RS[k + w] - FS[k + w]) / Math.max(RS[k + w], 0.1f * top);
@@ -1273,6 +1270,7 @@ public final class MoonStack {
         }
         List<double[]> on = onTrack(cand, best, n, CROSS_TOL);
         if (on.size() < 5) return null;
+        on = confirmed(on, best, lums, warps, frames, R, RS, w, h, box, lit, top);
         // it must show in most frames between its first and last where its place is on the lit Moon
         int f0 = (int) on.get(0)[0], f1 = (int) on.get(on.size() - 1)[0], expected = 0;
         for (int i = f0; i <= f1; i++) {
@@ -1323,6 +1321,62 @@ public final class MoonStack {
         }
         c.depth = deepest;
         return c;
+    }
+
+    /** How much darker than the reference a frame is round (x, y), 5 px out (the share of the reference's light). */
+    static double ring(float[] RS, float[] FS, int w, int h, int x, int y, float top) {
+        double ring = 0;
+        int rn = 0;
+        for (int q = 0; q < 12; q++) {
+            int xx = (int) Math.round(x + 5 * Math.cos(q * Math.PI / 6)), yy = (int) Math.round(y + 5 * Math.sin(q * Math.PI / 6));
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            int kk = yy * w + xx;
+            ring += (RS[kk] - FS[kk]) / Math.max(RS[kk], 0.1f * top);
+            rn++;
+        }
+        return rn > 0 ? ring / rn : 0;
+    }
+
+    /**
+     * The candidates on the track, and (3.4) every other frame where the track has the station over the lit Moon and
+     * the frame is darker there, within {@link #CROSS_TOL} of the track's place, by {@link #CROSS_CONFIRM} (and not
+     * darker all round): a frame the hand blurred spreads the silhouette too thin for a candidate, but where the track
+     * says it is, it is still there. In frame order.
+     */
+    static List<double[]> confirmed(List<double[]> on, double[] tr, List<float[]> lums, List<Warp> warps, List<Frame> frames, float[] R,
+                                    float[] RS, int w, int h, int[] box, boolean[] lit, float top) {
+        int n = lums.size();
+        double[][] pick = new double[n][];
+        for (double[] c : on) pick[(int) c[0]] = c;
+        long t0 = frames.get(0).tNs;
+        for (int i = 0; i < n; i++) {
+            if (pick[i] != null || !warps.get(i).ok) continue;
+            double tt = (frames.get(i).tNs - t0) * 1e-9, px = tr[0] + tr[2] * tt, py = tr[1] + tr[3] * tt;
+            int xc = (int) Math.round(px), yc = (int) Math.round(py);
+            if (xc < box[0] + 1 || yc < box[1] + 1 || xc >= box[2] || yc >= box[3] || !lit[yc * w + xc]) continue;
+            float[] FS = null;
+            double bestD = 0;
+            int bx = 0, by = 0;
+            for (int y = (int) Math.floor(py - CROSS_TOL); y <= (int) Math.ceil(py + CROSS_TOL); y++) {
+                for (int x = (int) Math.floor(px - CROSS_TOL); x <= (int) Math.ceil(px + CROSS_TOL); x++) {
+                    if (x <= box[0] || y <= box[1] || x >= box[2] || y >= box[3] || Math.hypot(x - px, y - py) > CROSS_TOL) continue;
+                    int k = y * w + x;
+                    if (!lit[k]) continue;
+                    if (FS == null) FS = warped(lums.get(i), warps.get(i), R, w, h, box, 0.7);
+                    double d = (RS[k] - FS[k]) / Math.max(RS[k], 0.1f * top);
+                    if (d > bestD) {
+                        bestD = d;
+                        bx = x;
+                        by = y;
+                    }
+                }
+            }
+            if (bestD < CROSS_CONFIRM || ring(RS, FS, w, h, bx, by, top) > 0.4 * bestD) continue;
+            pick[i] = new double[]{i, tt, px, py, bestD};
+        }
+        List<double[]> out = new ArrayList<double[]>();
+        for (double[] p : pick) if (p != null) out.add(p);
+        return out;
     }
 
     /** How many frames have a candidate within {@code tol} of the track {x0, y0, vx, vy} (one a frame). */

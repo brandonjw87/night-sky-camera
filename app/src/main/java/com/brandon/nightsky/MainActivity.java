@@ -603,6 +603,21 @@ public final class MainActivity extends Activity {
         return what + "\nUp now: " + b + ".";
     }
 
+    /** The Sky Hunt card's line (3.4): what it is, and the collection so far with tonight's missions. */
+    private String skyHuntLine() {
+        String what = "A collecting game in the Sky Window: hold its middle on a planet, a star, a constellation or the space station "
+                + "to catch it as a card. Points, ranks and badges, and three new missions every night.";
+        com.brandon.nightsky.processing.SkyHunt h = Hunt.load(this);
+        if (h.caught.isEmpty()) return what;
+        String you = String.format(java.util.Locale.US, "%s · %d points · %d cards", com.brandon.nightsky.processing.SkyHunt.RANKS[
+                com.brandon.nightsky.processing.SkyHunt.rank(h.points)], h.points, h.caught.size());
+        String night = com.brandon.nightsky.processing.SkyHunt.nightOf(System.currentTimeMillis(), java.util.TimeZone.getDefault());
+        if (night.equals(h.night) && !h.missions.isEmpty()) {
+            you += String.format(java.util.Locale.US, " · tonight's missions: %d of %d", h.missionsDone(), h.missions.size());
+        }
+        return what + "\nYou: " + you + ".";
+    }
+
     /** The Moonshot card's line: what it does, and the Moon tonight. */
     private String moonshotLine() {
         String what = "The Moon from the 5x telephoto, sharper than any single photo, with every landing site labelled, and the "
@@ -654,6 +669,20 @@ public final class MainActivity extends Activity {
         });
         win.addView(look, gap(10));
         col.addView(win, gap(16));
+
+        // Sky Hunt (3.4): the collecting game in the Sky Window
+        LinearLayout huntCard = card();
+        huntCard.addView(text("Sky Hunt", 20, RED, true));
+        huntCard.addView(text(skyHuntLine(), 14, RED_DIM, false), gap(2));
+        Button play = button("Open Sky Hunt", true);
+        play.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SkyHuntActivity.class));
+            }
+        });
+        huntCard.addView(play, gap(10));
+        col.addView(huntCard, gap(12));
 
         // the Moonshot (3.0): the Moon from the telephoto, its landing sites, the space stations crossing it
         LinearLayout moon = card();

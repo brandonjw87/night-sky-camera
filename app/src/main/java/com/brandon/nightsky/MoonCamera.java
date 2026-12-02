@@ -143,14 +143,12 @@ final class MoonCamera {
     static final double GLOW_GAIN = 400, GLOW_MIN = 12;
     /** Frames to wait for the brighter exposure to come through before giving up on its capture results. */
     static final int GLOW_WAIT = 20;
-    /** Focus frames scored at each setting once the lens is still there. */
-    static final int FOCUS_FRAMES = 3;
     /**
      * Jupiter (3.2): its burst (three seconds), the moons' brighter one after it (eight seconds: they are a thousand
-     * times fainter), focus frames scored at each setting (the sharpest counts: the hand blurs some), and the frames the
-     * meter takes the brightest of.
+     * times fainter), and the frames the meter takes the brightest of. (The focus frames scored at each setting, the
+     * Moon's and Jupiter's: {@link FocusSweep#HAND_FRAMES}.)
      */
-    static final int JUPITER_BURST = 90, MOONS = 240, POINT_FOCUS_FRAMES = 5, METER_FRAMES = 4;
+    static final int JUPITER_BURST = 90, MOONS = 240, METER_FRAMES = 4;
     /** How far Jupiter is followed from frame to frame (px), and its radius when unknown (px at 17 arcseconds). */
     static final int POINT_REACH = 60;
     static final double JUPITER_R = 1.15;
@@ -890,13 +888,11 @@ final class MoonCamera {
         short[] crop = MoonFinder.crop(raw, rowStride, w, h, c[0], c[1], side, side);
         focusScores.add(jupiter ? PointFinder.sharpness(crop, side, side, c[0], c[1], spec)
                 : MoonStack.sharpness(new MoonStack.Frame(crop, side, side, c[0], c[1], 0), spec));
-        if (focusScores.size() < (jupiter ? POINT_FOCUS_FRAMES : FOCUS_FRAMES)) return;
-        Double[] sc = focusScores.toArray(new Double[0]);
-        Arrays.sort(sc);
-        // the Moon's middle score; Jupiter's sharpest (a dot: the hand's shake only ever spreads it)
-        double med = jupiter ? sc[sc.length - 1] : sc[sc.length / 2];
+        if (focusScores.size() < FocusSweep.HAND_FRAMES) return;
+        // the sharpest of them (the hand's shake only ever blurs a frame)
+        double best = FocusSweep.handHeld(focusScores);
         focusScores.clear();
-        sweep.add(focus, med, 0, 0, med > 0);
+        sweep.add(focus, best, 0, 0, best > 0);
         double next = sweep.next();
         if (sweep.done() || Double.isNaN(next)) {
             FocusSweep.Result r = sweep.result();

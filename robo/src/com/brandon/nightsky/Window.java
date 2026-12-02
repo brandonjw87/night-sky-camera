@@ -5,6 +5,7 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.ImageFormat;
 import android.graphics.Rect;
@@ -30,6 +31,7 @@ import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.JupiterGeo;
 import com.brandon.nightsky.processing.RehearsalSky;
 import com.brandon.nightsky.processing.Rot;
+import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.StarLock;
 
@@ -55,6 +57,7 @@ import java.io.File;
 import java.nio.ShortBuffer;
 import java.util.Locale;
 import java.util.SplittableRandom;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -64,9 +67,10 @@ import java.util.concurrent.TimeUnit;
  * north); the camera's RAW frames are the real sky drawn as an eighth of a second at ISO 3200 shows it
  * ({@link RehearsalSky}). The window draws the sky where the compass says; the frames show the stars; the star lock must
  * find them and move every label onto its star, to a tenth of a degree. Then: a star tapped for its card, Jupiter (or
- * the Moon) found with the arrow and the 5x's frame, the hand-off to Jupiter's moons, time travel, X-ray, red, the camera
- * off and on, looking through the Earth, a pause, the window opened from the Jupiter screen and going back to it, and day.
- * The screens are drawn to PNG.
+ * the Moon) found with the arrow and the 5x's frame, the hand-off to Jupiter's moons, Sky Hunt (3.4: tonight's missions,
+ * something new held in the middle and caught, checked by the stars, its snapshot, a mission, the collection's screen),
+ * time travel, X-ray, red, the camera off and on, looking through the Earth, a pause, the window opened from the Jupiter
+ * screen and going back to it, and day. The screens are drawn to PNG.
  * <p>
  * Usage: robo/run.sh Window
  */
@@ -138,6 +142,8 @@ public class Window {
         place.timeMs = now - 5 * 60_000L;
         place.source = "gps";
         new Prefs(app).savePlace(place);
+        // the phone's clock in the place's own time zone, as a phone there would be (Sky Hunt's night is its evening)
+        TimeZone.setDefault(TimeZone.getTimeZone(String.format(Locale.US, "GMT%+03d:00", (int) Math.round(bestLon / 15))));
         double jupAlt = JupiterGeo.altOnly(now, 39.0, bestLon);
         say(String.format(Locale.US, "place 39.0, %.0f: Sun %.0f° down, Moon %.0f°, Jupiter %.0f° up", bestLon,
                 -Astro.altitude(Astro.sunEnu(now, 39 * Astro.DEG, bestLon * Astro.DEG)) / Astro.DEG,
@@ -294,6 +300,9 @@ public class Window {
             say("  (neither Jupiter nor the Moon is up here now: the arrow and the hand-off not tried)");
         }
 
+        // ---- Sky Hunt
+        hunt();
+
         // ---- time travel
         say("== time travel");
         a.bTime.performClick();
@@ -414,6 +423,155 @@ public class Window {
         say(String.format(Locale.US, "==== %d problems (%.0f s)", failed, (System.currentTimeMillis() - started) / 1000.0));
         if (failed == 0) say("ALL PASS");
         if (failed > 0) throw new AssertionError(failed + " problems");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Sky Hunt
+
+    /**
+     * Sky Hunt in the window: tonight's missions made, something new (Jupiter, else a bright star) held in the middle and
+     * caught, checked by the stars, its snapshot kept, not caught twice; a mission caught when one is up; the collection's
+     * screen with the card in it.
+     */
+    void hunt() throws Exception {
+        say("== Sky Hunt");
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.deck != null && a.hunt != null && !a.hunt.missions.isEmpty();
+            }
+        }, 30_000);
+        check("every card dealt", a.deck != null && a.deck.cards.size() > 200, a.deck == null ? "none" : a.deck.cards.size() + " cards");
+        if (a.deck == null || a.hunt == null) return;
+        StringBuilder mw = new StringBuilder();
+        for (SkyHunt.Mission m : a.hunt.missions) mw.append(m.words).append(m.done ? " (done)" : "").append("; ");
+        check("tonight's three missions", a.hunt.missions.size() == 3, a.hunt.night + ": " + mw);
+        say("  caught on the way (the phone held still): " + a.hunt.caught.keySet() + ", " + a.hunt.points + " points");
+        // something new to catch: Jupiter if it's up, else the brightest star well up
+        SkyWindow.Item it = SkyWindowActivity.findItem(a.sky, "Jupiter");
+        if (it == null || it.altDeg < 15 || a.hunt.has("planet:Jupiter")) {
+            it = null;
+            for (SkyHunt.Card c : a.deck.of(SkyHunt.Set.STARS)) {
+                SkyWindow.Item st = a.sky.find(c.find);
+                if (st != null && st.altDeg > 20 && !a.hunt.has(c.id)) {
+                    it = st;
+                    break;
+                }
+            }
+        }
+        check("something new up to catch", it != null, it == null ? "" : it.name);
+        if (it == null) return;
+        String id = SkyHunt.idOf(it);
+        SkyHunt.Card card = a.deck.get(id);
+        int pts0 = a.hunt.points;
+        double[] devH = hold(it.azDeg, it.altDeg, 0);
+        double prog = 0;
+        for (int k = 0; k < 10 && !a.hunt.has(id); k++) {
+            sensors(devH, 8, COMPASS + 3);
+            screen(k == 0 ? "9_hunt_holding" : null);
+            if (a.aiming != null && a.aiming.card.id.equals(id)) prog = Math.max(prog, a.aimProgress);
+            if (k == 0) say("  holding: " + a.caption.getText() + " / " + a.sub.getText());
+        }
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("held in the middle: the ring filling", prog > 0.4, String.format(Locale.US, "%.0f%% at most before the catch", prog * 100));
+        SkyHunt.Outcome o = a.lastCatch;
+        check("caught: " + it.name + " in the collection", a.hunt.has(id) && o != null && o.card.id.equals(id), o == null ? "no catch" : o.lines().toString());
+        if (o == null || !a.hunt.has(id)) return;
+        SkyHunt.Caught k = a.hunt.caught.get(id);
+        check("checked by the stars (the lock on): double points", o.locked && o.fresh && k.locked && k.points == 2 * card.points
+                && a.hunt.points - pts0 == o.points, String.format(Locale.US, "+%d (%s is worth %d)", o.points, card.name, card.points));
+        String bt = a.bannerTitle.getText().toString();
+        check("the banner says so", a.banner.getVisibility() == View.VISIBLE && bt.startsWith("New card: ") && bt.contains("+" + o.points),
+                bt + " / " + a.bannerLines.getText().toString().replace('\n', '/'));
+        File f = Hunt.snapFile(app, k.snap);
+        Bitmap snap = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        check("its snapshot kept (the window round the middle, " + Hunt.SNAP + " px)", snap != null && snap.getWidth() == Hunt.SNAP
+                && snap.getHeight() == Hunt.SNAP, k.snap + (f.exists() ? String.format(Locale.US, ", %d bytes", f.length()) : ", missing"));
+        if (snap != null) Moon.save(snap, "9b_hunt_snapshot");
+        check("kept: the collection read back has it", Hunt.load(app).has(id), "");
+        check("the top's Hunt chip shows the points", ("Hunt · " + a.hunt.points).equals(a.bHunt.getText().toString()), a.bHunt.getText().toString());
+        screen("9c_hunt_caught");
+        int times = k.times;
+        sensors(devH, 30, COMPASS + 3);
+        screen(null);
+        sensors(devH, 30, COMPASS + 3);
+        screen(null);
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("caught already: not caught again", a.hunt.caught.get(id).times == times && (a.aiming == null || !a.aiming.card.id.equals(id)),
+                a.aiming == null ? "nothing new there now" : "now on " + a.aiming.card.id);
+
+        // one of tonight's missions, if one is up now
+        SkyHunt.Mission mm = null;
+        double[] mEnu = null;
+        double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(System.currentTimeMillis()), place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
+        for (SkyHunt.Mission m : a.hunt.missions) {
+            SkyHunt.Card c = a.deck.get(m.id);
+            if (m.done || c == null) continue;
+            double[] e = null;
+            if (c.dir != null) {
+                e = new double[3];
+                Rot.apply(toEnu, c.dir[0], c.dir[1], c.dir[2], e);
+            } else {
+                SkyWindow.Item mi = SkyWindowActivity.findItem(a.sky, c.find);
+                if (mi != null) e = mi.enu;
+            }
+            if (e != null && Math.toDegrees(Math.asin(e[2])) > 15) {
+                mm = m;
+                mEnu = e;
+                break;
+            }
+        }
+        if (mm == null) {
+            say("  (none of tonight's missions still to do is up now: a mission's catch not tried)");
+        } else {
+            double alt = Math.toDegrees(Math.asin(mEnu[2])), az = (Math.toDegrees(Math.atan2(mEnu[0], mEnu[1])) + 360) % 360;
+            double[] devM = hold(az, alt, 0);
+            for (int n = 0; n < 10 && !mm.done; n++) {
+                sensors(devM, 8, COMPASS + 3);
+                screen(null);
+            }
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkyHunt.Outcome mo = a.lastCatch;
+            check("a mission caught: done, with its points", mm.done && mo != null && mo.missions.contains(mm), mm.words + (mo == null ? "" : ": " + mo.lines()));
+            screen("9d_hunt_mission");
+        }
+
+        // the collection's screen
+        a.bHunt.performClick();
+        Intent hi = Shadows.shadowOf(a).getNextStartedActivity();
+        String hc = hi == null || hi.getComponent() == null ? "" : hi.getComponent().getClassName();
+        check("the Hunt chip opens the collection", hc.endsWith("SkyHuntActivity"), hc);
+        if (hi == null) return;
+        long t0 = System.currentTimeMillis();
+        ActivityController<SkyHuntActivity> hctrl = Robolectric.buildActivity(SkyHuntActivity.class, hi).setup();
+        final SkyHuntActivity hs = hctrl.get();
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return hs.filled;
+            }
+        }, 60_000);
+        say(String.format(Locale.US, "  the collection filled in %.1f s", (System.currentTimeMillis() - t0) / 1000.0));
+        TextView cw = hs.cellWords.get(id);
+        check("the collection: the card caught, with its day", cw != null && cw.getText().toString().startsWith("Caught"), cw == null ? "no card" : cw.getText().toString());
+        check("tonight's missions listed", hs.missionRows.size() == 3, hs.missionRows.size() + " rows");
+        check("the rank and the points", hs.pointsText != null && hs.pointsText.getText().toString().startsWith(a.hunt.points + " points"),
+                hs.pointsText == null ? "" : hs.rankText.getText() + " · " + hs.pointsText.getText());
+        int hinted = 0;
+        for (TextView t : hs.cellWords.values()) if (t.getText().length() > 0) hinted++;
+        check("the cards still out there say when they're up", hinted > hs.cellWords.size() / 2, hinted + " of " + hs.cellWords.size());
+        screenOf(hs, "10_collection");
+        LinearLayout cell = hs.cells.get(id);
+        if (cell != null) {
+            View row = (View) cell.getParent();
+            hs.scroll.scrollTo(0, Math.max(0, row.getTop() - hs.dp(90)));
+            screenOf(hs, "10b_collection_cards");
+            cell.performClick();
+            check("its card opens: the snapshot, the story", hs.detail != null, "");
+            screenOf(hs, "11_hunt_card");
+            hs.closeDetail();
+        }
+        hctrl.pause().stop().destroy();
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -669,8 +827,13 @@ public class Window {
 
     /** Draws the window as it is (and so places its view); saves it if named. */
     void screen(String name) throws Exception {
-        DisplayMetrics dm = a.getResources().getDisplayMetrics();
-        View v = a.findViewById(android.R.id.content);
+        screenOf(a, name);
+    }
+
+    /** Draws a screen as it is; saves it if named. */
+    static void screenOf(android.app.Activity act, String name) throws Exception {
+        DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        View v = act.findViewById(android.R.id.content);
         for (int k = 0; k < 2; k++) {
             v.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY));

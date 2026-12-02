@@ -434,7 +434,7 @@ public final class SkyWindow {
         return member.endsWith("s") ? member : member + "s";
     }
 
-    private static void place(Sky s, Item t) {
+    static void place(Sky s, Item t) {
         if (t.enu == null && t.dir != null) t.enu = s.enu(t.dir);
         if (t.enu == null) return;
         t.altDeg = Astro.altitude(t.enu) / Astro.DEG;

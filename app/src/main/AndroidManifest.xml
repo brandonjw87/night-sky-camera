@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.brandon.nightsky"
-    android:versionCode="22"
-    android:versionName="3.3">
+    android:versionCode="23"
+    android:versionName="3.4">
 
     <!-- 3.0, the Moonshot: Android 17 or newer -->
     <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
@@ -82,6 +82,13 @@
         <!-- the Sky Window (3.3): hold the phone up, the sky named on the camera's picture, locked onto the stars -->
         <activity
             android:name=".SkyWindowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Sky Hunt (3.4): the collection of what the Sky Window caught, tonight's missions, the badges -->
+        <activity
+            android:name=".SkyHuntActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />

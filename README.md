@@ -23,11 +23,14 @@ Jupiter from the telephoto with its four big moons, each named where it is tonig
 nights drawn beside the ones Galileo drew in January 1610. Since 3.3, the **Sky Window**: hold the phone up and
 everything in the camera's picture is named (stars, constellations, planets, the Moon, galaxies, black holes,
 spacecraft, the space station flying over), and after dark it locks onto the stars themselves so every name sits on
-its star; **Find** turns you to anything, and hands the Moon and Jupiter to the 5x.
+its star; **Find** turns you to anything, and hands the Moon and Jupiter to the 5x. Since 3.4, **Sky Hunt**: the Sky
+Window becomes a game, where holding its middle on something in the real sky catches it as a card with a snapshot of
+the moment (242 of them, from the Moon to black holes and the space station), with points (doubled when the star lock
+checks the catch), ranks, badges and three new missions every night.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.3.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.4.
 
 ## What it does
 
@@ -233,6 +236,27 @@ camera and your rough location the first time.
 6. **Time** slides the sky up to 12 hours either way (**Now** comes back), **X-ray** marks the unseen (pulsars,
    exploded stars, stars with planets, the messages we've sent), **Red** keeps your eyes used to the dark, and
    **Camera** turns the camera off for the drawn sky alone. Pinch to zoom; double-tap to come back.
+
+## Sky Hunt (3.4)
+
+A collecting game in the Sky Window. Tap **Open Sky Hunt** on the main screen (under the Sky Window's card), or the
+**Hunt** chip at the top of the Sky Window.
+
+1. **Catch something.** In the Sky Window, put something new in the middle: a planet, a bright star, a galaxy, a
+   constellation, the space station going over. A ring fills round the middle, with what it's worth above it, and
+   the bottom says **New!** and its name. Hold it there a second: the phone buzzes and a banner says what you caught
+   and what it earned (tap the banner to see the card). The card keeps a snapshot of the window at that moment.
+2. **Points:** 10 for a star or a constellation, more for the harder ones (100 for a space station). **Double when
+   the star lock checks the catch**: after dark, wait for **★ Star lock** at the top before catching. A card caught
+   without the lock earns the rest when it's caught again with it. The Moon gives its phase's card too, and counts
+   again in each new phase.
+3. **Tonight's three missions** (easy, medium, hard) are things up tonight from where you are. All three in one night
+   earns a bonus and starts a streak; each night in a row adds more.
+4. **The collection** shows your rank (nine of them, from Stargazer to Galactic Legend), tonight's missions with
+   **Find**, the 16 badges, and all 242 cards set by set. A card still out there is a silhouette that says when it's
+   up; tap it and the Sky Window turns you to it. Tap a caught card for its snapshot and when you caught it.
+
+Nothing counts below the horizon, in time travel, or near the Sun. By day only the Moon can be caught.
 
 ## The Moonshot (3.0)
 
@@ -826,7 +850,10 @@ app/src/main/java/com/brandon/nightsky/
     JupiterActivity     Jupiter's moons (3.2): tonight, the telephoto's picture, the photo and its names, Galileo's
                         notebook, the stories
     SkyWindowActivity   the Sky Window (3.3): the camera's picture with the sky drawn over it, the star lock, cards,
-                        Find and the 5x's frame, time, X-ray, red, through the Earth
+                        Find and the 5x's frame, time, X-ray, red, through the Earth; Sky Hunt's catching (3.4)
+    SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
+    Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
+                        cards, silhouettes and badges drawn
     SkyCamera           the Sky Window's camera: the live picture by day, RAW frames by night, the meter, the night
                         picture and the star lock on their own threads
     Transits            the Transit Hunter's list, worked out from the satellite orbits for this place
@@ -906,6 +933,8 @@ app/src/main/java/com/brandon/nightsky/
                         and setting, the way to something, the space station's passes, the night picture, the exposure
         StarLock        the star lock: a night frame's stars matched to the catalogue (SkySolver) near where the
                         sensors say the camera points, or refused
+        SkyHunt         Sky Hunt's rules (3.4): the deck, what the middle is on, the hold, points, ranks, badges,
+                        tonight's missions and the streak, kept as JSON
         Painter         words and shapes on a picture, the same on the phone (Canvas) and in the tests (AWT)
         DngWriter       16-bit linear DNG
 watch/                  Night Sky on the Pixel Watch (2.5, Wear OS, no libraries): WatchActivity (the round red screen,
@@ -1005,6 +1034,10 @@ The 3.3 test: `WindowTest` (an output folder: where the phone points from its se
 the sky with the compass up to 20° out and the sensors' tilt off too, under a suburb's and a town's sky and with
 shaking hands, and the frames it must refuse; what's out there; the space station's passes over 40 days, each one
 checked; rising and setting against NOAA's; the way to things; the night picture and the exposure).
+The 3.4 tests: `HuntTest` (Sky Hunt's deck, what the middle catches and what it doesn't, the hold, points with and
+without the lock, the Moon's phases, by day, ranks, badges, tonight's missions, streaks and the JSON) and
+`MoonFocusTest` (an output folder and how many hands, 100 by default: the Moonshot's refocus by a shaking hand, the
+sharpest of five frames against the old middle of three); `TransitShotTest` also runs the robot's crossings.
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 

@@ -1,5 +1,75 @@
 # Night Sky Camera: what's new
 
+## Version 3.4: Sky Hunt
+
+> "The universe is full of magical things patiently waiting for our wits to grow sharper." Eden Phillpotts, 1918
+
+3.4 makes the Sky Window a game. **Sky Hunt**: hold the window's middle on something in the real sky for a second
+and it's caught as a card, with a snapshot of that moment. 242 cards in 10 sets, from the Moon and Jupiter to all 88
+constellations, black holes and the space station. Points, ranks and badges, double points when the star lock checks
+the catch, and three new missions every night. Plus a steadier Moonshot.
+
+### What's new
+
+- **Sky Hunt.** A new card on the main screen, under the Sky Window's: **Open Sky Hunt**. And in the Sky Window, a
+  **Hunt** chip at the top with your points.
+  - **Catch things.** In the Sky Window, put something new in the middle (a planet, a bright star, a galaxy, a
+    constellation, the space station going over). A ring fills round the middle with what it's worth above it
+    ("+50"), and the words at the bottom say **New! Jupiter, the biggest planet**. Hold it there a second: the phone
+    buzzes, a ring bursts out, and a banner says what you caught and what it earned. Tap the banner to see the card.
+  - **242 cards in 10 sets:** the Moon and the planets (Pluto too, though no one can see it), the Moon's seven
+    phases, 33 bright stars, all 88 constellations, 39 galaxies, clusters and nebulae, 10 black holes, 33 hidden
+    wonders (turn on **X-ray** for them: pulsars, exploded stars, stars with planets, the messages we've sent),
+    6 spacecraft (the Voyagers, New Horizons, the Pioneers and the James Webb telescope's spot), the space stations
+    and satellites (the ISS, Tiangong, the Hubble telescope, and one for any other satellite), and 13 meteor
+    showers' radiants (while they're on).
+  - **Points.** 10 for a star or a constellation, 20 for the Moon, 25 for Jupiter, 40 for a black hole, 100 for a
+    space station. **Double when the star lock checks the catch** (after dark, once the labels have locked onto the
+    stars): the card gets a ★. A card caught without the lock earns the rest when it's caught again with it.
+  - **The Moon in every phase.** Catching the Moon gives its phase's card too, and the Moon counts again in each new
+    phase. All seven earn the **Moon Phases** badge.
+  - **Nine ranks:** Stargazer, Sky Scout (100 points), Star Navigator (300), Space Cadet (600), Astronomer (1,000),
+    Mission Specialist (1,600), Flight Commander (2,500), Mission Commander (4,000) and Galactic Legend (6,000).
+  - **16 badges:** First Catch, Planet Parade (the five planets you can see), Ice Giants (Uranus and Neptune), Moon
+    Phases, Shining Stars (20 bright stars), Zodiac (the 13 constellations the Sun passes through), Round the Pole,
+    Star Map (25 constellations), Deep Space Explorer (10 galaxies, clusters or nebulae), Black Hole Detective (3),
+    Voyager (both Voyagers), Station Spotter (a space station with people on board), Locked On (10 catches the stars
+    checked), Night Owl (a catch after midnight), Three in a Row and Week of Wonders.
+  - **Tonight's three missions:** an easy one (+50), a medium one (+75) and a hard one (+100), each up tonight from
+    where you are (a space station when one flies over tonight, sometimes). The same all night, new tomorrow. All
+    three in one night earns 100 more and starts a **streak**: each night in a row adds 25 to that.
+  - **The collection.** Your rank and points with a bar to the next rank, tonight's missions (each with **Find**),
+    the badges, and every card set by set. A card you've caught shows the window's snapshot from that moment; one
+    still out there is a silhouette saying when it's up ("Up now", "Rises at 9:40 PM", "Flies over at 6:12 PM").
+    Tap a silhouette and the Sky Window opens and turns you to it; tap a caught card for its snapshot, when you
+    caught it and its points.
+  - **The rules:** nothing below the horizon, nothing in time travel, and nothing near the Sun (never look at it).
+    By day only the Moon can be caught: the stars and planets are still there, but they can't be seen. Everything
+    is kept on the phone.
+- **The Moonshot's Focus again is steadier.** A shaking hand blurs some frames, which made the refocus wander
+  (about one time in ten it ended up noticeably off). Each lens setting is now judged by its sharpest of five frames,
+  since a shake can only blur a frame, never sharpen it. Over 100 simulated shaky hands it lands within 0.01 of the
+  best focus 9 times in 10 and never more than 0.02 off.
+- **The space station crossing the Moon is caught more often.** A frame blurred by the hand could hide the
+  station's faint silhouette, so a crossing seen in too few frames was thrown out. Once the station's track is found,
+  it's now followed through the blurred frames too. 80 simulated crossings, none missed; 60 bursts without the
+  station, nothing made up.
+
+### Under the hood
+
+- `SkyHunt`: the deck (made from the Sky Window's own sky and the star catalogue, each constellation placed at the
+  middle of its stars), what the window's middle is on, the hold, the points, ranks, badges, tonight's missions and
+  the streak, the night counted from noon to noon, all kept as JSON in the app's settings. `Hunt` keeps it and the
+  snapshots; `HuntArt` draws the cards, silhouettes and badges; `SkyHuntActivity` is the collection.
+- `FocusSweep.handHeld`: the sharpest of five frames at each lens setting, for the Moonshot and Jupiter's moons.
+- `MoonStack`: a crossing's track, once found, confirmed frame by frame along it, and a ring check against the
+  Moon's own dark craters.
+- Tests: `HuntTest` (the deck, aiming, holding, points, the lock, the Moon's phases, by day, ranks, badges, missions
+  and streaks, the JSON); `MoonFocusTest` (100 shaky hands, the new focus against the old); `TransitShotTest` now
+  also runs the robot's own crossings, blurred frames and all; and the robot's Window run plays Sky Hunt: it makes
+  tonight's missions, catches Jupiter checked by the stars (double points, the banner, the snapshot), finishes a
+  mission and opens the collection.
+
 ## Version 3.3: the Sky Window
 
 > "Remember to look up at the stars and not down at your feet." Stephen Hawking

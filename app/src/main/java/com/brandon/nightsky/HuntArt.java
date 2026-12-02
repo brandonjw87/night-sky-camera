@@ -1,0 +1,274 @@
+package com.brandon.nightsky;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+
+import com.brandon.nightsky.processing.SkyHunt;
+
+/**
+ * Sky Hunt's pictures (3.4), drawn: each set's emblem, a card's face (its snapshot when caught, the emblem as a
+ * silhouette with a question mark when not), and the badges as round patches.
+ */
+final class HuntArt {
+    static final int GOLD = 0xFFFFD54F, DARK = 0xFF0B1016, EDGE = 0xFF37474F;
+
+    private HuntArt() {}
+
+    /** The emblem of a card's set. */
+    static String shape(SkyHunt.Set s) {
+        switch (s) {
+            case SOLAR:
+                return "planet";
+            case PHASES:
+                return "moon";
+            case STARS:
+                return "sparkle";
+            case CONSTELLATIONS:
+                return "lines";
+            case DEEP:
+                return "galaxy";
+            case HOLES:
+                return "hole";
+            case HIDDEN:
+                return "xray";
+            case CRAFT:
+                return "dish";
+            case SATS:
+                return "station";
+            default:
+                return "meteor";
+        }
+    }
+
+    /** A card's face, {@code px} square: its snapshot (caught), or its set's emblem dimmed with a question mark. */
+    static Bitmap card(SkyHunt.Card c, boolean caught, boolean locked, Bitmap snap, int px) {
+        // (no alpha: half the memory, a whole collection of them on one page; the corners are the page's black)
+        Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.RGB_565);
+        Canvas cv = new Canvas(b);
+        cv.drawColor(0xFF000000);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        float rr = px * 0.08f;
+        RectF all = new RectF(0, 0, px, px);
+        p.setColor(DARK);
+        cv.drawRoundRect(all, rr, rr, p);
+        if (caught && snap != null) {
+            int s = Math.min(snap.getWidth(), snap.getHeight());
+            Rect src = new Rect((snap.getWidth() - s) / 2, (snap.getHeight() - s) / 2, (snap.getWidth() + s) / 2, (snap.getHeight() + s) / 2);
+            Path clip = new Path();
+            clip.addRoundRect(all, rr, rr, Path.Direction.CW);
+            cv.save();
+            cv.clipPath(clip);
+            cv.drawBitmap(snap, src, all, p);
+            cv.restore();
+        } else {
+            emblem(cv, shape(c.set), px / 2f, px * 0.44f, px * 0.3f, caught ? GOLD : 0xFF455A64, caught ? DARK : DARK, p);
+            if (!caught) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF90A4AE);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Typeface.DEFAULT_BOLD);
+                p.setTextSize(px * 0.2f);
+                cv.drawText("?", px / 2f, px * 0.92f, p);
+            }
+        }
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(2f, px * 0.025f));
+        p.setColor(caught ? (locked ? 0xFF69F0AE : GOLD) : EDGE);
+        RectF in = new RectF(p.getStrokeWidth() / 2, p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2);
+        cv.drawRoundRect(in, rr, rr, p);
+        if (caught && locked) {
+            // the stars checked it: a small star in the corner
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF69F0AE);
+            cv.drawPath(star(px * 0.86f, px * 0.14f, px * 0.09f, 5), p);
+        }
+        return b;
+    }
+
+    /** A badge: a round patch in its colour (grey until earned), the emblem in the middle. */
+    static Bitmap badge(SkyHunt.Badge g, boolean earned, int px) {
+        Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float c = px / 2f, r = px * 0.47f;
+        int col = earned ? g.colour : 0xFF37474F;
+        p.setColor(earned ? 0xFF1B1B1B : 0xFF151A1F);
+        cv.drawCircle(c, c, r, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(px * 0.07f);
+        p.setColor(col);
+        cv.drawCircle(c, c, r - px * 0.04f, p);
+        p.setStrokeWidth(px * 0.015f);
+        p.setColor(earned ? 0xFFFFFFFF : 0xFF455A64);
+        cv.drawCircle(c, c, r - px * 0.1f, p);
+        emblem(cv, g.shape, c, c, px * 0.24f, earned ? col : 0xFF546E7A, earned ? 0xFF1B1B1B : 0xFF151A1F, p);
+        return b;
+    }
+
+    /** A 5-pointed (or n-pointed) star round (cx, cy). */
+    static Path star(float cx, float cy, float r, int points) {
+        Path s = new Path();
+        for (int k = 0; k < 2 * points; k++) {
+            double a = Math.PI * k / points - Math.PI / 2;
+            float rr = k % 2 == 0 ? r : r * 0.42f;
+            float x = cx + (float) Math.cos(a) * rr, y = cy + (float) Math.sin(a) * rr;
+            if (k == 0) s.moveTo(x, y);
+            else s.lineTo(x, y);
+        }
+        s.close();
+        return s;
+    }
+
+    /** An emblem round (cx, cy), about {@code r} out, in {@code col} ({@code bg} behind it, for the cut-outs). */
+    static void emblem(Canvas cv, String shape, float cx, float cy, float r, int col, int bg, Paint p) {
+        p.setStyle(Paint.Style.FILL);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(col);
+        float sw = Math.max(1.5f, r * 0.12f);
+        if ("star".equals(shape)) {
+            cv.drawPath(star(cx, cy, r, 5), p);
+        } else if ("sparkle".equals(shape)) {
+            Path s = new Path();
+            s.moveTo(cx, cy - r);
+            s.lineTo(cx + r * 0.18f, cy - r * 0.18f);
+            s.lineTo(cx + r, cy);
+            s.lineTo(cx + r * 0.18f, cy + r * 0.18f);
+            s.lineTo(cx, cy + r);
+            s.lineTo(cx - r * 0.18f, cy + r * 0.18f);
+            s.lineTo(cx - r, cy);
+            s.lineTo(cx - r * 0.18f, cy - r * 0.18f);
+            s.close();
+            cv.drawPath(s, p);
+        } else if ("planet".equals(shape) || "rings".equals(shape)) {
+            float pr = "rings".equals(shape) ? r * 0.45f : r * 0.55f;
+            cv.drawCircle(cx, cy, pr, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            cv.save();
+            cv.rotate(-20, cx, cy);
+            cv.drawOval(new RectF(cx - r, cy - r * 0.32f, cx + r, cy + r * 0.32f), p);
+            if ("rings".equals(shape)) cv.drawOval(new RectF(cx - r * 0.8f, cy - r * 0.22f, cx + r * 0.8f, cy + r * 0.22f), p);
+            cv.restore();
+        } else if ("moon".equals(shape)) {
+            Path m = new Path();
+            m.addCircle(cx, cy, r * 0.85f, Path.Direction.CW);
+            Path cut = new Path();
+            cut.addCircle(cx + r * 0.45f, cy - r * 0.15f, r * 0.75f, Path.Direction.CW);
+            m.op(cut, Path.Op.DIFFERENCE);
+            cv.drawPath(m, p);
+        } else if ("zodiac".equals(shape)) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            cv.drawCircle(cx, cy, r * 0.8f, p);
+            p.setStyle(Paint.Style.FILL);
+            for (int k = 0; k < 12; k++) {
+                double a = Math.PI * 2 * k / 12;
+                cv.drawCircle(cx + (float) Math.cos(a) * r * 0.8f, cy + (float) Math.sin(a) * r * 0.8f, sw * 1.1f, p);
+            }
+            cv.drawCircle(cx, cy, r * 0.25f, p);
+        } else if ("pole".equals(shape)) {
+            cv.drawPath(star(cx, cy, r * 0.42f, 5), p);
+            for (int k = 0; k < 5; k++) {
+                double a = Math.PI * 2 * k / 5 - Math.PI / 2;
+                cv.drawCircle(cx + (float) Math.cos(a) * r * 0.85f, cy + (float) Math.sin(a) * r * 0.85f, sw * 1.2f, p);
+            }
+        } else if ("lines".equals(shape)) {
+            float[] xs = {-0.9f, -0.35f, 0.1f, 0.55f, 0.85f}, ys = {0.4f, -0.1f, 0.25f, -0.55f, 0.05f};
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.8f);
+            for (int k = 0; k + 1 < xs.length; k++) cv.drawLine(cx + xs[k] * r, cy + ys[k] * r, cx + xs[k + 1] * r, cy + ys[k + 1] * r, p);
+            p.setStyle(Paint.Style.FILL);
+            for (int k = 0; k < xs.length; k++) cv.drawCircle(cx + xs[k] * r, cy + ys[k] * r, sw * 1.4f, p);
+        } else if ("galaxy".equals(shape)) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            RectF o1 = new RectF(cx - r, cy - r * 0.7f, cx + r * 0.6f, cy + r * 0.7f), o2 = new RectF(cx - r * 0.6f, cy - r * 0.7f, cx + r, cy + r * 0.7f);
+            cv.drawArc(o1, 200, 150, false, p);
+            cv.drawArc(o2, 20, 150, false, p);
+            p.setStyle(Paint.Style.FILL);
+            cv.drawCircle(cx, cy, r * 0.25f, p);
+        } else if ("hole".equals(shape)) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 1.6f);
+            cv.drawOval(new RectF(cx - r, cy - r * 0.35f, cx + r, cy + r * 0.35f), p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF000000);
+            cv.drawCircle(cx, cy, r * 0.5f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.8f);
+            p.setColor(col);
+            cv.drawCircle(cx, cy, r * 0.55f, p);
+        } else if ("xray".equals(shape)) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            for (int k = 0; k < 8; k++) {
+                double a = Math.PI * 2 * k / 8;
+                float c0 = r * 0.35f, c1 = k % 2 == 0 ? r : r * 0.7f;
+                cv.drawLine(cx + (float) Math.cos(a) * c0, cy + (float) Math.sin(a) * c0, cx + (float) Math.cos(a) * c1, cy + (float) Math.sin(a) * c1, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            cv.drawCircle(cx, cy, r * 0.2f, p);
+        } else if ("dish".equals(shape)) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 1.3f);
+            cv.drawArc(new RectF(cx - r, cy - r * 1.1f, cx + r * 0.6f, cy + r * 0.5f), 30, 180, false, p);
+            cv.drawLine(cx - r * 0.2f, cy - r * 0.3f, cx + r * 0.55f, cy - r * 0.9f, p);
+            cv.drawLine(cx - r * 0.1f, cy + r * 0.45f, cx - r * 0.1f, cy + r, p);
+            cv.drawLine(cx - r * 0.5f, cy + r, cx + r * 0.3f, cy + r, p);
+        } else if ("station".equals(shape)) {
+            cv.drawRect(cx - r * 0.22f, cy - r * 0.22f, cx + r * 0.22f, cy + r * 0.22f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.8f);
+            cv.drawLine(cx - r, cy, cx + r, cy, p);
+            p.setStyle(Paint.Style.FILL);
+            for (int sd = -1; sd <= 1; sd += 2) {
+                cv.drawRect(cx + sd * r * 0.5f - r * 0.18f, cy - r * 0.65f, cx + sd * r * 0.5f + r * 0.18f, cy - r * 0.08f, p);
+                cv.drawRect(cx + sd * r * 0.5f - r * 0.18f, cy + r * 0.08f, cx + sd * r * 0.5f + r * 0.18f, cy + r * 0.65f, p);
+            }
+        } else if ("lock".equals(shape)) {
+            cv.drawRoundRect(new RectF(cx - r * 0.65f, cy - r * 0.1f, cx + r * 0.65f, cy + r * 0.85f), r * 0.12f, r * 0.12f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 1.4f);
+            cv.drawArc(new RectF(cx - r * 0.42f, cy - r * 0.8f, cx + r * 0.42f, cy + r * 0.1f), 180, 180, false, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(bg);
+            cv.drawCircle(cx, cy + r * 0.35f, r * 0.14f, p);
+        } else if ("owl".equals(shape)) {
+            cv.drawCircle(cx - r * 0.42f, cy - r * 0.1f, r * 0.38f, p);
+            cv.drawCircle(cx + r * 0.42f, cy - r * 0.1f, r * 0.38f, p);
+            p.setColor(bg);
+            cv.drawCircle(cx - r * 0.42f, cy - r * 0.1f, r * 0.16f, p);
+            cv.drawCircle(cx + r * 0.42f, cy - r * 0.1f, r * 0.16f, p);
+            p.setColor(col);
+            Path beak = new Path();
+            beak.moveTo(cx - r * 0.15f, cy + r * 0.3f);
+            beak.lineTo(cx + r * 0.15f, cy + r * 0.3f);
+            beak.lineTo(cx, cy + r * 0.65f);
+            beak.close();
+            cv.drawPath(beak, p);
+        } else if ("flame".equals(shape)) {
+            Path f = new Path();
+            f.moveTo(cx, cy - r);
+            f.cubicTo(cx + r * 0.9f, cy - r * 0.2f, cx + r * 0.75f, cy + r * 0.9f, cx, cy + r * 0.9f);
+            f.cubicTo(cx - r * 0.75f, cy + r * 0.9f, cx - r * 0.9f, cy - r * 0.1f, cx - r * 0.2f, cy - r * 0.35f);
+            f.cubicTo(cx - r * 0.15f, cy - r * 0.05f, cx, cy + r * 0.05f, cx + r * 0.05f, cy - r * 0.1f);
+            f.cubicTo(cx + r * 0.2f, cy - r * 0.5f, cx, cy - r * 0.8f, cx, cy - r);
+            f.close();
+            cv.drawPath(f, p);
+        } else {
+            // a meteor: a streak and its head
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            cv.drawLine(cx - r * 0.9f, cy - r * 0.9f, cx + r * 0.35f, cy + r * 0.35f, p);
+            cv.drawLine(cx - r * 0.3f, cy - r * 0.95f, cx + r * 0.55f, cy - r * 0.1f, p);
+            p.setStyle(Paint.Style.FILL);
+            cv.drawCircle(cx + r * 0.5f, cy + r * 0.5f, r * 0.25f, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+    }
+}
