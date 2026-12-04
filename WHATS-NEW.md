@@ -1,5 +1,137 @@
 # Night Sky Camera: what's new
 
+## Version 3.5: the Sky tab
+
+> "Twinkle, twinkle, little star, how I wonder what you are!" Jane Taylor, 1806
+
+3.5 answers her. The Sky Window gets a tab of its own, and gets exact: it listens to the GPS satellites themselves
+(where you are to a few metres, and the phone's clock checked against their atomic clocks), circles every star the
+camera itself sees, and lists everything in view: the Moon and the planets, the space station, the constellations,
+the stars, the galaxies and the hidden things. Tap any of them for a fuller card: how big and bright a star is next
+to the Sun, a planet next to the Earth, and how high and fast the space station is and when it will vanish into the
+Earth's shadow.
+
+### What's new
+
+- **Three tabs along the bottom: Photos, Sky and Hunt.** The home screen with your long exposures, the **Sky tab**
+  (the Sky Window) and Sky Hunt's collection, one tap from each other. A tab that's already open comes back the way
+  you left it instead of opening again, so going round the tabs never piles screens up, and Back works as it always
+  did. Sky Hunt's **Find** and **Go** buttons open the Sky tab and turn you to the target, as before.
+- **Precise GPS.** While the Sky tab is open it listens to the GPS itself, every second, and the top's second line
+  says how well it knows where you are: **📍 GPS ±4 m · 14 satellites · clock right to 0.05 s**. The sky, the
+  satellites' paths and the compass's correction are worked out for that exact spot and height, and again whenever
+  you move a kilometre. If the phone only lets the app know roughly where you are (Android's "approximate
+  location"), the line says **📍 Rough place (±1.6 km): tap for precise GPS**, and one tap asks. With Location off
+  in the quick settings, it says that instead.
+- **The phone's clock, checked against GPS time.** Every GPS fix carries the time from the satellites' atomic
+  clocks. The Sky tab compares it with what the phone's own clock said at that moment, takes the middle of the last
+  fifteen, and keeps GPS time from then on. The line says **clock right to 0.05 s**, or how far out the phone was:
+  **clock 1.5 s slow, fixed**. The stars don't mind a second, but the space station does: it flies 7.7 km every
+  second, so a clock half a second off would draw it 4 km from where it really is, a whole Moon's width when it's
+  overhead.
+- **Every star the camera sees, circled.** After dark, once the window has locked its labels onto the stars in the
+  camera's picture (**★ Star lock**, from 3.3), each star the camera itself caught gets a thin light-blue ring, and
+  the ones with names of their own are labelled. Now you can tell what the camera really sees from what the map
+  knows is there. The top says how many: **★ Star lock: 183 stars (48 circled here)**. The rings stay for three
+  minutes after each lock, and go away in time travel (the camera only sees now).
+- **In view now.** The new **In view** chip at the bottom (or a tap on the top line) lists everything on the screen
+  right now:
+  - where you are (to the metre with GPS), how that's known, and the phone's clock;
+  - where the middle of the screen points: how high and which way to a tenth of a degree, its RA and Dec (the
+    sky's own latitude and longitude, how astronomers find the same spot) and the constellation it's in;
+  - how much sky the screen spans, and how sure the names are: how many of the camera's stars they're locked onto,
+    and how close each name sits to its star;
+  - then everything there, by kind: the Moon and the planets; satellites flying over, with how high they are and
+    how far from you; the constellations, the one with the most bright stars on the screen first; the stars,
+    brightest first (◎ marks the ones the camera sees); galaxies, clusters and nebulae; and the hidden things:
+    black holes, spacecraft and the radiants of meteor showers (and the X-ray things with **X-ray** on).
+  - Tap any of them for its card. Anything below the horizon (the window shows it through the Earth) says so.
+- **Fuller cards.**
+  - **Stars:** what kind of star it is, and how big, bright and hot it is next to the Sun, worked out from its
+    colour, its brightness and how far away it is. Betelgeuse: "A red supergiant, about 530 times as wide as the
+    Sun and 50,000 times as bright. If it took the Sun's place, it would reach out into the asteroid belt, past
+    Mars. Its surface is about 6,300 °F (the Sun's: 9,900 °F)." Plus **◎ The camera sees it** when it does. 8,805
+    of the catalogue's 9,096 stars get these facts (the rest have no measured distance, or one too uncertain to
+    trust).
+  - **Planets:** how wide next to the Earth, their moons, and how long a day and a year last there. Jupiter: "11
+    times as wide as the Earth, with more than 90 moons. A day there lasts 9 hours 56 minutes, and a year 12 of our
+    years."
+  - **The Moon:** how far away it is tonight, in kilometres and miles.
+  - **The space station and the other satellites:** how high and how fast, how long they take to go round the
+    Earth, and **when they fly into the Earth's shadow**: "It flies into the Earth's shadow in 2 min 38 s: watch it
+    fade out." That's sunset for the station, seen from the ground: it fades away in a few seconds, high in the
+    sky.
+  - **Constellations:** how many of its bright stars are on the screen, what it shows, its brightest star there,
+    and whether it's in your Sky Hunt collection yet.
+
+### Under the hood
+
+- `Tabs`: the tab bar, each tab opened with `FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP`, so a tab that's
+  already open comes back through `onNewIntent` instead of a second copy.
+- `GpsClock`: each fix's GPS time against the phone's clock at the moment the fix was taken (from its
+  elapsed-realtime stamp, so the delay in handing it over doesn't count); the median of the last 15, used after 3;
+  readings more than two minutes off thrown out. A phone whose fixes don't say when they were taken keeps a rough
+  clock, used only when it's a second or more off.
+- `StarFacts`: a star's kind from its spectral type (class, subclass, giant or dwarf), its temperature from that,
+  its true brightness from its magnitude, distance and a bolometric correction (Torres 2010), and its size from the
+  two (Stefan-Boltzmann). `WorldFacts`: the planets', the Moon's tonight, a satellite's.
+- `InView`: what the screen shows, sorted by kind, the constellations ranked by their stars of magnitude 4.5 or
+  brighter on the screen.
+- `SkyWindowActivity`: the GPS every second while the tab shows (and how many satellites the fix used, from
+  `GnssStatus`), the place saved every minute, the sky placed again after a kilometre; the rings from the stars the
+  star lock matched; the In view panel; a satellite's entry into the Earth's shadow looked for up to 15 minutes
+  ahead.
+- Tests: `SkyTabTest` (the star facts against astronomers' measurements of 10 famous stars, every star in the
+  catalogue checked for sane facts, the planets', the clock through delivery delays and wild readings, a pass's
+  entry into the Earth's shadow to the second, and what's in view pointing at Jupiter, at Orion and at the ground);
+  and the robot's Window run now plays the Sky tab too (below).
+
+### Try it this week (the eastern US)
+
+The Moon is new on the 8th, so the sky is dark all week: the best kind for the Sky tab.
+
+1. **Tonight, about 8 PM:** open the **Sky** tab outside and give it a minute: the second line at the top turns to
+   **📍 GPS ±… · … satellites**. Point at **Saturn**, high in the south, and tap **In view**: **Neptune** is just
+   to its right. It's far too faint to see, but the list knows exactly where.
+2. **About 9 or 10 PM:** **Orion** climbs up in the east. Hold the phone on it until **★ Star lock**, and the
+   light-blue rings show which of its stars the camera itself sees. Tap **Betelgeuse**, the orange one at Orion's
+   shoulder: put it where the Sun is and it would swallow Mars.
+3. **Before school, about 6 AM:** **Jupiter** and **Mars** close together, high in the south-west, **Venus** low in
+   the south-east, and on the 5th and 6th a thin crescent **Moon** in the south-east (its card says how far away it is
+   that morning).
+4. **When the space station flies over** (the **Find** list says when its next pass is): find it in **In view**
+   under Satellites and open its card. It says when the station will fly into the Earth's shadow: watch it
+   fade out right on time.
+5. **Next weekend, the Geminids:** the best meteor shower of the year peaks on the night of December 13 to 14, and
+   the Moon sets about 8:30 PM, leaving the sky dark. In view lists the shower's radiant under Hidden things (the
+   spot its meteors seem to fly out of, near Castor in Gemini); it's highest about 2 AM.
+
+### Tested
+
+All off the device: nothing in 3.5 has run on a Pixel yet.
+
+- The test gate on the committed code: **60 of 60** simulator tests passed, the new `SkyTabTest` among them: the
+  sizes and brightness of 10 famous stars all within what astronomers measure (Betelgeuse 530 Suns wide, Sirius 1.8,
+  Polaris 37), the facts of all 8,805 stars sane, the planets', the phone's clock found 0.4 s slow through jittery
+  hand-overs and a wild reading, the space station's entry into the Earth's shadow to the second (2 min 38 s into a
+  pass), and what's in view pointing at Jupiter (Leo first, 17 of its bright stars on the screen), at Orion (23) and
+  at the ground. The six simulated nights were not run again: 3.5 doesn't touch the night photos. Two fixes to the
+  Sky tab's screen came after the gate (the one-tap precise GPS, and In view opening under the top's lines instead
+  of over them); the robot below ran on them.
+- A robot phone (a simulated Pixel 10 Pro XL) held the **Sky tab** up to a simulated sky: after the star lock, 48 of
+  the 183 stars the camera caught circled on the screen; three GPS fixes good to 4 m from 14 of 20 satellites, the
+  phone's clock found 1.5 s slow (1,499 ms) and put right; **In view** with 111 rows (where it was to the metre,
+  where the middle pointed to a tenth of a degree, 7 constellations, 67 stars, two planets); a star's card (Pollux:
+  "About 10 times as wide as the Sun and 45 times as bright", and the camera sees it), a constellation's, Jupiter's
+  and the Moon's; the three tabs, and Sky Hunt's Find through the open Sky tab. **98 checks, all passed**, 3.3's
+  Sky Window and 3.4's Sky Hunt checks included.
+- A robot tapping every button on 40 screens (1,065 taps), the home screen's new tabs among them: nothing broken. One
+  tap was slow: **Compare** in the photo editor held the phone 557 ms once against the robot's 500 ms limit (403 to
+  409 ms every other time, and in 3.4's run; the editor hasn't changed).
+- A whole **night** on the robot phone (5 minutes, 19 frames, all used): no problems.
+- Not on the robot: the space station. The robot phone has no internet, so no satellites fly over it; the station's
+  card, its height and speed and its entry into the Earth's shadow were tested in the simulator instead.
+
 ## Version 3.4: Sky Hunt
 
 > "The universe is full of magical things patiently waiting for our wits to grow sharper." Eden Phillpotts, 1918
