@@ -342,8 +342,13 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             @Override
             public void onClick(View v) {
                 // where you are, the clock, where the window points, and everything in view
-                if (inViewBox.getVisibility() == View.VISIBLE) closeInView();
-                else showInView();
+                if (inViewBox.getVisibility() == View.VISIBLE) {
+                    closeInView();
+                } else {
+                    showInView();
+                    // the second line said "Rough place: tap for precise GPS": the tap asks for it too
+                    if (!precise() && place != null) askPrecise();
+                }
             }
         });
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);

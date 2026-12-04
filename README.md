@@ -227,10 +227,11 @@ On the Sky tab:
    shows, the GPS gives a fix every second. The top's second line says so: **📍 GPS ±4 m · 14 satellites**. Each fix
    also checks the phone's clock against GPS time: **clock right to 0.05 s**, or **clock 0.4 s slow, fixed**, and the
    window keeps GPS time from then. It matters most for the space station, which moves 7.7 km a second: half a second
-   or a kilometre off puts it visibly off its spot. Without precise location it says **Rough place** and goes on.
-2. **Every star the camera sees, circled.** After dark, once the window has locked onto the stars (**★ Star lock: 23
-   stars circled** at the top), each star the camera caught in its frame gets a thin blue ring, and the ones with
-   names get their name. The rings stay for three minutes after the last lock (it looks again every second or two).
+   or a kilometre off puts it visibly off its spot. Without precise location it says **Rough place: tap for precise
+   GPS**, and a tap asks for it (or goes on with the rough place).
+2. **Every star the camera sees, circled.** After dark, once the window has locked onto the stars (**★ Star lock: 183
+   stars (47 circled here)** at the top), each star the camera caught in its frame gets a thin light-blue ring, and
+   the ones with names get their name. The rings stay for three minutes after the last lock (it looks again every second or two).
 3. **In view** (the first chip at the bottom, or tap the top) lists everything on the screen: where you are (to the
    metre with the GPS, how many satellites), the phone's clock, where the middle points (how high, the bearing, RA and
    Dec, the constellation), how wide the screen is in degrees and how sure the names are (locked onto 23 stars, each
