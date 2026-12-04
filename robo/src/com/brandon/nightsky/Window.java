@@ -386,7 +386,7 @@ public class Window {
                 for (int x = 30; x < 400; x++) if ((snapPic.getPixel(x, y) & 0xFF) > 180) lit++;
             }
             check("with its words along the foot", lit > 200, lit + " light pixels");
-            Moon.save(snapPic, "9_snap");
+            Moon.save(snapPic, "12_snap");
         }
         check("the chip says Share for a few seconds", "Share".equals(a.bSnap.getText().toString()), a.bSnap.getText().toString());
         a.bSnap.performClick();
@@ -666,6 +666,10 @@ public class Window {
      */
     void tonightCard() throws Exception {
         say("== the Tonight card");
+        // the home screen binds to the capture service as it opens: give it one, as the monkey does
+        org.robolectric.android.controller.ServiceController<CaptureService> sctl = Robolectric.buildService(CaptureService.class).create();
+        Shadows.shadowOf(app).setComponentNameAndServiceForBindService(new android.content.ComponentName(app, CaptureService.class),
+                sctl.get().onBind(new Intent()));
         ActivityController<MainActivity> mctrl = Robolectric.buildActivity(MainActivity.class).setup();
         final MainActivity m = mctrl.get();
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
@@ -754,14 +758,15 @@ public class Window {
                     && first.preset.equals(st.presetId) && !st.presetName.isEmpty(), st.presetName);
         }
         Shots.out = out;
-        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "10_plan_meteor_night");
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "13_plan_meteor_night");
         // back home, drawn whole
         java.lang.reflect.Method open = MainActivity.class.getDeclaredMethod("openPage", int.class);
         open.setAccessible(true);
         open.invoke(m, 0);
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
-        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "11_home_tonight");
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "14_home_tonight");
         mctrl.pause().stop().destroy();
+        sctl.destroy();
     }
 
     static Object field(Object o, String name) throws Exception {
