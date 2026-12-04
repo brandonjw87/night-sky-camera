@@ -241,6 +241,8 @@ public final class SkyWindow {
         public double[] enuNext;
         /** Distance in light years, or in km (NaN: unknown). */
         public double lightYears = Double.NaN, km = Double.NaN;
+        /** A satellite's height above the ground (km) and speed (km/s), NaN for anything else (3.5). */
+        public double heightKm = Double.NaN, speedKmS = Double.NaN;
         /** Colour to draw it in (ARGB). */
         public int colour = 0xFFFFFFFF;
         /** Which planet ({@link Planets#NAMES}), satellite (NORAD number), or -1. */
@@ -646,9 +648,14 @@ public final class SkyWindow {
 
     /** The satellites lit by the Sun and up at {@code utcMs}, bright enough to see, each with where it'll be a second later. */
     public static List<Item> satellites(List<SatCatalog.Sat> sats, double latDeg, double lonDeg, long utcMs) {
+        return satellites(sats, latDeg, lonDeg, 0.1, utcMs);
+    }
+
+    /** The same from a place {@code hKm} above sea level (3.5: the GPS's height). */
+    public static List<Item> satellites(List<SatCatalog.Sat> sats, double latDeg, double lonDeg, double hKm, long utcMs) {
         List<Item> out = new ArrayList<Item>();
         if (sats == null || sats.isEmpty()) return out;
-        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, 0.1);
+        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, Double.isNaN(hKm) ? 0.1 : hKm);
         double jd = Astro.jdUtc(utcMs);
         SatSky.Moment m0 = site.moment(jd), m1 = site.moment(jd + 1 / 86400.0);
         SatSky.Look a = new SatSky.Look(), b = new SatSky.Look();
@@ -664,6 +671,8 @@ public final class SkyWindow {
             it.enuNext = b.enu.clone();
             it.mag = a.mag;
             it.km = a.rangeKm;
+            it.heightKm = a.heightKm;
+            it.speedKmS = a.speedKmS;
             it.colour = SAT_COLOUR;
             it.altDeg = a.altDeg;
             it.azDeg = a.azDeg;
@@ -688,6 +697,44 @@ public final class SkyWindow {
         if (norad == 48274) return "Tiangong means Heavenly Palace. Three astronauts at a time live on it, 390 km up.";
         if (norad == 20580) return "Since 1990 it has photographed galaxies billions of light years away. It's the size of a school bus.";
         return "You see it because the Sun still shines on it, high up, after dark down here. It moves; stars don't.";
+    }
+
+    /**
+     * How long until a satellite lit by the Sun flies into the Earth's shadow, seen from a place ({@code hKm} up) at
+     * {@code utcMs}: seconds (a second at a time, up to {@code maxS}); 0 if it's in the shadow already, -1 if it stays lit.
+     */
+    public static int shadowIn(SatCatalog.Sat s, double latDeg, double lonDeg, double hKm, long utcMs, int maxS) {
+        if (s == null || s.orbit == null) return -1;
+        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, Double.isNaN(hKm) ? 0.1 : hKm);
+        SatSky.Look a = new SatSky.Look();
+        for (int k = 0; k <= maxS; k++) {
+            if (!SatSky.look(s.orbit, s.stdMag, site.moment(Astro.jdUtc(utcMs + k * 1000L)), a)) return -1;
+            if (!a.sunlit) return k;
+        }
+        return -1;
+    }
+
+    /**
+     * Where an item is (east-north-up) at the window's moment {@code utcMs}, for a place at latitude and longitude
+     * (radians) whose J2000 to east-north-up turn then is {@code toEnu}: the Moon and the Sun worked out, a satellite
+     * where it is at {@code nowMs} from its placing at {@code placedMs}, the rest from their J2000 directions.
+     */
+    public static double[] enuAt(Item it, long utcMs, long placedMs, long nowMs, double[] toEnu, double latRad, double lonRad) {
+        switch (it.kind) {
+            case MOON:
+                return Astro.moonEnu(utcMs, latRad, lonRad);
+            case SUN:
+                return Astro.sunEnu(utcMs, latRad, lonRad);
+            case SAT:
+                return satAt(it, placedMs, nowMs);
+            default:
+                if (it.dir != null) {
+                    double[] e = new double[3];
+                    Rot.apply(toEnu, it.dir[0], it.dir[1], it.dir[2], e);
+                    return e;
+                }
+                return it.enu;
+        }
     }
 
     /** A satellite where it is at {@code utcMs}, between its placing and a second later (and on, at the same rate). */

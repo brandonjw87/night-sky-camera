@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -14,6 +15,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -60,6 +62,8 @@ public final class SkyHuntActivity extends Activity {
     /** Each card's word on when it's up ("Up now", "Rises 9:40 PM"), by id. */
     volatile Map<String, String> hints = new HashMap<String, String>();
     FrameLayout root;
+    /** The tabs along the bottom (3.5). */
+    LinearLayout tabs;
     ScrollView scroll;
     LinearLayout col;
     /** A caught card's story, over the page. */
@@ -82,13 +86,25 @@ public final class SkyHuntActivity extends Activity {
         getWindow().getDecorView().setBackgroundColor(BG);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
+        // clear of the status bar and the camera's cutout at the top; the tabs make their own room at the bottom
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, 0);
+                return in;
+            }
+        });
         setContentView(root);
         scroll = new ScrollView(this);
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(16), dp(16), dp(28));
+        col.setPadding(dp(16), dp(16), dp(16), dp(28) + dp(Tabs.HEIGHT_DP) + dp(24));
         scroll.addView(col);
         root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // the tabs along the bottom (3.5): Photos, Sky, Hunt (this)
+        tabs = Tabs.bar(this, Tabs.HUNT, GOLD, GREY, 0xF2050608, true);
+        root.addView(tabs, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         head();
         col.addView(text("Getting the cards out…", 15, GREY, false), gap(16));
         work = new HandlerThread("sky-hunt");
@@ -272,7 +288,7 @@ public final class SkyHuntActivity extends Activity {
         go.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(SkyHuntActivity.this, SkyWindowActivity.class));
+                Tabs.open(SkyHuntActivity.this, Tabs.SKY);
             }
         });
         you.addView(go, gap(10));
@@ -463,7 +479,8 @@ public final class SkyHuntActivity extends Activity {
 
     /** The Sky Window, finding the card's thing. */
     void find(SkyHunt.Card c) {
-        Intent in = new Intent(this, SkyWindowActivity.class);
+        // the Sky tab: the one open under this brought back (it hears what to find), else a new one
+        Intent in = Tabs.intent(this, Tabs.SKY);
         in.putExtra(SkyWindowActivity.EXTRA_FIND, findName(c));
         in.putExtra(SkyWindowActivity.EXTRA_FROM, "hunt");
         startActivity(in);

@@ -26,11 +26,15 @@ spacecraft, the space station flying over), and after dark it locks onto the sta
 its star; **Find** turns you to anything, and hands the Moon and Jupiter to the 5x. Since 3.4, **Sky Hunt**: the Sky
 Window becomes a game, where holding its middle on something in the real sky catches it as a card with a snapshot of
 the moment (242 of them, from the Moon to black holes and the space station), with points (doubled when the star lock
-checks the catch), ranks, badges and three new missions every night.
+checks the catch), ranks, badges and three new missions every night. Since 3.5, the **Sky tab**: the app has tabs
+along the bottom (Photos, Sky, Hunt), and the Sky Window on its tab places the sky by the GPS itself (to a few metres,
+with the phone's clock checked against GPS time), circles and names every star the camera sees, lists everything in
+view, and its cards tell how big, bright and hot each star is next to the Sun, each planet's size, moons, day and year,
+and the space station's height, speed and when it will fly into the Earth's shadow.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.4.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.5.
 
 ## What it does
 
@@ -210,6 +214,35 @@ Install it with Google's USB tool instead:
    ```
 
    It prints `Success` when it's done.
+
+## The Sky tab (3.5)
+
+Along the bottom of the main screen, the Sky Window and Sky Hunt: three tabs. **Photos** is the main screen (the long
+exposures, the Moonshot, Jupiter's moons), **Sky** is the Sky Window, **Hunt** is Sky Hunt's collection. A tap goes
+straight there, back to the one already open if it is (so going from tab to tab never piles screens up).
+
+On the Sky tab:
+
+1. **Precise GPS.** Allow precise location (the first time, or **Use precise GPS** in **In view**) and while the tab
+   shows, the GPS gives a fix every second. The top's second line says so: **📍 GPS ±4 m · 14 satellites**. Each fix
+   also checks the phone's clock against GPS time: **clock right to 0.05 s**, or **clock 0.4 s slow, fixed**, and the
+   window keeps GPS time from then. It matters most for the space station, which moves 7.7 km a second: half a second
+   or a kilometre off puts it visibly off its spot. Without precise location it says **Rough place** and goes on.
+2. **Every star the camera sees, circled.** After dark, once the window has locked onto the stars (**★ Star lock: 23
+   stars circled** at the top), each star the camera caught in its frame gets a thin blue ring, and the ones with
+   names get their name. The rings stay for three minutes after the last lock (it looks again every second or two).
+3. **In view** (the first chip at the bottom, or tap the top) lists everything on the screen: where you are (to the
+   metre with the GPS, how many satellites), the phone's clock, where the middle points (how high, the bearing, RA and
+   Dec, the constellation), how wide the screen is in degrees and how sure the names are (locked onto 23 stars, each
+   within about 0.02°). Then the Moon and the planets, satellites flying over, the constellations (the one with the most
+   bright stars on the screen first), the stars brightest first (◎ for the ones the camera sees), galaxies and clusters,
+   and the hidden things. Tap any of them for its card.
+4. **Fuller cards.** A star's card says what kind of star it is and how big and bright next to the Sun ("A red
+   supergiant, about 530 times as wide as the Sun and 50,000 times as bright. If it took the Sun's place, it would
+   reach out into the asteroid belt, past Mars"), and how hot its surface is. A planet's says how wide it is next to
+   the Earth, its moons, and how long its day and year last; the Moon's, how far it is tonight; a satellite's, how
+   high it flies, how fast, how long it takes round the Earth, and when it will fly into the Earth's shadow and fade.
+   A constellation's (from In view) says what it shows and its brightest stars on the screen.
 
 ## The Sky Window (3.3)
 
@@ -850,7 +883,9 @@ app/src/main/java/com/brandon/nightsky/
     JupiterActivity     Jupiter's moons (3.2): tonight, the telephoto's picture, the photo and its names, Galileo's
                         notebook, the stories
     SkyWindowActivity   the Sky Window (3.3): the camera's picture with the sky drawn over it, the star lock, cards,
-                        Find and the 5x's frame, time, X-ray, red, through the Earth; Sky Hunt's catching (3.4)
+                        Find and the 5x's frame, time, X-ray, red, through the Earth; Sky Hunt's catching (3.4); the
+                        Sky tab (3.5): the GPS and its clock, the camera's stars circled, In view, the cards' facts
+    Tabs                the tabs along the bottom (3.5): Photos, Sky, Hunt
     SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
     Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
                         cards, silhouettes and badges drawn
@@ -935,6 +970,11 @@ app/src/main/java/com/brandon/nightsky/
                         sensors say the camera points, or refused
         SkyHunt         Sky Hunt's rules (3.4): the deck, what the middle is on, the hold, points, ranks, badges,
                         tonight's missions and the streak, kept as JSON
+        StarFacts       a star's kind, temperature, size and brightness next to the Sun's, from the catalogue (3.5)
+        WorldFacts      the planets' sizes, moons, days and years, the Moon's distance, a satellite's height, speed
+                        and time round the Earth (3.5)
+        GpsClock        the phone's clock checked against GPS time, fix by fix (3.5)
+        InView          what's on the Sky Window's screen, sorted by kind (3.5)
         Painter         words and shapes on a picture, the same on the phone (Canvas) and in the tests (AWT)
         DngWriter       16-bit linear DNG
 watch/                  Night Sky on the Pixel Watch (2.5, Wear OS, no libraries): WatchActivity (the round red screen,
@@ -1039,6 +1079,10 @@ without the lock, the Moon's phases, by day, ranks, badges, tonight's missions, 
 `MoonFocusTest` (an output folder and how many hands, 100 by default: the Moonshot's refocus by a shaking hand, the
 sharpest of five frames against the old middle of three); `TransitShotTest` also runs the robot's crossings and
 short ones over a crescent (with a crossing due), and bursts with one due and no station.
+The 3.5 test: `SkyTabTest` (an output folder: famous stars' sizes, brightness and heat against the published values,
+spectral types read, every star in the catalogue with sane facts; the planets' and the Moon's; the phone's clock
+against GPS time with late and wild fixes; the space station's height and speed mid-pass and the second it flies into
+the Earth's shadow; what's in view with the window pointed at Jupiter, Betelgeuse and the ground).
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 

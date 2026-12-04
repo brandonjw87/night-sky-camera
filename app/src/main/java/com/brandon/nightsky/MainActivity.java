@@ -579,8 +579,9 @@ public final class MainActivity extends Activity {
 
     /** The Sky Window card's line (3.3): what it does, and the planets up now. */
     private String skyWindowLine() {
-        String what = "Hold the phone up to the sky: every star, planet, constellation, galaxy, black hole and space station named on the "
-                + "camera's picture. At night it locks onto the stars themselves, so the names sit right on them.";
+        String what = "The Sky tab: hold the phone up to the sky and every star, planet, constellation, galaxy, black hole and space "
+                + "station is named on the camera's picture, placed by GPS. At night it locks onto the stars themselves, circles each one the "
+                + "camera sees and names it, and lists everything in view.";
         Locator.Place pl = Locator.best(this, prefs);
         if (pl == null) return what;
         long now = System.currentTimeMillis();
@@ -649,8 +650,13 @@ public final class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = column();
         sv.addView(col);
-        root.addView(sv, match());
+        // the tabs along the bottom (3.5): Photos (this), Sky, Hunt
+        FrameLayout.LayoutParams svlp = match();
+        svlp.bottomMargin = dp(Tabs.HEIGHT_DP);
+        root.addView(sv, svlp);
         homeScroll = sv;
+        root.addView(Tabs.bar(this, Tabs.PHOTOS, RED, RED_DIM, BG, false), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         TextView title = text("Night Sky", 30, RED, true);
         col.addView(title);
@@ -664,7 +670,7 @@ public final class MainActivity extends Activity {
         look.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SkyWindowActivity.class));
+                Tabs.open(MainActivity.this, Tabs.SKY);
             }
         });
         win.addView(look, gap(10));
@@ -678,7 +684,7 @@ public final class MainActivity extends Activity {
         play.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SkyHuntActivity.class));
+                Tabs.open(MainActivity.this, Tabs.HUNT);
             }
         });
         huntCard.addView(play, gap(10));

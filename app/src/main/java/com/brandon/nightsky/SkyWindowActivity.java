@@ -24,11 +24,19 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.location.GnssStatus;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.SizeF;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -53,17 +61,23 @@ import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.CameraModel;
 import com.brandon.nightsky.processing.Figures;
+import com.brandon.nightsky.processing.GpsClock;
+import com.brandon.nightsky.processing.InView;
+import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatCatalog;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyPointer;
 import com.brandon.nightsky.processing.SkyWindow;
+import com.brandon.nightsky.processing.StarFacts;
 import com.brandon.nightsky.processing.StarLock;
+import com.brandon.nightsky.processing.WorldFacts;
 
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -89,13 +103,21 @@ import java.util.TimeZone;
  * Sky Hunt (3.4) plays in the window: hold its middle on something not yet in the collection (or one of tonight's
  * missions) and a ring fills; a second later it's caught as a card ({@link SkyHunt}), with a snapshot of the window, its
  * points (double when the star lock checks the catch), and a banner for what it earned.
+ * <p>
+ * The Sky tab (3.5) makes it one of the app's three tabs ({@link Tabs}) and sharpens it: the place from the GPS itself
+ * (a fix a second while the window shows, within a few metres, which puts a space station where it truly is) and the
+ * phone's clock checked against GPS time ({@link GpsClock}); every star the camera caught in the lock's frame circled,
+ * and named when it has a name; In view now, everything on the screen sorted into kinds ({@link InView}) with where the
+ * window points to a tenth of a degree; and fuller cards: a star's size, brightness and heat next to the Sun's
+ * ({@link StarFacts}), a planet's size, moons, day and year, the Moon's distance tonight, a satellite's height and speed
+ * and when it will fly into the Earth's shadow ({@link WorldFacts}).
  */
 public final class SkyWindowActivity extends Activity implements SkyCamera.Listener, SkyCamera.Pose, SensorEventListener {
     /** What to find when opened ("the Moon", "Jupiter"), and the screen it was opened from ("moon", "jupiter"). */
     static final String EXTRA_FIND = "find", EXTRA_FROM = "from";
     static final int GOLD = 0xFFFFD54F, WHITE = 0xFFFFFFFF, GREY = 0xFFB0BEC5, DIM = 0xFF78909C, CARD = 0xF0101418, LINE = 0xFF37474F,
             GREEN = 0xFF69F0AE, FIGURE = 0xFF90CAF9, NORTH = 0xFFFF8A65;
-    private static final int REQ_PERMS = 33;
+    private static final int REQ_PERMS = 33, REQ_PRECISE = 34;
     /** On it: within this of the middle (degrees); for the 5x, well inside its frame. */
     static final double GOT_DEG = 2.5;
     /** How often the guide's ring and arrow pulse when nothing else redraws the window (ms). */
@@ -104,6 +126,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** Sky Hunt: a star lock this recent checks a catch (ms); a catch's banner and its burst (ms); a new card's colour. */
     static final long LOCK_TRUST_MS = 10 * 60_000L, BANNER_MS = 5000, BURST_MS = 800;
     static final int HUNT = 0xFF4DD0E1;
+    /** The Sky tab (3.5): the rings round the stars the camera sees, and the cards' facts; how long a lock's rings stay (ms). */
+    static final int RING = 0xFF80DEEA, FACTS = 0xFFB3E5FC;
+    static final long RING_MS = 3 * 60_000L;
+    /** A GPS fix this recent is the place now (ms of uptime); the place is saved this often from the GPS (ms). */
+    static final long GPS_FRESH_MS = 15_000, GPS_SAVE_MS = 60_000;
     /** The picture's mesh: how finely the lens's distortion is followed. */
     static final int MESH_W = 16, MESH_H = 12;
     private static final double[] I3 = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -207,6 +234,29 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         }
     };
 
+    // the Sky tab (3.5)
+    /** The tabs along the bottom, and the bottom's bar with them. */
+    LinearLayout tabs, dock;
+    /** GPS time against the phone's clock: from fixes stamped when they were taken, and from fixes stamped on arrival. */
+    final GpsClock gpsClock = new GpsClock(), roughClock = new GpsClock(true);
+    /** The GPS while the window shows (precise location allowed): listening, its satellites (used, seen; -1 unknown). */
+    private LocationManager lm;
+    private LocationListener gpsListener;
+    private GnssStatus.Callback gnssCallback;
+    boolean gpsOn;
+    int gnssUsed = -1, gnssSeen = -1;
+    /** When the last GPS fix came, and when the place was last saved from one (uptime ms; 0: never). */
+    long gpsFixUp, gpsSavedUp;
+    /** The stars the camera caught in the lock's frame (by catalogue index), and how many. */
+    volatile boolean[] seenStars;
+    int seenCount;
+    /** In view now: its chip, its panel and list, the last list made. */
+    Button bInView;
+    LinearLayout inViewBox, inViewList;
+    ScrollView inViewScroll;
+    InView inView;
+    TextView cardFacts;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -256,7 +306,15 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
+                // the sides and the top kept clear; the tabs reach the bottom edge and keep the gesture bar's room themselves
+                v.setPadding(i.left, i.top, i.right, 0);
+                if (tabs != null) tabs.setPadding(0, 0, 0, i.bottom);
+                for (View box : new View[]{findBox, inViewBox}) {
+                    if (box == null) continue;
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
+                    lp.bottomMargin = dp(150 + Tabs.HEIGHT_DP) + i.bottom;
+                    box.setLayoutParams(lp);
+                }
                 return WindowInsets.CONSUMED;
             }
         });
@@ -280,6 +338,14 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         pg.setColor(0xB0000000);
         pg.setCornerRadius(dp(16));
         pill.setBackground(pg);
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                // where you are, the clock, where the window points, and everything in view
+                if (inViewBox.getVisibility() == View.VISIBLE) closeInView();
+                else showInView();
+            }
+        });
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         plp.leftMargin = dp(8);
         top.addView(pill, plp);
@@ -401,11 +467,13 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         cardTitle = text("", 20, GOLD, true);
         cardLine = text("", 14, GREY, false);
         cardAbout = text("", 15, WHITE, false);
+        cardFacts = text("", 14, FACTS, false);
         cardStory = text("", 15, WHITE, false);
         cardRise = text("", 14, GREY, false);
         cardBox.addView(cardTitle);
         cardBox.addView(cardLine, gap(2));
         cardBox.addView(cardAbout, gap(8));
+        cardBox.addView(cardFacts, gap(6));
         cardBox.addView(cardStory, gap(6));
         cardBox.addView(cardRise, gap(6));
         LinearLayout crow = new LinearLayout(this);
@@ -441,22 +509,36 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
+        bInView = chip("In view", false);
         bFind = chip("Find", false);
         bTime = chip("Time", false);
         bCam = chip("Camera", true);
         bXray = chip("X-ray", xray);
         bRed = chip("Red", red);
-        bar.addView(bFind, weight());
-        bar.addView(bTime, weight());
-        bar.addView(bCam, weight());
-        bar.addView(bXray, weight());
-        bar.addView(bRed, weight());
+        for (Button b : new Button[]{bInView, bFind, bTime, bCam, bXray, bRed}) {
+            b.setPadding(dp(6), dp(8), dp(6), dp(8));
+            b.setMaxLines(1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.leftMargin = dp(2);
+            lp.rightMargin = dp(2);
+            bar.addView(b, lp);
+        }
         bottom.addView(bar, gap(10));
+        bInView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (inViewBox.getVisibility() == View.VISIBLE) closeInView();
+                else showInView();
+            }
+        });
         bFind.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (findBox.getVisibility() == View.VISIBLE) findBox.setVisibility(View.GONE);
-                else showFind();
+                else {
+                    closeInView();
+                    showFind();
+                }
             }
         });
         bTime.setOnClickListener(new View.OnClickListener() {
@@ -493,7 +575,13 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 applyRed();
             }
         });
-        overlay.addView(bottom, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        // under it, the tabs (3.5): Photos, Sky (this), Hunt
+        dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        dock.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        tabs = Tabs.bar(this, Tabs.SKY, GOLD, GREY, 0xE6000000, false);
+        dock.addView(tabs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        overlay.addView(dock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         // Find's list, over the top half
         findBox = card();
@@ -518,8 +606,33 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         findBox.addView(findScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         findBox.setVisibility(View.GONE);
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        flp.setMargins(dp(12), dp(64), dp(12), dp(150));
+        flp.setMargins(dp(12), dp(64), dp(12), dp(150 + Tabs.HEIGHT_DP));
         overlay.addView(findBox, flp);
+
+        // In view now (3.5): where you are and where the window points, then everything on the screen, by kind
+        inViewBox = card();
+        LinearLayout ihead = new LinearLayout(this);
+        ihead.setOrientation(LinearLayout.HORIZONTAL);
+        ihead.setGravity(Gravity.CENTER_VERTICAL);
+        ihead.addView(text("In view now", 20, GOLD, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button iclose = chip("Close", false);
+        iclose.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeInView();
+            }
+        });
+        ihead.addView(iclose);
+        inViewBox.addView(ihead);
+        inViewScroll = new ScrollView(this);
+        inViewList = new LinearLayout(this);
+        inViewList.setOrientation(LinearLayout.VERTICAL);
+        inViewScroll.addView(inViewList);
+        inViewBox.addView(inViewScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        inViewBox.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        ilp.setMargins(dp(12), dp(64), dp(12), dp(150 + Tabs.HEIGHT_DP));
+        overlay.addView(inViewBox, ilp);
 
         applyRed();
         hideBars();
@@ -687,7 +800,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         SkyWindow.Catalogue c = catalogue;
         if (p == null || c == null) return;
         try {
-            final SkyWindow.Sky s = SkyWindow.sky(c, System.currentTimeMillis() + offsetMs, p.latDeg, p.lonDeg, xray);
+            final SkyWindow.Sky s = SkyWindow.sky(c, now() + offsetMs, p.latDeg, p.lonDeg, xray);
             main.post(new Runnable() {
                 @Override
                 public void run() {
@@ -737,8 +850,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             List<SatCatalog.Sat> b = brightSats;
             if (p != null && b != null && offsetMs == 0) {
                 try {
-                    long now = System.currentTimeMillis();
-                    List<SkyWindow.Item> s = SkyWindow.satellites(b, p.latDeg, p.lonDeg, now);
+                    long now = now();
+                    // from the GPS's height when it has one: a space station's place hangs on where you stand
+                    List<SkyWindow.Item> s = SkyWindow.satellites(b, p.latDeg, p.lonDeg, heightKm(p), now);
                     sats = s;
                     satsMs = now;
                 } catch (RuntimeException e) {
@@ -779,11 +893,16 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             askedPerms = true;
             List<String> want = new ArrayList<String>();
             if (!camOk) want.add(Manifest.permission.CAMERA);
-            if (!Locator.allowed(this)) want.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+            if (!Locator.allowed(this)) {
+                // precise for the GPS (3.5); Android lets him choose approximate instead
+                want.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+                want.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
             requestPermissions(want.toArray(new String[0]), REQ_PERMS);
         }
         if (camOk && camOn) startCamera();
         freshPlace();
+        startGps();
         wh.removeCallbacks(satTick);
         wh.removeCallbacks(skyTick);
         wh.postDelayed(satTick, 300);
@@ -808,7 +927,14 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] grants) {
         super.onRequestPermissionsResult(code, perms, grants);
+        if (code == REQ_PRECISE) {
+            startGps();
+            updatePill();
+            if (inViewBox.getVisibility() == View.VISIBLE) showInView();
+            return;
+        }
         if (code != REQ_PERMS) return;
+        startGps();
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             if (camOn) startCamera();
         } else {
@@ -827,7 +953,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         Locator.refresh(this, prefs, main, 20_000L, new Locator.Listener() {
             @Override
             public void onPlace(Locator.Place p) {
-                if (p == null || isFinishing()) return;
+                if (p == null || isFinishing() || gpsFresh()) return;
                 Locator.Place old = place;
                 place = p;
                 decl = Locator.declination(p);
@@ -854,6 +980,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         super.onPause();
         hold.reset();
         aiming = null;
+        stopGps();
         stopSensors();
         closeCamera();
         wh.removeCallbacks(satTick);
@@ -864,6 +991,29 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     protected void onDestroy() {
         super.onDestroy();
         if (work != null) work.quitSafely();
+    }
+
+    /** Brought back by a tab (3.5), maybe with something to find (Sky Hunt's Find). */
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        setIntent(in);
+        if (in == null) return;
+        String fr = in.getStringExtra(EXTRA_FROM);
+        if (fr != null) from = fr;
+        String f = in.getStringExtra(EXTRA_FIND);
+        if (f == null || f.isEmpty()) return;
+        closeInView();
+        findBox.setVisibility(View.GONE);
+        closeCard();
+        SkyWindow.Item t = findItem(sky, f);
+        if (t != null) {
+            findName = "";
+            setTarget(t);
+        } else {
+            // the sky isn't placed yet: found once it is
+            findName = f;
+        }
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -953,7 +1103,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
     @Override
     public long utcMs(long realtimeNs) {
-        return System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - realtimeNs) / 1_000_000L;
+        return now() - (SystemClock.elapsedRealtimeNanos() - realtimeNs) / 1_000_000L;
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -1062,6 +1212,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             fix = got;
             fixMs = System.currentTimeMillis();
             lockFails = 0;
+            keepSeen(got);
             if (first) {
                 hideTip();
                 window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
@@ -1107,8 +1258,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             s = "Finding which way the phone points…";
         } else if (fix != null) {
             long age = (System.currentTimeMillis() - fixMs) / 60000L;
-            s = String.format(Locale.US, "★ Star lock: %d stars · the compass was %.0f° off%s", fix.stars, Math.abs(fix.headingDeg),
-                    age >= 2 ? " · " + age + " min ago" : "");
+            int circled = window != null ? window.rings : 0;
+            s = String.format(Locale.US, "★ Star lock: %d stars%s · the compass was %.0f° off%s", fix.stars,
+                    ringsOn() && circled > 0 ? " (" + circled + " circled here)" : "", Math.abs(fix.headingDeg), age >= 2 ? " · " + age + " min ago" : "");
             c = GREEN;
         } else if (!cameraWhy.isEmpty()) {
             s = cameraWhy;
@@ -1122,7 +1274,18 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         } else {
             s = "By the compass: labels may be a few degrees off. After dark the stars fix that.";
         }
-        if (!s.equals(pill.getText().toString())) pill.setText(s);
+        // under it (3.5): where you are, by GPS or not, and the clock
+        String where = placeLine();
+        if (!where.isEmpty() && p != null) {
+            SpannableStringBuilder b = new SpannableStringBuilder(s).append('\n');
+            int at = b.length();
+            b.append(where);
+            b.setSpan(new ForegroundColorSpan(gpsFresh() ? FACTS : GREY), at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new RelativeSizeSpan(0.9f), at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (!b.toString().equals(pill.getText().toString())) pill.setText(b);
+        } else if (!s.equals(pill.getText().toString())) {
+            pill.setText(s);
+        }
         pill.setTextColor(c);
     }
 
@@ -1235,6 +1398,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         selected = null;
         selectedStar = -1;
         TimeZone tz = TimeZone.getDefault();
+        closeInView();
+        cardFacts.setVisibility(View.GONE);
         cardTitle.setText(p.name);
         cardLine.setText("Next pass " + SkyWindow.fromNow(p.startMs - System.currentTimeMillis()));
         cardAbout.setText(p.words(tz) + String.format(Locale.US, ", as bright as magnitude %.1f.", p.mag));
@@ -1265,6 +1430,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         selected = it;
         selectedStar = -1;
         findBox.setVisibility(View.GONE);
+        closeInView();
         double alt = enu != null ? Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, enu[2])))) : it.altDeg;
         double az = enu != null ? (Math.toDegrees(Math.atan2(enu[0], enu[1])) + 360) % 360 : it.azDeg;
         cardTitle.setText(cap(it.name));
@@ -1273,6 +1439,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         cardLine.setText(kind + where);
         cardAbout.setText(it.about.isEmpty() ? "" : cap(it.about) + ".");
         cardAbout.setVisibility(it.about.isEmpty() ? View.GONE : View.VISIBLE);
+        String facts = factsOf(it);
+        cardFacts.setText(facts);
+        cardFacts.setVisibility(facts.isEmpty() ? View.GONE : View.VISIBLE);
+        if (it.kind == SkyWindow.Kind.SAT) shadowWords(it);
         cardStory.setText(it.story);
         cardStory.setVisibility(it.story.isEmpty() ? View.GONE : View.VISIBLE);
         cardRise.setText(it.kind == SkyWindow.Kind.SAT ? satRise(it) : "Working out when it rises and sets…");
@@ -1283,7 +1453,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         if (it.kind != SkyWindow.Kind.SAT) {
             final Locator.Place p = place;
             if (p == null) return;
-            final long from = System.currentTimeMillis() + offsetMs;
+            final long from = now() + offsetMs;
             wh.post(new Runnable() {
                 @Override
                 public void run() {
@@ -1318,7 +1488,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         it.mag = st.vmag[i];
         it.lightYears = st.ly[i] > 0 ? st.ly[i] : Double.NaN;
         it.constellation = abbr;
-        String colour = colourWords(st.kelvin[i]);
+        StarFacts sf = StarFacts.of(st, i);
+        String colour = sf.kind.isEmpty() ? colourWords(st.kelvin[i]) : cap(sf.kindShort());
         it.about = String.format(Locale.US, "%s in %s, magnitude %.1f%s", colour, con, st.vmag[i],
                 Double.isNaN(it.lightYears) ? "" : ", " + lightYears(it.lightYears) + " away");
         it.story = Double.isNaN(it.lightYears) ? "" : SkyWindow.lightLeft(it.lightYears);
@@ -1363,8 +1534,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
     /** The collection's screen (back to it, when that's where the window was opened from). */
     void openHunt() {
-        if ("hunt".equals(from)) finish();
-        else startActivity(new Intent(this, SkyHuntActivity.class));
+        // the tab: the collection open under the window brought back, else opened (3.5)
+        Tabs.open(this, Tabs.HUNT);
     }
 
     /** The top's Hunt chip: the points so far, lit while the middle is on something to catch. */
@@ -1491,6 +1662,518 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     }
 
     // ------------------------------------------------------------------------------------------------
+    // the Sky tab (3.5): the GPS and its clock, the stars the camera sees, what's in view, the cards' facts
+
+    /** The time now: the phone's clock, put right by GPS time once the GPS has checked it (Unix ms). */
+    long now() {
+        return System.currentTimeMillis() + (gpsClock.known() ? gpsClock.offsetMs() : roughClock.offsetMs());
+    }
+
+    /** The clock that has checked the phone's (null until one has). */
+    GpsClock clock() {
+        return gpsClock.known() ? gpsClock : roughClock.known() ? roughClock : null;
+    }
+
+    /** Whether the place is a GPS fix from the last few seconds. */
+    boolean gpsFresh() {
+        Locator.Place p = place;
+        return p != null && "GPS".equals(p.source) && gpsFixUp > 0 && SystemClock.uptimeMillis() - gpsFixUp < GPS_FRESH_MS;
+    }
+
+    /** Whether precise location is allowed (so the GPS may be used). */
+    boolean precise() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Asks for precise location: Android offers the upgrade from approximate. */
+    void askPrecise() {
+        requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, REQ_PRECISE);
+    }
+
+    /** The place's height for the satellites (km): the GPS's, else a typical 100 m. */
+    static double heightKm(Locator.Place p) {
+        return p == null || Double.isNaN(p.altM) ? 0.1 : Math.max(-0.5, Math.min(9, p.altM / 1000.0));
+    }
+
+    /** The GPS, a fix a second, while the window shows (precise location allowed and the GPS on). */
+    void startGps() {
+        if (gpsOn || !precise()) return;
+        try {
+            if (lm == null) lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null || !lm.getAllProviders().contains(LocationManager.GPS_PROVIDER) || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                return;
+            }
+            if (gpsListener == null) {
+                gpsListener = new LocationListener() {
+                    @Override
+                    public void onLocationChanged(Location l) {
+                        onGps(l);
+                    }
+                };
+            }
+            if (gnssCallback == null) {
+                gnssCallback = new GnssStatus.Callback() {
+                    @Override
+                    public void onSatelliteStatusChanged(GnssStatus st) {
+                        int used = 0;
+                        for (int i = 0; i < st.getSatelliteCount(); i++) if (st.usedInFix(i)) used++;
+                        gnssUsed = used;
+                        gnssSeen = st.getSatelliteCount();
+                    }
+                };
+            }
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gpsListener, Looper.getMainLooper());
+            gpsOn = true;
+            try {
+                lm.registerGnssStatusCallback(getMainExecutor(), gnssCallback);
+            } catch (RuntimeException e) {
+                // the satellites' count is a nicety
+            }
+            updatePill();
+        } catch (SecurityException | IllegalArgumentException e) {
+            android.util.Log.w("NightSky", "sky window gps", e);
+        }
+    }
+
+    void stopGps() {
+        if (lm == null || !gpsOn) return;
+        gpsOn = false;
+        try {
+            lm.removeUpdates(gpsListener);
+            lm.unregisterGnssStatusCallback(gnssCallback);
+        } catch (RuntimeException ignored) {
+            // already gone
+        }
+    }
+
+    /** A GPS fix: the clock checked by it, the place from it (saved now and then), the sky placed again if it moved. */
+    void onGps(Location l) {
+        if (l == null || isFinishing()) return;
+        long wall = System.currentTimeMillis(), el = SystemClock.elapsedRealtimeNanos();
+        // a fix stamped when it was taken checks the clock to a few thousandths of a second; one stamped on arrival, roughly
+        boolean exact = l.hasElapsedRealtimeUncertaintyNanos() && l.getElapsedRealtimeUncertaintyNanos() <= 100e6;
+        (exact ? gpsClock : roughClock).add(l.getTime(), l.getElapsedRealtimeNanos(), wall, el);
+        Locator.Place p = Locator.of(l, "GPS");
+        Locator.Place old = place;
+        place = p;
+        long up = SystemClock.uptimeMillis();
+        gpsFixUp = up;
+        if (gpsSavedUp == 0 || up - gpsSavedUp > GPS_SAVE_MS) {
+            gpsSavedUp = up;
+            prefs.savePlace(p);
+        }
+        double moved = old == null ? 1e9 : 111.2 * Math.hypot(p.latDeg - old.latDeg, (p.lonDeg - old.lonDeg) * Math.cos(Math.toRadians(p.latDeg)));
+        SkyWindow.Catalogue c = catalogue;
+        // the lock's place (a kilometre is a hundredth of a degree to the stars)
+        if (moved > 0.02 && camera != null && c != null) camera.setSky(c.stars, p.latDeg, p.lonDeg);
+        if (moved > 1) {
+            decl = Locator.declination(p);
+            placeSky();
+            wh.post(new Runnable() {
+                @Override
+                public void run() {
+                    satellitesNow(getApplicationContext());
+                    if (deck != null) huntMissions(getApplicationContext());
+                }
+            });
+        }
+        updatePill();
+    }
+
+    /** The top's second line: "📍 GPS ±4 m · 14 satellites · clock right to 0.05 s", or how rough the place is. */
+    String placeLine() {
+        Locator.Place p = place;
+        if (p == null) return "";
+        GpsClock ck = clock();
+        String clock = ck != null ? " · " + ck.shortWords() : "";
+        if (gpsFresh()) return "📍 GPS ±" + metres(p.accuracyM) + (gnssUsed > 0 ? " · " + gnssUsed + " satellites" : "") + clock;
+        String acc = Double.isNaN(p.accuracyM) ? "" : "±" + metres(p.accuracyM);
+        if (!precise()) return "📍 Rough place" + (acc.isEmpty() ? "" : " (" + acc + ")") + ": tap for precise GPS";
+        if (gpsOn) return "📍 Finding the GPS satellites…" + (acc.isEmpty() ? "" : " (" + acc + " till then)") + clock;
+        return "📍 " + (acc.isEmpty() ? "" : acc + " · ") + "the GPS is off (Location, in the quick settings)";
+    }
+
+    /** "4 m", "120 m", "1.2 km". */
+    static String metres(double m) {
+        if (Double.isNaN(m)) return "?";
+        if (m < 1000) return Math.max(1, Math.round(m)) + " m";
+        return String.format(Locale.US, "%.1f km", m / 1000);
+    }
+
+    /** "38.89510° N, 77.03640° W", to as many places as the fix is good for. */
+    static String latLon(double lat, double lon, double accM) {
+        int dp = Double.isNaN(accM) || accM > 500 ? 2 : accM > 50 ? 4 : 5;
+        String f = "%." + dp + "f° %s, %." + dp + "f° %s";
+        return String.format(Locale.US, f, Math.abs(lat), lat >= 0 ? "N" : "S", Math.abs(lon), lon >= 0 ? "E" : "W");
+    }
+
+    /** "RA 5h 55m 10s, Dec +7° 24′" of a J2000 direction. */
+    static String raDec(double[] j) {
+        double ra = Math.toDegrees(Math.atan2(j[1], j[0]));
+        if (ra < 0) ra += 360;
+        double dec = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, j[2]))));
+        long raS = Math.round(ra / 15 * 3600) % 86400, decM = Math.round(Math.abs(dec) * 60);
+        return String.format(Locale.US, "RA %dh %02dm %02ds, Dec %s%d° %02d′", raS / 3600, raS / 60 % 60, raS % 60, dec < 0 ? "−" : "+", decM / 60,
+                decM % 60);
+    }
+
+    /** The stars the camera caught in a lock's frame, for their rings. */
+    void keepSeen(StarLock.Fix f) {
+        SkyWindow.Catalogue c = catalogue;
+        if (f == null || f.solution == null || f.solution.cat == null || c == null) return;
+        boolean[] s = new boolean[c.stars.n];
+        int k = 0;
+        for (int i : f.solution.cat) {
+            if (i < 0 || i >= s.length || s[i]) continue;
+            s[i] = true;
+            k++;
+        }
+        seenStars = s;
+        seenCount = k;
+    }
+
+    /** Whether the stars the camera caught are circled now: a lock in the last few minutes, and the sky as it is now. */
+    boolean ringsOn() {
+        return seenStars != null && fix != null && System.currentTimeMillis() - fixMs < RING_MS && offsetMs == 0;
+    }
+
+    /** Whether the camera caught star {@code i} in the lock's frame (and its ring shows). */
+    boolean sees(int i) {
+        boolean[] s = seenStars;
+        return ringsOn() && s != null && i >= 0 && i < s.length && s[i];
+    }
+
+    /** In view now: where you are and where the window points, then everything on the screen by kind (a tap for its card). */
+    void showInView() {
+        hideTip();
+        findBox.setVisibility(View.GONE);
+        closeCard();
+        inViewList.removeAllViews();
+        chipStyle(bInView, true);
+        inViewBox.setVisibility(View.VISIBLE);
+        Locator.Place p = place;
+        SkyWindow.View v = lastView;
+        SkyWindow.Sky s = sky;
+        SkyWindow.Catalogue cat = catalogue;
+        // where you are, and how well that's known
+        if (p != null) {
+            String you = "You: " + latLon(p.latDeg, p.lonDeg, p.accuracyM) + (Double.isNaN(p.altM) ? "" : String.format(Locale.US, ", %d m up",
+                    Math.round(p.altM)));
+            String how;
+            if (gpsFresh()) {
+                how = "By GPS, within " + metres(p.accuracyM) + (gnssUsed > 0 ? String.format(Locale.US, ", from %d satellites%s", gnssUsed,
+                        gnssSeen > gnssUsed ? " (" + gnssSeen + " in view)" : "") : "");
+            } else {
+                how = "By the " + ("last fix".equals(p.source) || "saved".equals(p.source) ? p.source : p.source + " fix")
+                        + (Double.isNaN(p.accuracyM) ? "" : ", within " + metres(p.accuracyM))
+                        + (!precise() ? "" : gpsOn ? " · finding the GPS satellites…" : " · the GPS is off");
+            }
+            infoRow(you + "\n" + how);
+        } else {
+            infoRow("Where are you? Allow location so the sky is drawn for here.");
+        }
+        if (!precise()) {
+            Button b = button("Use precise GPS", false);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View vv) {
+                    askPrecise();
+                }
+            });
+            inViewList.addView(b, gap(6));
+        }
+        GpsClock ck = clock();
+        infoRow(ck != null ? cap(ck.words()) + "." : gpsOn ? "The phone's clock: waiting for GPS time…" : "The phone's clock: not checked (no GPS).");
+        if (v == null || p == null || s == null) {
+            infoRow("Hold the phone up to the sky: everything in view is listed here.");
+            return;
+        }
+        long nowMs = now(), utc = nowMs + offsetMs;
+        final double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(utc), p.latDeg * Astro.DEG, p.lonDeg * Astro.DEG);
+        // the list: what the window would name (the galaxies and clusters as faint as it draws them at this zoom)
+        List<SkyWindow.Item> items = new ArrayList<SkyWindow.Item>();
+        double deepLim = 5.0 + 2.0 * Math.log(Math.max(0.5, zoom)) / Math.log(2);
+        for (SkyWindow.Item it : s.items) if (it.kind != SkyWindow.Kind.DEEP || Double.isNaN(it.mag) || it.mag <= deepLim) items.add(it);
+        if (offsetMs == 0) items.addAll(sats);
+        InView iv = InView.of(v, items, cat, window.starLimit(), toEnu, utc, satsMs, nowMs, p.latDeg, p.lonDeg, xray);
+        inView = iv;
+        // where the middle points, how much the screen spans, how sure the names are
+        double[] axis = v.axis(), j = new double[3];
+        Rot.apply(Rot.transpose(toEnu), axis[0], axis[1], axis[2], j);
+        double alt = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, axis[2])))), az = (Math.toDegrees(Math.atan2(axis[0], axis[1])) + 360) % 360;
+        infoRow(String.format(Locale.US, "The middle: %.1f° %s, bearing %.1f° (%s) · %s%s", Math.abs(alt), alt >= 0 ? "up" : "below the horizon", az,
+                Probes0.compass(az), raDec(j), iv.middle.isEmpty() ? "" : " · in " + BrightStars.constellation(iv.middle)));
+        infoRow(String.format(Locale.US, "The screen: %.0f° across, %.0f° high%s", 2 * Math.toDegrees(Math.atan(v.width / 2.0 / v.f)),
+                2 * Math.toDegrees(Math.atan(v.height / 2.0 / v.f)), Math.abs(zoom - 1) > 0.05 ? String.format(Locale.US, " (zoomed %.1fx)", zoom) : ""));
+        StarLock.Fix fx = fix;
+        if (fx != null && locked()) {
+            String within = "";
+            if (fx.solution != null && fx.solution.model != null && fx.solution.model.fx > 0) {
+                within = String.format(Locale.US, ", each within about %.2f° of its star", Math.max(0.01, Math.toDegrees(fx.rmsPx / fx.solution.model.fx)));
+            }
+            infoRow(String.format(Locale.US, "The names: locked onto %d stars the camera sees%s", fx.stars, within));
+        } else {
+            infoRow(camOn ? "The names: by the compass for now, maybe a few degrees off (after dark, the stars put that right)"
+                    : "The names: by the compass, maybe a few degrees off (the camera is off)");
+        }
+        if (offsetMs != 0) infoRow("Time travel: the sky " + timeWords(offsetMs) + ".");
+        // what's there
+        TextView sum = text(iv.summary(), 16, WHITE, true);
+        inViewList.addView(sum, gap(12));
+        if (iv.belowShare >= 0.5) infoRow("Most of the screen is below the horizon: what's there is on the other side of the Earth.");
+        if (!iv.worlds.isEmpty()) {
+            heading("The Moon and the planets");
+            for (SkyWindow.Item it : iv.worlds) itemRow(it, iv);
+        }
+        if (!iv.sats.isEmpty()) {
+            heading("Satellites, flying over");
+            for (SkyWindow.Item it : iv.sats) itemRow(it, iv);
+        }
+        if (!iv.constellations.isEmpty()) {
+            heading("Constellations");
+            for (int k = 0; k < iv.constellations.size(); k++) conRow(iv.constellations.get(k), iv.conStars.get(k));
+        }
+        if (iv.stars.length > 0 && cat != null) {
+            heading(ringsOn() ? "Stars, brightest first (◎: the camera sees it)" : "Stars, brightest first");
+            int shown = Math.min(iv.stars.length, 40);
+            for (int k = 0; k < shown; k++) starRow(cat.stars, iv.stars[k], toEnu);
+            if (iv.stars.length > shown) infoRow(String.format(Locale.US, "…and %d fainter ones.", iv.stars.length - shown));
+        }
+        if (!iv.deep.isEmpty()) {
+            heading("Galaxies, clusters and nebulae");
+            for (SkyWindow.Item it : iv.deep) itemRow(it, iv);
+        }
+        if (!iv.hidden.isEmpty()) {
+            heading("Hidden things: black holes, spacecraft, meteor showers");
+            for (SkyWindow.Item it : iv.hidden) itemRow(it, iv);
+        }
+        inViewScroll.scrollTo(0, 0);
+    }
+
+    void closeInView() {
+        if (inViewBox == null || inViewBox.getVisibility() != View.VISIBLE) return;
+        inViewBox.setVisibility(View.GONE);
+        chipStyle(bInView, false);
+    }
+
+    private void infoRow(String s) {
+        inViewList.addView(text(s, 13, GREY, false), gap(5));
+    }
+
+    private void heading(String s) {
+        inViewList.addView(text(s, 16, GOLD, true), gap(14));
+    }
+
+    /** A row of In view's list: its name, a line under it, a tap for its card. */
+    private TextView listRow(String title, String line, int colour, View.OnClickListener tap) {
+        SpannableStringBuilder b = new SpannableStringBuilder(title);
+        if (!line.isEmpty()) {
+            b.append('\n');
+            int at = b.length();
+            b.append(line);
+            b.setSpan(new ForegroundColorSpan(GREY), at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new RelativeSizeSpan(0.87f), at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView t = text("", 15, colour, false);
+        t.setText(b);
+        t.setPadding(dp(4), dp(8), dp(4), dp(8));
+        t.setOnClickListener(tap);
+        inViewList.addView(t);
+        View rule = new View(this);
+        rule.setBackgroundColor(LINE);
+        inViewList.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2)));
+        return t;
+    }
+
+    /** "45° up in the south-east", "through the Earth: 30° below the horizon, north". */
+    static String whereWords(double[] e) {
+        double alt = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, e[2])))), az = (Math.toDegrees(Math.atan2(e[0], e[1])) + 360) % 360;
+        return (alt < -2 ? "through the Earth: " : "") + SkyPointer.where(alt, az);
+    }
+
+    private void itemRow(final SkyWindow.Item it, InView iv) {
+        final double[] e = iv.enu.get(it);
+        String where = e != null ? whereWords(e) : it.where();
+        String line;
+        if (it.kind == SkyWindow.Kind.SAT && !Double.isNaN(it.heightKm)) {
+            line = WorldFacts.km(it.heightKm) + " up, " + WorldFacts.km(it.km) + " from you · " + where;
+        } else {
+            String kind = it.kind == SkyWindow.Kind.MOON || it.kind == SkyWindow.Kind.SUN ? "" : cap(it.kind.word) + " · ";
+            line = kind + where + (Double.isNaN(it.mag) || it.kind == SkyWindow.Kind.DEEP ? "" : String.format(Locale.US, " · magnitude %.1f", it.mag));
+        }
+        listRow(cap(it.name), line, e != null && e[2] < 0 ? DIM : WHITE, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeInView();
+                showCard(it, e);
+            }
+        });
+    }
+
+    private void conRow(final String abbr, final int n) {
+        SkyHunt.Card hc = deck != null ? deck.get("con:" + abbr) : null;
+        String means = hc != null && !hc.about.isEmpty() ? cap(hc.about) + " · " : "";
+        listRow(BrightStars.constellation(abbr), means + n + (n == 1 ? " bright star" : " bright stars") + " of it on the screen", WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        closeInView();
+                        showConstellation(abbr, n);
+                    }
+                });
+    }
+
+    private void starRow(BrightStars st, final int i, double[] toEnu) {
+        String l = st.label(i), con = BrightStars.constellation(SkyWindow.constellationOf(st, i));
+        boolean sees = sees(i);
+        final double[] e = new double[3];
+        Rot.apply(toEnu, st.dir[3 * i], st.dir[3 * i + 1], st.dir[3 * i + 2], e);
+        String line = String.format(Locale.US, "Magnitude %.1f%s%s%s", st.vmag[i], st.ly[i] > 0 ? " · " + lightYears(st.ly[i]) + " away" : "",
+                l.isEmpty() ? "" : " · in " + con, sees ? " · the camera sees it" : "");
+        listRow((l.isEmpty() ? "A star in " + con : l) + (sees ? "  ◎" : ""), line, sees ? RING : e[2] < 0 ? DIM : WHITE, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeInView();
+                showStar(i, e);
+            }
+        });
+    }
+
+    /** A constellation's card: what it shows, its brightest stars on the screen, whether Sky Hunt has it. */
+    void showConstellation(String abbr, int n) {
+        hideTip();
+        closeInView();
+        findBox.setVisibility(View.GONE);
+        selected = null;
+        selectedStar = -1;
+        SkyHunt.Card hc = deck != null ? deck.get("con:" + abbr) : null;
+        cardTitle.setText(BrightStars.constellation(abbr));
+        cardLine.setText(String.format(Locale.US, "Constellation · %d bright star%s of it on the screen", n, n == 1 ? "" : "s"));
+        String means = hc != null ? hc.about : "";
+        cardAbout.setText(means.isEmpty() ? "" : "It shows " + means + ".");
+        cardAbout.setVisibility(means.isEmpty() ? View.GONE : View.VISIBLE);
+        List<String> names = new ArrayList<String>();
+        InView iv = inView;
+        SkyWindow.Catalogue cat = catalogue;
+        if (iv != null && cat != null) {
+            for (int i : iv.stars) {
+                if (names.size() >= 4) break;
+                String l = cat.stars.label(i);
+                if (!l.isEmpty() && abbr.equals(SkyWindow.constellationOf(cat.stars, i))) names.add(l + (sees(i) ? " ◎" : ""));
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < names.size(); k++) b.append(k == 0 ? "" : k == names.size() - 1 ? " and " : ", ").append(names.get(k));
+        cardFacts.setText(names.isEmpty() ? "" : "Its brightest here: " + b + ".");
+        cardFacts.setVisibility(names.isEmpty() ? View.GONE : View.VISIBLE);
+        String story = hc == null || hunt == null ? "" : hunt.has(hc.id) ? "It's in your Sky Hunt collection." : "Not in your Sky Hunt collection yet.";
+        cardStory.setText(story);
+        cardStory.setVisibility(story.isEmpty() ? View.GONE : View.VISIBLE);
+        cardRise.setText("");
+        cardFind.setVisibility(View.GONE);
+        cardShoot.setVisibility(View.GONE);
+        cardBox.setVisibility(View.VISIBLE);
+        window.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        window.invalidate();
+    }
+
+    /** A card's facts: a star next to the Sun, a planet's size, moons, day and year, the Moon tonight, a satellite's flight. */
+    String factsOf(SkyWindow.Item it) {
+        switch (it.kind) {
+            case STAR: {
+                int i = starIndex(it);
+                return i >= 0 ? starFacts(i, it.about) : "";
+            }
+            case PLANET:
+                return WorldFacts.planet(it.planet);
+            case MOON: {
+                Locator.Place p = place;
+                return p == null ? "" : WorldFacts.moon(MoonGeo.view(now() + offsetMs, p.latDeg, p.lonDeg).distKm);
+            }
+            case SAT:
+                return WorldFacts.satellite(it.heightKm, it.speedKmS);
+            default:
+                return "";
+        }
+    }
+
+    /** A star's facts (what kind of star it is, unless its card's {@code about} says so first), and whether the camera sees it. */
+    String starFacts(int i, String about) {
+        SkyWindow.Catalogue c = catalogue;
+        if (c == null) return "";
+        StarFacts sf = StarFacts.of(c.stars, i);
+        String k = sf.kindShort();
+        boolean said = !k.isEmpty() && about != null && about.toLowerCase(Locale.US).startsWith(k.toLowerCase(Locale.US));
+        String f = said ? sf.details() : sf.line();
+        if (sees(i)) f += (f.isEmpty() ? "" : "\n") + "◎ The camera sees it: one of the " + seenCount + " stars it caught just now.";
+        return f;
+    }
+
+    /** The catalogue's star an item is (within a tenth of a degree), or -1. */
+    int starIndex(SkyWindow.Item it) {
+        SkyWindow.Catalogue c = catalogue;
+        if (c == null || it.dir == null) return -1;
+        BrightStars st = c.stars;
+        double best = Math.cos(Math.toRadians(0.1));
+        int k = -1;
+        double[] d = it.dir;
+        for (int i = 0; i < st.n; i++) {
+            double dot = st.dir[3 * i] * d[0] + st.dir[3 * i + 1] * d[1] + st.dir[3 * i + 2] * d[2];
+            if (dot > best) {
+                best = dot;
+                k = i;
+            }
+        }
+        return k;
+    }
+
+    /** A satellite's card: when it will fly into the Earth's shadow and fade (a second at a time, on the worker). */
+    void shadowWords(final SkyWindow.Item it) {
+        final Locator.Place p = place;
+        List<SatCatalog.Sat> b = brightSats;
+        if (p == null || b == null || offsetMs != 0) return;
+        SatCatalog.Sat found = null;
+        for (SatCatalog.Sat s : b) {
+            if (s.norad == it.norad) {
+                found = s;
+                break;
+            }
+        }
+        if (found == null) return;
+        final SatCatalog.Sat sat = found;
+        final long t = now();
+        wh.post(new Runnable() {
+            @Override
+            public void run() {
+                int k = SkyWindow.shadowIn(sat, p.latDeg, p.lonDeg, heightKm(p), t, 900);
+                final String w = k > 0 ? "It flies into the Earth's shadow in " + GpsClock.seconds(k * 1000L) + ": watch it fade out."
+                        : k == 0 ? "It's in the Earth's shadow now." : "It stays in the sunlight for at least the next 15 minutes.";
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (selected != it || cardBox.getVisibility() != View.VISIBLE) return;
+                        String f = cardFacts.getText().toString();
+                        cardFacts.setText(f.isEmpty() ? w : f + "\n" + w);
+                        cardFacts.setVisibility(View.VISIBLE);
+                    }
+                });
+            }
+        });
+    }
+
+    /** A view's top in the window's own coordinates (the bars sit in the overlay, over the window). */
+    float yIn(View v) {
+        float y = 0;
+        View x = v;
+        while (x != null && x != overlay && x != root) {
+            y += x.getTop();
+            Object parent = x.getParent();
+            x = parent instanceof View ? (View) parent : null;
+        }
+        return y;
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // little helpers
 
     int dp(float v) {
@@ -1595,7 +2278,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         final Paint picPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG), textP = new Paint(Paint.ANTI_ALIAS_FLAG),
                 small = new Paint(Paint.ANTI_ALIAS_FLAG), figP = new Paint(Paint.ANTI_ALIAS_FLAG), figDim = new Paint(Paint.ANTI_ALIAS_FLAG),
-                figName = new Paint(Paint.ANTI_ALIAS_FLAG), dash = new Paint(Paint.ANTI_ALIAS_FLAG);
+                figName = new Paint(Paint.ANTI_ALIAS_FLAG), dash = new Paint(Paint.ANTI_ALIAS_FLAG), ringP = new Paint(Paint.ANTI_ALIAS_FLAG),
+                ringName = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** The stars circled in the last drawing (3.5: the ones the camera sees), and the band they're drawn in (not under the bars). */
+        int rings;
+        float ringTop, ringBottom;
         final ScaleGestureDetector pinch;
         final GestureDetector taps;
         final float[] pt = new float[2];
@@ -1632,6 +2319,12 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             figName.setShadowLayer(dp(2), 0, dp(1), 0xFF000000);
             stroke.setStyle(Paint.Style.STROKE);
             dash.setStyle(Paint.Style.STROKE);
+            ringP.setStyle(Paint.Style.STROKE);
+            ringP.setColor((RING & 0x00FFFFFF) | 0xC8000000);
+            ringP.setStrokeWidth(dp(1.4f));
+            ringName.setColor(RING);
+            ringName.setTextSize(dp(12));
+            ringName.setShadowLayer(dp(2), 0, dp(1), 0xFF000000);
             dash.setPathEffect(new DashPathEffect(new float[]{dp(8), dp(6)}, 0));
             pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 @Override
@@ -1692,6 +2385,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (best < 0) {
                 if (cardBox.getVisibility() == View.VISIBLE) closeCard();
                 else if (findBox.getVisibility() == View.VISIBLE) findBox.setVisibility(View.GONE);
+                else if (inViewBox.getVisibility() == View.VISIBLE) closeInView();
                 return;
             }
             if (hItem[best] != null) showCard(hItem[best], hEnu[best]);
@@ -1714,6 +2408,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             nHits = 0;
+            rings = 0;
             labels.clear();
             placed.clear();
             targetEnu = null;
@@ -1722,7 +2417,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             Locator.Place p = place;
             double[] g = readings.latest();
             double y = yawDeg;
-            long nowMs = System.currentTimeMillis(), utc = nowMs + offsetMs;
+            long nowMs = now(), utc = nowMs + offsetMs;
             boolean cam = camOn && camera != null && !cameraFailed;
             if (!cam) c.drawColor(skyColour(s));
             if (g == null || Double.isNaN(y) || p == null) {
@@ -1742,6 +2437,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             double lat = p.latDeg * Astro.DEG, lon = p.lonDeg * Astro.DEG;
             double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(utc), lat, lon);
             double[] M = v.fromJ2000(toEnu);
+            ringTop = topBar != null && topBar.getHeight() > 0 ? topBar.getBottom() : 0;
+            ringBottom = barTop(h) - dp(6);
             ground(c, v, cam);
             figures(c, v, M, toEnu);
             if (cat != null) stars(c, v, M, toEnu, cat, picShown);
@@ -1928,6 +2625,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             double f = v.f, cx = v.cx, cy = v.cy;
             double[] d = st.dir;
             float base = dp(1);
+            // the stars the camera caught in the lock's frame: each circled, and named when it has a name (3.5)
+            boolean[] seen = ringsOn() ? seenStars : null;
             for (int k = 0; k < cat.dots.length; k++) {
                 int i = cat.dots[k];
                 float mag = st.vmag[i];
@@ -1949,6 +2648,13 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                     stroke.setColor(GOLD);
                     stroke.setStrokeWidth(dp(2));
                     c.drawCircle(x, yy, r + dp(9), stroke);
+                }
+                if (seen != null && i < seen.length && seen[i] && !below && yy > ringTop && yy < ringBottom) {
+                    c.drawCircle(x, yy, r + dp(6), ringP);
+                    rings++;
+                    if (!st.name[i].isEmpty()) {
+                        labels.add(new Label(st.name[i], x, yy, r + dp(6), 4 + (int) Math.max(0, Math.min(4, mag)), ringName, false, false));
+                    }
                 }
                 hit(x, yy, 9, null, i, new double[]{toEnu[0] * dx + toEnu[1] * dy + toEnu[2] * dz, toEnu[3] * dx + toEnu[4] * dy + toEnu[5] * dz,
                         toEnu[6] * dx + toEnu[7] * dy + toEnu[8] * dz});
@@ -2116,7 +2822,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 case SAT: {
                     c.drawCircle(x, y, dp(3.5f), fill);
                     // which way it's going: a short tail behind it
-                    if (it.enuNext != null && v.project(SkyWindow.satAt(it, satsMs, System.currentTimeMillis() - 4000), p2)) {
+                    if (it.enuNext != null && v.project(SkyWindow.satAt(it, satsMs, now() - 4000), p2)) {
                         stroke.setColor((alpha / 2) << 24 | 0xFFFFFF);
                         c.drawLine((float) p2[0], (float) p2[1], x, y, stroke);
                     }
@@ -2174,20 +2880,14 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (banner != null && banner.getVisibility() == View.VISIBLE && banner.getHeight() > 0) {
                 placed.add(new RectF(0, 0, w, banner.getBottom()));
             }
-            if (bottomBar != null && bottomBar.getHeight() > 0) {
-                float top = bottomBar.getBottom();
-                for (int k = 0; k < bottomBar.getChildCount(); k++) {
-                    View ch = bottomBar.getChildAt(k);
-                    boolean shows = ch.getVisibility() == View.VISIBLE && !(ch instanceof TextView && !(ch instanceof Button)
-                            && ((TextView) ch).getText().length() == 0);
-                    if (shows) top = Math.min(top, bottomBar.getTop() + ch.getTop());
-                }
-                placed.add(new RectF(0, top - dp(4), w, h));
-            }
+            if (bottomBar != null && bottomBar.getHeight() > 0) placed.add(new RectF(0, barTop(h) - dp(4), w, h));
             if (tipView != null && tipView.getVisibility() == View.VISIBLE && tipView.getAlpha() > 0.3f) {
                 placed.add(new RectF(tipView.getLeft(), tipView.getTop(), tipView.getRight(), tipView.getBottom()));
             }
+            HashSet<String> said = new HashSet<String>();
             for (Label l : labels) {
+                // a star named by its ring and by its own label: once
+                if (!l.centred && said.contains(l.text)) continue;
                 Paint pp = l.paint;
                 float tw = pp.measureText(l.text), th = pp.getTextSize();
                 float gapPx = dp(4);
@@ -2203,11 +2903,25 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                     }
                 }
                 placed.add(r);
+                if (!l.centred) said.add(l.text);
                 int old = pp.getAlpha();
                 if (l.below) pp.setAlpha(old * 55 / 100);
                 c.drawText(l.text, r.left, l.centred ? r.bottom - th * 0.2f : l.y + th * 0.35f, pp);
                 pp.setAlpha(old);
             }
+        }
+
+        /** The top of what the bottom's bar shows (the caption, the card, the chips; the tabs under them), or the bottom. */
+        float barTop(int h) {
+            if (bottomBar == null || bottomBar.getHeight() <= 0) return h;
+            float base = yIn(bottomBar), top = base + bottomBar.getHeight();
+            for (int k = 0; k < bottomBar.getChildCount(); k++) {
+                View ch = bottomBar.getChildAt(k);
+                boolean shows = ch.getVisibility() == View.VISIBLE && !(ch instanceof TextView && !(ch instanceof Button)
+                        && ((TextView) ch).getText().length() == 0);
+                if (shows) top = Math.min(top, base + ch.getTop());
+            }
+            return top;
         }
 
         boolean overlaps(RectF r) {

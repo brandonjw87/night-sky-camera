@@ -14,6 +14,9 @@ import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.params.BlackLevelPattern;
+import android.location.GnssStatus;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Range;
@@ -48,6 +51,7 @@ import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.SensorEventBuilder;
 import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowCameraCharacteristics;
+import org.robolectric.shadows.ShadowLocationManager;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSensor;
 import org.robolectric.shadows.ShadowSensorManager;
@@ -70,7 +74,9 @@ import java.util.concurrent.TimeUnit;
  * the Moon) found with the arrow and the 5x's frame, the hand-off to Jupiter's moons, Sky Hunt (3.4: tonight's missions,
  * something new held in the middle and caught, checked by the stars, its snapshot, a mission, the collection's screen),
  * time travel, X-ray, red, the camera off and on, looking through the Earth, a pause, the window opened from the Jupiter
- * screen and going back to it, and day. The screens are drawn to PNG.
+ * screen and going back to it, and day. The Sky tab (3.5): the tabs, the stars the camera sees circled, the GPS's fixes
+ * putting the phone's clock right, In view now with where the window points, the cards' facts, a constellation's card,
+ * and the tabs taking each other's place. The screens are drawn to PNG.
  * <p>
  * Usage: robo/run.sh Window
  */
@@ -87,6 +93,7 @@ public class Window {
     Sensor game, rv;
     Locator.Place place;
     BrightStars cat;
+    ShadowLocationManager slm;
     /** The compass's error (degrees: it says the phone points this far anticlockwise of the truth), and the gyro's own north. */
     static final double COMPASS = 12, GYRO_NORTH = 40;
     int seed = 1;
@@ -161,6 +168,10 @@ public class Window {
         ssm.addSensor(game);
         ssm.addSensor(rv);
         cat = SkyCatalog.get(app);
+        // the GPS (3.5): on, its fixes simulated below
+        LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        slm = Shadows.shadowOf(lm);
+        slm.setProviderEnabled(LocationManager.GPS_PROVIDER, true);
 
         // ---- the window opens
         say("== the window opens");
@@ -228,6 +239,9 @@ public class Window {
         String pill1 = a.pill.getText().toString();
         check("the top says so", pill1.startsWith("★ Star lock"), pill1);
         check("the compass no longer moves the lock (the gyro carries it)", a.yawFrozen, "");
+
+        // ---- the Sky tab (3.5)
+        skyTab(dev);
 
         // ---- a turn: the gyro carries the lock, the compass doesn't spoil it
         say("== a turn of 60°, the compass still off (and now 3° more)");
@@ -426,6 +440,170 @@ public class Window {
     }
 
     // ------------------------------------------------------------------------------------------------
+    // the Sky tab (3.5)
+
+    /**
+     * The Sky tab, the phone held at {@code dev} and locked: the tabs along the bottom; every star the camera caught
+     * circled; GPS fixes (the phone's clock 1.5 s slow) putting the place and the clock right; In view now, with where
+     * the window points and its rows opening cards with their facts; a constellation's card; the planets' and the Moon's
+     * facts; the tabs opening each other's screens; a tab bringing the window back to find something.
+     */
+    void skyTab(double[] dev) throws Exception {
+        say("== the Sky tab");
+        check("the tabs along the bottom, Sky lit", a.tabs != null && Tabs.cell(a.tabs, Tabs.SKY) != null && a.dock.indexOfChild(a.tabs) == 1, "");
+        screen("1b_sky_tab");
+        check("the stars the camera caught are circled", a.ringsOn() && a.window.rings >= 5 && a.window.rings <= a.seenCount,
+                a.window.rings + " circled on the screen, " + a.seenCount + " caught in the lock's frame");
+        a.updatePill();
+        check("and the top says so", a.pill.getText().toString().startsWith("★ Star lock: " + a.fix.stars + " stars (" + a.window.rings + " circled here)"),
+                a.pill.getText().toString().split("\n")[0]);
+
+        // the GPS: three fixes a second apart, stamped when they were taken, their GPS time 1.5 s ahead of the phone's clock
+        say("== the GPS, and the phone's clock 1.5 s slow");
+        check("the GPS listened to while the window shows", a.gpsOn, "");
+        for (int k = 0; k < 3; k++) {
+            Location l = new Location(LocationManager.GPS_PROVIDER);
+            l.setLatitude(place.latDeg + 0.00002);
+            l.setLongitude(place.lonDeg);
+            l.setAltitude(130);
+            l.setAccuracy(4);
+            l.setTime(System.currentTimeMillis() + 1500);
+            l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+            l.setElapsedRealtimeUncertaintyNanos(2e6);
+            slm.simulateLocation(l);
+            // handed over at once (the realtime stamp is the fix's own), then a second on to the next
+            ShadowLooper.idleMainLooper();
+            ShadowLooper.idleMainLooper(1100, TimeUnit.MILLISECONDS);
+        }
+        // twenty satellites in view, fourteen used (Android's own builder: Robolectric's doesn't know Android 17's)
+        GnssStatus.Builder gb = new GnssStatus.Builder();
+        for (int k = 0; k < 20; k++) {
+            gb.addSatellite(GnssStatus.CONSTELLATION_GPS, k + 1, 35f, 20 + 3 * k, 18 * k, true, true, k < 14, false, 0f, false, 0f);
+        }
+        slm.simulateGnssStatus(gb.build());
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        a.updatePill();
+        String pillGps = a.pill.getText().toString();
+        say("  pill: " + pillGps.replace("\n", " / "));
+        check("the place from the GPS (within 4 m)", "GPS".equals(a.place.source) && a.place.accuracyM == 4 && a.gpsFresh(),
+                a.place.source + ", " + a.place.accuracyM + " m");
+        check("the phone's clock checked: 1.5 s slow", a.gpsClock.known() && Math.abs(a.gpsClock.offsetMs() - 1500) <= 30,
+                a.gpsClock.readings() + " readings, " + a.gpsClock.offsetMs() + " ms");
+        long ahead = a.now() - System.currentTimeMillis();
+        check("the window keeps GPS time", Math.abs(ahead - 1500) <= 30, ahead + " ms ahead of the phone's clock");
+        check("the top's second line: the GPS, its satellites, the clock", pillGps.contains("\n📍 GPS ±4 m · 14 satellites · clock 1.5 s slow, fixed"),
+                pillGps.replace("\n", " / "));
+        check("the satellites from the GPS's height", Math.abs(SkyWindowActivity.heightKm(a.place) - 0.13) < 1e-9, "");
+        sensors(dev, 3);
+
+        // In view now
+        say("== In view now");
+        a.bInView.performClick();
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("In view opens", a.inViewBox.getVisibility() == View.VISIBLE && a.inView != null && a.inViewList.getChildCount() > 20,
+                a.inViewList.getChildCount() + " rows");
+        if (a.inView == null) return;
+        String you = rowStarting("You: "), middle = rowStarting("The middle: "), names = rowStarting("The names: "), clock = rowStarting("The phone's clock");
+        say("  " + you.replace("\n", " / "));
+        say("  " + middle);
+        say("  " + names);
+        say("  " + a.inView.summary());
+        check("where you are, by GPS, to the metre", you.contains("39.00002° N") && you.contains("130 m up") && you.contains("By GPS, within 4 m, from 14 satellites (20 in view)"),
+                you.replace("\n", " / "));
+        check("the clock in words", clock.equals("The phone's clock is 1.5 s slow: the window keeps GPS time."), clock);
+        // the middle as the window draws it: its height and bearing to a tenth of a degree, its RA and Dec
+        double[] ax = a.lastView.axis();
+        double alt = Math.toDegrees(Math.asin(ax[2])), az = (Math.toDegrees(Math.atan2(ax[0], ax[1])) + 360) % 360;
+        check("where the middle points, to a tenth of a degree", middle.startsWith(String.format(Locale.US, "The middle: %.1f° up, bearing %.1f°", alt, az))
+                && middle.contains("RA ") && middle.contains("Dec "), middle);
+        check("how sure the names are: locked onto the camera's stars", names.startsWith("The names: locked onto " + a.fix.stars + " stars") && names.contains("within about"),
+                names);
+        check("the constellations on the screen, and the one the middle is in", !a.inView.constellations.isEmpty() && !a.inView.middle.isEmpty(),
+                a.inView.constellations + ", the middle in " + a.inView.middle);
+        check("the stars on the screen, brightest first, the camera's marked", a.inView.stars.length > 10 && cat.vmag[a.inView.stars[0]] <= cat.vmag[a.inView.stars[5]]
+                && rowStarting("Stars, brightest first (◎").length() > 0, a.inView.stars.length + " stars");
+        screen("1c_in_view");
+
+        // a star's row: its card, with its facts next to the Sun's
+        int si = a.inView.stars[0];
+        String sl = cat.label(si);
+        TextView srow = sl.isEmpty() ? rowTitled("A star in", false) : rowTitled(sl, true);
+        check("a star's row", srow != null, sl);
+        if (srow != null) {
+            srow.performClick();
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            String facts = a.cardFacts.getText().toString();
+            say("  " + a.cardTitle.getText() + ": " + a.cardAbout.getText() + " / " + facts.replace("\n", " / "));
+            check("its card, In view closed", a.cardBox.getVisibility() == View.VISIBLE && a.inViewBox.getVisibility() == View.GONE
+                    && a.cardTitle.getText().toString().startsWith(sl.isEmpty() ? "A star in" : sl), a.cardTitle.getText().toString());
+            check("its facts: next to the Sun", a.cardFacts.getVisibility() == View.VISIBLE && facts.contains("Sun"), facts);
+            check("and that the camera sees it, when it does", a.sees(si) == facts.contains("The camera sees it"), a.sees(si) ? "seen" : "not seen");
+            screen("1d_star_facts");
+            a.closeCard();
+        }
+        // a constellation's row: its card
+        a.showInView();
+        String con = a.inView.constellations.get(0);
+        TextView crow = rowTitled(BrightStars.constellation(con), true);
+        check("a constellation's row", crow != null, con);
+        if (crow != null) {
+            crow.performClick();
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            say("  " + a.cardTitle.getText() + ": " + a.cardLine.getText() + " / " + a.cardAbout.getText() + " / " + a.cardFacts.getText() + " / " + a.cardStory.getText());
+            check("its card: what it shows, its brightest stars here", a.cardTitle.getText().toString().equals(BrightStars.constellation(con))
+                    && a.cardLine.getText().toString().startsWith("Constellation · ") && a.cardAbout.getText().toString().startsWith("It shows the ")
+                    && a.cardFacts.getText().toString().startsWith("Its brightest here: "), a.cardLine.getText().toString());
+            a.closeCard();
+        }
+        // the planets' facts and the Moon's tonight
+        SkyWindow.Item jup = SkyWindowActivity.findItem(a.sky, "Jupiter"), moon = SkyWindowActivity.findItem(a.sky, "the Moon");
+        String jf = jup == null ? "" : a.factsOf(jup), mf = moon == null ? "" : a.factsOf(moon);
+        say("  Jupiter: " + jf);
+        say("  the Moon: " + mf);
+        check("a planet's facts: its size, its moons, its day and year", jf.startsWith("11 times as wide as the Earth, with more than 90 moons. A day there lasts 9 hours 56 minutes"), jf);
+        check("the Moon's: how far tonight", mf.startsWith("Tonight it's ") && mf.contains(" km (") && mf.contains("miles) away"), mf);
+
+        // the tabs: Hunt and Photos open as tabs; Sky (this one) does nothing; brought back to find something
+        say("== the tabs");
+        int tabFlags = Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+        Shadows.shadowOf(a).clearNextStartedActivities();
+        Tabs.cell(a.tabs, Tabs.PHOTOS).performClick();
+        Intent ti = Shadows.shadowOf(a).getNextStartedActivity();
+        String tc = ti == null || ti.getComponent() == null ? "" : ti.getComponent().getClassName();
+        check("Photos: the home screen, as a tab", tc.endsWith("MainActivity") && (ti.getFlags() & tabFlags) == tabFlags, tc);
+        Tabs.cell(a.tabs, Tabs.HUNT).performClick();
+        ti = Shadows.shadowOf(a).getNextStartedActivity();
+        tc = ti == null || ti.getComponent() == null ? "" : ti.getComponent().getClassName();
+        check("Hunt: the collection, as a tab", tc.endsWith("SkyHuntActivity") && (ti.getFlags() & tabFlags) == tabFlags, tc);
+        Tabs.cell(a.tabs, Tabs.SKY).performClick();
+        check("Sky, this tab: nothing", Shadows.shadowOf(a).getNextStartedActivity() == null, "");
+        a.onNewIntent(Tabs.intent(app, Tabs.SKY).putExtra(SkyWindowActivity.EXTRA_FIND, "Jupiter").putExtra(SkyWindowActivity.EXTRA_FROM, "hunt"));
+        check("brought back to find something: found", a.target != null && "Jupiter".equals(a.target.name), a.target == null ? "nothing" : a.target.name);
+        a.setTarget(null);
+        a.closeInView();
+    }
+
+    /** In view's row whose words start so ("" if none). */
+    String rowStarting(String start) {
+        for (int k = 0; k < a.inViewList.getChildCount(); k++) {
+            View v = a.inViewList.getChildAt(k);
+            if (v instanceof TextView && !(v instanceof Button) && ((TextView) v).getText().toString().startsWith(start)) return ((TextView) v).getText().toString();
+        }
+        return "";
+    }
+
+    /** In view's row for a thing whose name starts so, or ({@code whole}) is just that (null if none). */
+    TextView rowTitled(String start, boolean whole) {
+        for (int k = 0; k < a.inViewList.getChildCount(); k++) {
+            View v = a.inViewList.getChildAt(k);
+            if (!(v instanceof TextView) || v instanceof Button || !v.hasOnClickListeners()) continue;
+            String t = ((TextView) v).getText().toString();
+            if (whole ? t.startsWith(start + "\n") || t.startsWith(start + "  ◎") : t.startsWith(start)) return (TextView) v;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // Sky Hunt
 
     /**
@@ -542,6 +720,9 @@ public class Window {
         String hc = hi == null || hi.getComponent() == null ? "" : hi.getComponent().getClassName();
         check("the Hunt chip opens the collection", hc.endsWith("SkyHuntActivity"), hc);
         if (hi == null) return;
+        int tabFlags = Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+        check("as its tab: the one open further down brought back, not another made", (hi.getFlags() & tabFlags) == tabFlags,
+                Integer.toHexString(hi.getFlags()));
         long t0 = System.currentTimeMillis();
         ActivityController<SkyHuntActivity> hctrl = Robolectric.buildActivity(SkyHuntActivity.class, hi).setup();
         final SkyHuntActivity hs = hctrl.get();
@@ -585,6 +766,24 @@ public class Window {
         for (TextView t : hs.cellWords.values()) if (t.getText().length() > 0) hinted++;
         check("the cards still out there say when they're up", hinted > hs.cellWords.size() / 2, hinted + " of " + hs.cellWords.size());
         screenOf(hs, "10_collection");
+        // its tabs: Hunt lit; Sky goes back to the window, a mission's Find too, telling it what to find
+        check("the collection has the tabs along the bottom", hs.tabs != null && Tabs.cell(hs.tabs, Tabs.HUNT) != null, "");
+        if (hs.tabs != null) {
+            Tabs.cell(hs.tabs, Tabs.SKY).performClick();
+            Intent si = Shadows.shadowOf(hs).getNextStartedActivity();
+            String sc = si == null || si.getComponent() == null ? "" : si.getComponent().getClassName();
+            check("its Sky tab goes to the window, as a tab", sc.endsWith("SkyWindowActivity") && (si.getFlags() & tabFlags) == tabFlags, sc);
+            Tabs.cell(hs.tabs, Tabs.HUNT).performClick();
+            check("its own tab does nothing", Shadows.shadowOf(hs).getNextStartedActivity() == null, "");
+        }
+        for (SkyHunt.Card fc : hs.deck.cards) {
+            if (SkyHuntActivity.findName(fc).isEmpty()) continue;
+            hs.find(fc);
+            Intent fi = Shadows.shadowOf(hs).getNextStartedActivity();
+            check("Find from the collection: the window's tab, told what to find", fi != null && (fi.getFlags() & tabFlags) == tabFlags
+                    && SkyHuntActivity.findName(fc).equals(fi.getStringExtra(SkyWindowActivity.EXTRA_FIND)), fi == null ? "none" : fi.getStringExtra(SkyWindowActivity.EXTRA_FIND));
+            break;
+        }
         LinearLayout cell = hs.cells.get(id);
         if (cell != null) {
             View row = (View) cell.getParent();
