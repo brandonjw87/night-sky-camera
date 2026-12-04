@@ -212,6 +212,8 @@ public final class GuideTest {
             total += it.durationSec;
         }
         check("back to back with time to develop between, the Meteors preset, each at most 2 hours", ok, items.size() + " sessions");
+        check("each one called a meteor watch", !items.isEmpty() && items.get(0).what().equals("2-hour meteor watch"),
+                items.isEmpty() ? "" : items.get(0).what());
         check("from full darkness (the thin Moon doesn't wait) until just before dawn", !items.isEmpty()
                 && items.get(0).clockMs >= t.duskMs && items.get(0).clockMs - t.duskMs < 10 * 60_000L
                 && prevEnd <= t.dawnMs && t.dawnMs - prevEnd < 90 * 60_000L && total > 9 * 3600,

@@ -2404,8 +2404,8 @@ public final class MainActivity extends Activity {
             }
         }
         for (NightPlan.Item it : items) p.add(it);
-        p.note(now, String.format(Locale.US, "the meteor night planned: %d sessions with the Meteors preset until dawn%s", items.size(),
-                dropped > 0 ? ", in place of the " + dropped + " planned before" : ""));
+        p.note(now, String.format(Locale.US, "the meteor night planned: %d %s with the Meteors preset until dawn%s", items.size(),
+                items.size() == 1 ? "session" : "sessions", dropped > 0 ? ", in place of the " + dropped + " planned before" : ""));
         p.resolve(t, now);
         savePlan(p, t);
         editPlan = null;
