@@ -204,6 +204,9 @@ final class PlanRunner {
             s.keepMeteors = ps.keepMeteors;
             s.rejection = ps.rejection;
             s.blend = ps.blend;
+            // named in the session's log and report, and said at a saved site ("Backyard site, Meteors preset.")
+            s.presetId = ps.id;
+            s.presetName = Presets.name(prefs, ps.id);
         }
         // the plan sets its own times, so "collect clear minutes" and quick developing stay off; a saved site still
         // gives "only if clear" its share of stars

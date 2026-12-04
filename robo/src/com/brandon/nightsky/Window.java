@@ -750,7 +750,8 @@ public class Window {
             com.brandon.nightsky.processing.NightPlan.Item first = np.items.get(0);
             com.brandon.nightsky.processing.Preset ps = Presets.find(prefs, first.preset);
             SessionController.Settings st = PlanRunner.settingsFor(np, first, System.currentTimeMillis(), prefs);
-            check("and each session keeps its meteors, whatever the settings", ps != null && st.keepMeteors, "");
+            check("and each session keeps its meteors, whatever the settings, named for its preset", ps != null && st.keepMeteors
+                    && first.preset.equals(st.presetId) && !st.presetName.isEmpty(), st.presetName);
         }
         Shots.out = out;
         Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "10_plan_meteor_night");
