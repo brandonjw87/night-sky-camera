@@ -115,6 +115,8 @@ import java.util.TimeZone;
 public final class SkyWindowActivity extends Activity implements SkyCamera.Listener, SkyCamera.Pose, SensorEventListener {
     /** What to find when opened ("the Moon", "Jupiter"), and the screen it was opened from ("moon", "jupiter"). */
     static final String EXTRA_FIND = "find", EXTRA_FROM = "from";
+    /** A space station alert (3.6) opened the window: the station (NORAD number) and when its pass starts (Unix ms). */
+    static final String EXTRA_STATION = "station", EXTRA_STATION_AT = "stationAt";
     static final int GOLD = 0xFFFFD54F, WHITE = 0xFFFFFFFF, GREY = 0xFFB0BEC5, DIM = 0xFF78909C, CARD = 0xF0101418, LINE = 0xFF37474F,
             GREEN = 0xFF69F0AE, FIGURE = 0xFF90CAF9, NORTH = 0xFFFF8A65;
     private static final int REQ_PERMS = 33, REQ_PRECISE = 34;
@@ -147,6 +149,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     volatile SkyWindow.Catalogue catalogue;
     volatile SkyWindow.Sky sky;
     volatile List<SkyWindow.Item> sats = new ArrayList<SkyWindow.Item>();
+    /** The station an alert is about (0: none): its pass's card shown, and Find turned to it as soon as it's up. */
+    volatile int waitNorad;
+    volatile long waitAtMs;
     volatile long satsMs;
     volatile List<SatCatalog.Sat> brightSats;
     volatile List<SkyWindow.Pass> passes = new ArrayList<SkyWindow.Pass>();
@@ -272,6 +277,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             findName = f != null ? f : "";
             String fr = in.getStringExtra(EXTRA_FROM);
             from = fr != null ? fr : "";
+            waitNorad = in.getIntExtra(EXTRA_STATION, 0);
+            waitAtMs = in.getLongExtra(EXTRA_STATION_AT, 0);
         }
         place = Locator.best(this, prefs);
         decl = Locator.declination(place);
@@ -771,6 +778,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 @Override
                 public void run() {
                     if (findBox.getVisibility() == View.VISIBLE) showFind();
+                    stationWait();
                 }
             });
         } catch (RuntimeException | OutOfMemoryError e) {
@@ -873,6 +881,20 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                     List<SkyWindow.Item> s = SkyWindow.satellites(b, p.latDeg, p.lonDeg, heightKm(p), now);
                     sats = s;
                     satsMs = now;
+                    // an alert's station: Find turns to it the moment it's up
+                    if (waitNorad != 0) {
+                        for (SkyWindow.Item it : s) {
+                            if (it.norad == waitNorad) {
+                                main.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        stationWait();
+                                    }
+                                });
+                                break;
+                            }
+                        }
+                    }
                 } catch (RuntimeException e) {
                     android.util.Log.w("NightSky", "sky window satellites", e);
                 }
@@ -1019,6 +1041,16 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         if (in == null) return;
         String fr = in.getStringExtra(EXTRA_FROM);
         if (fr != null) from = fr;
+        int station = in.getIntExtra(EXTRA_STATION, 0);
+        if (station != 0) {
+            closeInView();
+            findBox.setVisibility(View.GONE);
+            closeCard();
+            waitNorad = station;
+            waitAtMs = in.getLongExtra(EXTRA_STATION_AT, 0);
+            stationWait();
+            return;
+        }
         String f = in.getStringExtra(EXTRA_FIND);
         if (f == null || f.isEmpty()) return;
         closeInView();
@@ -1309,6 +1341,35 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
     // ------------------------------------------------------------------------------------------------
     // choosing
+
+    /**
+     * A space station alert's station (main thread): Find turned to it if it's up, else its pass's card, waiting for it to
+     * rise (for up to 20 minutes after the pass was due).
+     */
+    void stationWait() {
+        int n = waitNorad;
+        if (n == 0) return;
+        long now = System.currentTimeMillis();
+        if (waitAtMs > 0 && now > waitAtMs + 20 * 60_000L) {
+            waitNorad = 0;
+            return;
+        }
+        for (SkyWindow.Item it : sats) {
+            if (it.norad == n) {
+                waitNorad = 0;
+                closeCard();
+                setTarget(it);
+                return;
+            }
+        }
+        if (cardBox.getVisibility() == View.VISIBLE) return;
+        for (SkyWindow.Pass p : passes) {
+            if (p.norad == n && (waitAtMs <= 0 || Math.abs(p.startMs - waitAtMs) < 15 * 60_000L)) {
+                showPass(p);
+                return;
+            }
+        }
+    }
 
     void setTarget(SkyWindow.Item t) {
         hideTip();

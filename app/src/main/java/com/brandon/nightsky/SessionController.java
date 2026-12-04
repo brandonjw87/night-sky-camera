@@ -366,6 +366,10 @@ final class SessionController {
         File postcard;
         Uri postcardUri;
         String postcardFrom = "", postcardWords = "";
+        /** Meteor highlights (3.6): the meteors kept in the photo, each cut out and enlarged in one picture (null: none), in words. */
+        File meteors;
+        Uri meteorsUri;
+        String meteorsWords = "";
         /**
          * Hear the Stars (2.3): where the photo points, for its song (null for star trails, or a sky not found); the song
          * as last made, with the version of the named stars it was made with; its video, once saved to the gallery.
@@ -5720,6 +5724,11 @@ final class SessionController {
             postcard = makePostcard(home, o, sp, framed, f, sm, m.sky, started, name);
             if (rays != null) cosmic = makeCosmic(home, sp, rays, started, name);
         }
+        // Meteor highlights (3.6): the meteors kept in the photo, cut out and enlarged side by side
+        Object[] reel = {null, null, ""};
+        if (!m.trails && m.merge == null && !m.edit && m.again == null && !o.meteors.isEmpty()) {
+            reel = makeMeteorReel(home, o, sp, framed, f, pf, parseLong(m.props.getProperty("capture.startWallMs")), name);
+        }
         if (framed != bmp) framed.recycle();
         framed = null;
         // Mission Control's end of the story (2.3): a capture's photo ends its mission; an edit or a merge of nights is
@@ -5751,6 +5760,9 @@ final class SessionController {
         r.postcardUri = (Uri) postcard[1];
         r.postcardFrom = (String) postcard[2];
         r.postcardWords = (String) postcard[3];
+        r.meteors = (File) reel[0];
+        r.meteorsUri = (Uri) reel[1];
+        r.meteorsWords = (String) reel[2];
         if (rays != null) {
             r.cosmicHits = rays.hits.size();
             r.cosmic = (File) cosmic[0];
@@ -6389,6 +6401,11 @@ final class SessionController {
             p.setProperty("postcard.from", r.postcardFrom);
             p.setProperty("postcard.words", r.postcardWords);
         }
+        if (r.meteors != null) {
+            p.setProperty("meteors", r.meteors.getName());
+            if (r.meteorsUri != null) p.setProperty("meteors.uri", r.meteorsUri.toString());
+            p.setProperty("meteors.words", r.meteorsWords);
+        }
     }
 
     /** What {@link #extrasNote26} noted, into {@code r}: the pictures still in the session's folder. */
@@ -6419,6 +6436,13 @@ final class SessionController {
             r.postcardFrom = p.getProperty("postcard.from", "");
             r.postcardWords = p.getProperty("postcard.words", "");
         }
+        String mt = p.getProperty("meteors");
+        File mf = mt != null ? new File(st.dir, mt) : null;
+        if (mf != null && mf.isFile()) {
+            r.meteors = mf;
+            r.meteorsUri = inGallery(p.getProperty("meteors.uri"));
+            r.meteorsWords = p.getProperty("meteors.words", "");
+        }
     }
 
     /** An edit's result keeps the night's 2.6 extras: made from its frames and its sky, whatever the edit. */
@@ -6434,6 +6458,9 @@ final class SessionController {
         r.postcardUri = was.postcardUri;
         r.postcardFrom = was.postcardFrom;
         r.postcardWords = was.postcardWords;
+        r.meteors = was.meteors;
+        r.meteorsUri = was.meteorsUri;
+        r.meteorsWords = was.meteorsWords;
     }
 
     /** The time lapse's lines in a session's note of its extras (2.5). */
@@ -6973,6 +7000,59 @@ final class SessionController {
                     }
                 });
         return new Object[]{pic[0], pic[1], pic[0] != null ? to.planet : "", pic[0] != null ? message : ""};
+    }
+
+    /** Meteor highlights' picture is this wide (its height follows the number of meteors). */
+    private static final int REEL_W = com.brandon.nightsky.processing.MeteorReel.WIDTH;
+
+    /**
+     * Meteor highlights (3.6): the meteors the session caught and kept in the photo ({@code framed}: the stack's crop binned
+     * {@code f} times, framed by {@code pf}), each cut out round its trail and enlarged, in one picture with when each flew,
+     * its shower and how bright: {file, gallery Uri, words}, nulls and "" when there are none to show (the log says why).
+     */
+    private Object[] makeMeteorReel(SessionStore st, PostProcessor.Output o, SensorSpec sp, final Bitmap framed, final int f,
+                                    final Framing pf, long startedMs, String name) {
+        Object[] none = {null, null, ""};
+        List<com.brandon.nightsky.processing.MeteorLog.Meteor> shown = com.brandon.nightsky.processing.MeteorReel.shown(o.meteors);
+        if (shown.isEmpty()) {
+            st.log(String.format(Locale.US, "decision: no meteor highlights: %d meteors caught, none kept in the photo%s", o.meteors.size(),
+                    o.meteorsKept ? " bright enough to show" : " (the Meteors preset keeps them)"));
+            return none;
+        }
+        Renderer.Analysis a = o.analysis;
+        final double cx0 = a != null ? a.cx0 : 0, cy0 = a != null ? a.cy0 : 0;
+        final int pw = framed.getWidth(), ph = framed.getHeight();
+        final com.brandon.nightsky.processing.MeteorReel.Layout l = com.brandon.nightsky.processing.MeteorReel.layout(o.meteors,
+                new com.brandon.nightsky.processing.MeteorReel.Place() {
+                    @Override
+                    public double[] at(double x, double y) {
+                        double u = (x - cx0) / f, v = (y - cy0) / f;
+                        return pf != null ? pf.forward(u, v) : new double[]{u, v};
+                    }
+                }, pw, ph);
+        if (l == null) {
+            st.log("decision: no meteor highlights: the meteors kept fall outside the photo's frame");
+            return none;
+        }
+        final java.util.TimeZone zone = java.util.TimeZone.getDefault();
+        final String title = com.brandon.nightsky.processing.MeteorReel.title(startedMs, zone);
+        final String words = com.brandon.nightsky.processing.MeteorReel.summary(l.tiles, zone);
+        post(Phase.DEVELOPING, "Saving", "Meteor highlights", -1f);
+        Object[] pic = extraPicture(st, sp, "Meteor highlights", "meteors", name, l.w, l.h, startedMs, words, new Drawing() {
+            @Override
+            public int[] background() {
+                int[] photo = new int[pw * ph];
+                framed.getPixels(photo, 0, pw, 0, 0, pw, ph);
+                return com.brandon.nightsky.processing.MeteorReel.background(l, photo, pw, ph);
+            }
+
+            @Override
+            public String paint(Painter p) {
+                com.brandon.nightsky.processing.MeteorReel.Drawn d = com.brandon.nightsky.processing.MeteorReel.paint(p, l, title, zone);
+                return String.format(Locale.US, "%s; %d tiles (%d columns), %d with their shower", words, d.tiles, l.cols, d.named);
+            }
+        });
+        return new Object[]{pic[0], pic[1], pic[0] != null ? words : ""};
     }
 
     private static String why0(String because) {

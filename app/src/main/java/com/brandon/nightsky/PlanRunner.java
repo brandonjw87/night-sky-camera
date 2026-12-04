@@ -195,6 +195,16 @@ final class PlanRunner {
         s.keepMeteors = prefs.keepMeteors();
         s.rejection = prefs.rejection();
         s.blend = prefs.blend();
+        // a session planned with a preset (3.6: the meteor night's, with Meteors) has its picture settings; its times are the plan's
+        com.brandon.nightsky.processing.Preset ps = it.preset.isEmpty() ? null : Presets.find(prefs, it.preset);
+        if (ps != null) {
+            s.brightness = ps.brightness;
+            s.saveDng = ps.saveDng;
+            s.keepSatellites = ps.keepSatellites;
+            s.keepMeteors = ps.keepMeteors;
+            s.rejection = ps.rejection;
+            s.blend = ps.blend;
+        }
         // the plan sets its own times, so "collect clear minutes" and quick developing stay off; a saved site still
         // gives "only if clear" its share of stars
         s.sounds = p.sounds;
