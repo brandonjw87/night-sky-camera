@@ -237,7 +237,11 @@ public final class MeteorReel {
         List<String> parts = new ArrayList<String>();
         for (java.util.Map.Entry<String, Integer> e : by.entrySet()) parts.add(e.getValue() + " " + e.getKey() + (e.getValue() == 1 ? "" : "s"));
         if (sporadic > 0) parts.add(sporadic + (sporadic == 1 ? " sporadic one" : " sporadic ones"));
-        if (!parts.isEmpty() && !(parts.size() == 1 && n == 1)) {
+        // all of one kind: "11 meteors, all Geminids", "2 meteors, both sporadic"
+        boolean oneKind = parts.size() == 1 && (by.size() == 1 ? by.values().iterator().next() == n : sporadic == n);
+        if (oneKind && n > 1) {
+            sb.append(n == 2 ? ", both " : ", all ").append(by.size() == 1 ? by.keySet().iterator().next() + "s" : "sporadic");
+        } else if (!parts.isEmpty() && !(parts.size() == 1 && n == 1)) {
             sb.append(": ");
             for (int i = 0; i < parts.size(); i++) sb.append(i == 0 ? "" : i == parts.size() - 1 ? " and " : ", ").append(parts.get(i));
         }

@@ -419,6 +419,22 @@ public final class GuideTest {
         check("only meteors taken out of the photo or seen faint: no picture", MeteorReel.layout(none, place, 2020, 1520) == null, "");
         check("brightness words", MeteorReel.brightness(-7).startsWith("a fireball") && MeteorReel.brightness(-2).equals("as bright as Jupiter")
                 && MeteorReel.brightness(1.5).equals("as bright as a bright star"), "");
+        // the summary: mixed, all of one shower, all sporadic
+        com.brandon.nightsky.processing.MeteorShowers.Shower gem = com.brandon.nightsky.processing.MeteorShowers.byCode("GEM");
+        List<MeteorReel.Tile> mixed = new ArrayList<MeteorReel.Tile>(l5 != null ? l5.tiles : new ArrayList<MeteorReel.Tile>());
+        for (int k = 0; k < mixed.size(); k++) {
+            mixed.get(k).m.shower = k < 3 ? gem : null;
+            mixed.get(k).m.attributed = true;
+        }
+        String wMixed = MeteorReel.summary(mixed, ZONE);
+        for (MeteorReel.Tile t : mixed) t.m.shower = gem;
+        String wGem = MeteorReel.summary(mixed, ZONE);
+        List<MeteorReel.Tile> pair = new ArrayList<MeteorReel.Tile>(mixed.subList(0, 2));
+        for (MeteorReel.Tile t : pair) t.m.shower = null;
+        String wSpo = MeteorReel.summary(pair, ZONE);
+        System.out.println("    " + wMixed + " / " + wGem + " / " + wSpo);
+        check("the summary: mixed, all Geminids, both sporadic", wMixed.startsWith("5 meteors: 3 Geminids and 2 sporadic ones. The brightest at ")
+                && wGem.startsWith("5 meteors, all Geminids. ") && wSpo.startsWith("2 meteors, both sporadic. "), "");
         check("its title", MeteorReel.title(ny(2026, 12, 14, 1, 30), ZONE).equals("Meteors of the night of December 13")
                 && MeteorReel.title(ny(2026, 12, 13, 21, 0), ZONE).equals("Meteors of the night of December 13"), "");
         Astro.jdUtc(0L);
