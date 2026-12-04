@@ -699,9 +699,23 @@ public class Window {
         }, 20_000);
         String sl = sLine != null ? sLine.getText().toString() : "";
         check("the station's line says what it knows", sl.startsWith("The space station") || sl.startsWith("China's space station"), sl);
-        Button alerts = button(m, "\u2713 Alerts on");
         Prefs prefs = new Prefs(app);
-        check("the alerts switch, on to start with", alerts != null && prefs.stationAlerts(), "");
+        // notifications not allowed yet: the switch says the alerts can't show, and a tap asks for them
+        Button blocked = button(m, "Alerts on, but notifications are off");
+        check("alerts on, but notifications not allowed: the switch says so", blocked != null && prefs.stationAlerts(), "");
+        if (blocked != null) {
+            blocked.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            org.robolectric.shadows.ShadowActivity.PermissionsRequest asked = Shadows.shadowOf(m).getLastRequestedPermission();
+            check("a tap asks for them", asked != null && java.util.Arrays.asList(asked.requestedPermissions).contains(Manifest.permission.POST_NOTIFICATIONS),
+                    asked == null ? "nothing asked" : java.util.Arrays.toString(asked.requestedPermissions));
+            Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+            m.onRequestPermissionsResult(asked != null ? asked.requestCode : 13, new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    new int[]{android.content.pm.PackageManager.PERMISSION_GRANTED});
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        }
+        Button alerts = button(m, "\u2713 Alerts on");
+        check("allowed: the alerts switch, on to start with", alerts != null && prefs.stationAlerts(), "");
         if (alerts != null) {
             alerts.performClick();
             ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);

@@ -1950,8 +1950,11 @@ public final class MainActivity extends Activity {
         if (code == REQ_NOTIFY) {
             // the space station alerts or a meteor night's reminder (3.6)
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                toastish("Notifications are off for the app, so the alerts can't show: allow them in Settings > Apps > Night Sky");
+                // refused at once, with no question shown: Android won't ask again, so the settings page instead
+                if (android.os.SystemClock.elapsedRealtime() - notifyAskedAt < 400) openNotificationSettings();
+                else toastish("Notifications are off for the app, so the alerts can't show: allow them in Settings > Apps > Night Sky");
             }
+            if (page == PAGE_HOME) fillNightBox();
             return;
         }
         if (code == 5) {
@@ -2242,11 +2245,18 @@ public final class MainActivity extends Activity {
         final TextView line = text(stationLine != null ? stationLine : "Working out the space station's next bright pass\u2026", 14, RED_DIM, false);
         c.addView(line, gap(3));
         boolean on = prefs.stationAlerts();
-        Button sw = chip(on ? "\u2713 Alerts on: phone and watch buzz 5 minutes before" : "Alerts off: tap to turn them on", on);
+        // on, but Android drops every notification until they're allowed: say so, and one tap asks
+        final boolean blocked = on && !notificationsAllowed();
+        Button sw = chip(blocked ? "Alerts on, but notifications are off: tap to allow them"
+                : on ? "\u2713 Alerts on: phone and watch buzz 5 minutes before" : "Alerts off: tap to turn them on", on && !blocked);
         sw.setTextSize(14);
         sw.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (blocked) {
+                    askNotifications();
+                    return;
+                }
                 boolean now = !prefs.stationAlerts();
                 prefs.setStationAlerts(now);
                 PassAlerts.planSoon(MainActivity.this, true);
@@ -2287,10 +2297,38 @@ public final class MainActivity extends Activity {
         }, "station-line").start();
     }
 
-    /** Asks for the notifications permission once, for the alerts (3.6). */
+    /** Whether the app's notifications can show: allowed, and not turned off in the app's settings. */
+    private boolean notificationsAllowed() {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    /** When the notifications permission was last asked for (3.6): an answer within moments means no question was shown. */
+    private long notifyAskedAt;
+
+    /**
+     * Asks for the notifications permission, for the alerts (3.6). If Android won't ask again (refused before, or turned
+     * off in Settings), opens the app's notification settings instead.
+     */
     private void askNotifications() {
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        if (notificationsAllowed()) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            openNotificationSettings();
+            return;
+        }
+        notifyAskedAt = android.os.SystemClock.elapsedRealtime();
         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            toastish("Turn on Allow notifications, then come back");
+        } catch (RuntimeException e) {
+            toastish("Allow the app's notifications in Settings > Apps > Night Sky > Notifications");
+        }
     }
 
     /**

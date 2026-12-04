@@ -30,11 +30,16 @@ checks the catch), ranks, badges and three new missions every night. Since 3.5, 
 along the bottom (Photos, Sky, Hunt), and the Sky Window on its tab places the sky by the GPS itself (to a few metres,
 with the phone's clock checked against GPS time), circles and names every star the camera sees, lists everything in
 view, and its cards tell how big, bright and hot each star is next to the Sun, each planet's size, moons, day and year,
-and the space station's height, speed and when it will fly into the Earth's shadow.
+and the space station's height, speed and when it will fly into the Earth's shadow. Since 3.6 the app is a guide to
+tonight: the phone and the Pixel Watch buzz five minutes before the space station flies over (**space station
+alerts**), the **Tonight** card at the top says which planets are up and when, when the station passes next and when
+the next big meteor shower is best, and on that night plans the whole night in one tap (**the meteor night**), which
+ends with a picture of the night's best meteors (**Meteor highlights**). The Sky tab has **Snap**, Sky Hunt chimes and
+plays fanfares, the Moonshot's card names tonight's best craters, and Jupiter's says what its moons do tonight.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.5.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.6.
 
 ## What it does
 
@@ -215,6 +220,32 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
+## Tonight (3.6)
+
+The first card on the home screen is a guide to tonight. Allow location the first time.
+
+1. **The night:** when it's fully dark, the Moon, tonight's cloud forecast and the best window, as before.
+2. **Planets tonight**, the brightest first: when each is up in the dark, which way, and when it's highest ("Jupiter:
+   up from about 10:59 PM in the east, highest at 4:59 AM in the south"). Tap one and the Sky tab turns you to it.
+3. **Space station:** its next bright pass in the next three days ("The space station, tonight: look west at 6:12
+   PM. It climbs to 54° (high) in the south..."), and the alerts switch.
+   - **Space station alerts** are on to begin with. Five minutes before each pass worth going out for (the stations
+     with people on board, 25° up or more, as bright as the brightest stars or brighter), the phone buzzes and so
+     does the Pixel Watch: **The space station in 5 minutes!**, where to look, and a countdown. Tap it and the Sky
+     tab opens on the pass and turns you to the station as it rises.
+   - During a long exposure the alert is silent (a buzz would shake the camera). **No more alerts** on the
+     notification, or the switch here, turns them off.
+   - If the switch says **notifications are off**, tap it and allow them (or turn on **Allow notifications** on
+     the page it opens).
+4. **The next big meteor shower** in the next three weeks: its best night, how many an hour at best and when, the
+   Moon that night, and how many the camera catches.
+   - Before the night: **Remind me on Sunday afternoon** (or whichever day it is). The reminder comes two hours
+     before sunset, on the phone and the watch.
+   - On the night, or from the reminder: **Plan the meteor night**. Sessions with the **Meteors** preset, up to two
+     hours each with 20 minutes between them, from full darkness (or after a bright Moon sets) until just before
+     dawn. Each keeps its meteors whatever the settings say and waits for a clear sky. They replace tonight's planned
+     sessions that haven't started. Then **Arm the plan**, and lay the phone screen-down, plugged into a power bank.
+
 ## The Sky tab (3.5)
 
 Along the bottom of the main screen, the Sky Window and Sky Hunt: three tabs. **Photos** is the main screen (the long
@@ -244,6 +275,8 @@ On the Sky tab:
    the Earth, its moons, and how long its day and year last; the Moon's, how far it is tonight; a satellite's, how
    high it flies, how fast, how long it takes round the Earth, and when it will fly into the Earth's shadow and fade.
    A constellation's (from In view) says what it shows and its brightest stars on the screen.
+5. **Snap** (3.6, top of the screen) saves what the screen shows, the camera's picture with everything named, to the
+   gallery, with a caption: what's in the middle, the day and time. For 8 seconds the chip becomes **Share**.
 
 ## The Sky Window (3.3)
 
@@ -292,9 +325,15 @@ A collecting game in the Sky Window. Tap **Open Sky Hunt** on the main screen (u
 
 Nothing counts below the horizon, in time travel, or near the Sun. By day only the Moon can be caught.
 
+**Sounds** (3.6): each catch chimes (a ding-ding for a card caught again, a rising chord for a new card, a "ta-da" for
+a mission, a sparkle for a badge, a fanfare for a new rank). They play on the media volume and never while the phone is
+on silent or vibrate. **Sounds on / off** is at the top of the collection.
+
 ## The Moonshot (3.0)
 
-Tap **Shoot the Moon** at the top of the main screen.
+Tap **Shoot the Moon** on the main screen. Its card says the Moon's phase now and, since 3.6, the places best tonight:
+those along the line between day and night, where the Sun is low and the shadows long ("the Alps, Clavius, the
+Straight Wall and Plato"), and when the Moon is highest in the dark.
 
 1. **Point the phone at the Moon.** It uses the 5x telephoto (on a phone without one, the main camera zoomed in),
    finds the Moon anywhere in the picture and rings it, with a close-up in the corner. The line at the top says the
@@ -334,7 +373,9 @@ Tap the button again to stop waiting.
 
 ## Jupiter's moons (3.2)
 
-Tap **Shoot Jupiter's moons** on the main screen (the card under the Moonshot's).
+Tap **Shoot Jupiter's moons** on the main screen (the card under the Moonshot's). Since 3.6 the card itself lists what
+the moons do tonight while Jupiter is up in the dark ("Tonight: Europa's shadow crosses Jupiter (a black dot for
+telescopes), about 1:13 AM to 4:08 AM").
 
 1. **Tonight first.** The top says where Jupiter is (how high, which way, or when it rises) and whether now is a good
    time. The strip under it shows the four moons where the sums put them right now, east on the left, and below that
@@ -597,6 +638,11 @@ Under the photo:
   only this way is listed like the others, marked "too faint to show in the picture": in its frame it's mostly
   noise, so it's never kept in the photo. The search needs a session of 12 frames or more, and is skipped (the log
   says so) when its maps would take more than 32 MB, about 35 minutes of full-size frames.
+- **The meteor night** (3.6): on a big shower's best night the **Tonight** card plans the whole night in one tap
+  (see [Tonight](#tonight-36)).
+- **Meteor highlights** (3.6): after a session that kept its meteors in the photo, the result screen has a picture
+  of the 12 brightest, each in its own tile in the order they flew, with the time, the shower and how bright.
+  **Share the meteors** sends it; it's in the gallery next to the photo.
 - Each meteor caught is in the **Session report** (its time, its shower or "sporadic", about how bright it was,
   how long and where in the sky), in the session log, and in a table that opens in Excel or Sheets:
   `NightSky_..._meteors.csv` in `Documents/NightSky` (its `faint` column is 1 for the faint ones).
@@ -893,6 +939,9 @@ app/src/main/java/com/brandon/nightsky/
     SkyCamera           the Sky Window's camera: the live picture by day, RAW frames by night, the meter, the night
                         picture and the star lock on their own threads
     Transits            the Transit Hunter's list, worked out from the satellite orbits for this place
+    PassAlerts          the space station alerts (3.6): the exact alarm for the next bright pass, its notification
+    MeteorNights        a meteor shower's night (3.6): the reminder that afternoon, and its tap that plans the night
+    HuntSounds          Sky Hunt's sounds played (3.6)
     link/               the link both apps share (plain Java): P-256 pairing by code, AES-GCM sealing, replay guard,
                         the ntfy relay (publish, stream, ntfy.sh's limits) and Bluetooth framing
     remote/             the viewer's web server, pairing page, QR codes and JSON (plain Java)
@@ -918,6 +967,11 @@ app/src/main/java/com/brandon/nightsky/
         SkySolver       plate solving against the Yale Bright Star Catalogue
         SkyGuide, Figures  what's in the picture and where; the constellations' figures (from d3-celestial)
         Astro, Planets  time, Sun, Moon, planets
+        NightGuide      the Tonight card's guide (3.6): the planets tonight, the next big shower, the meteor night's
+                        sessions, the Moon's best places, Jupiter's moons' events
+        PassAlert       which space station passes get an alert, when, and its words (3.6)
+        MeteorReel      the meteor highlights picture (3.6)
+        Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks
         MeteorShowers   the shower calendar: radiants, their drift, rates, and which shower a meteor came from
         MeteorLog       the meteors caught: when, how bright, where, and the table of them
@@ -1084,6 +1138,11 @@ The 3.5 test: `SkyTabTest` (an output folder: famous stars' sizes, brightness an
 spectral types read, every star in the catalogue with sane facts; the planets' and the Moon's; the phone's clock
 against GPS time with late and wild fixes; the space station's height and speed mid-pass and the second it flies into
 the Earth's shadow; what's in view with the window pointed at Jupiter, Betelgeuse and the ground).
+The 3.6 test: `GuideTest` (an output folder, for the five Sky Hunt sounds as WAV files: which space station passes
+get an alert, when and in what words; the planets tonight; the next big meteor shower and its best night; the meteor
+night's sessions under a thin and a bright Moon; the Moon's best places at first quarter and full; Jupiter's events
+over two weeks; the meteor highlights' layout; the sounds' length, loudness and notes). `MeteorSessionTest` also lays
+out the highlights of its simulated night and checks the trails show in their tiles (`meteors.png`).
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 
