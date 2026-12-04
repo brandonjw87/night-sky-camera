@@ -228,6 +228,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** Drawing the window for a catch's snapshot: no ring, no catching. */
     boolean snapping;
     Button bHunt;
+    /** Snap (3.6): saves the window as it is, names and all, to the gallery; for a few seconds after, it shares it. */
+    Button bSnap;
+    android.net.Uri snapUri;
+    long snapUntil;
     LinearLayout banner;
     ImageView bannerArt;
     TextView bannerTitle, bannerLines;
@@ -361,6 +365,18 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         plp.leftMargin = dp(8);
         top.addView(pill, plp);
+        bSnap = chip("Snap", false);
+        bSnap.setContentDescription("Snap: save the view with its names as a photo");
+        bSnap.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (snapUri != null && SystemClock.uptimeMillis() < snapUntil) shareSnap();
+                else snap();
+            }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.leftMargin = dp(8);
+        top.addView(bSnap, slp);
         bHunt = chip("Hunt", false);
         bHunt.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -369,7 +385,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             }
         });
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.leftMargin = dp(8);
+        hlp.leftMargin = dp(6);
         top.addView(bHunt, hlp);
         overlay.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         // the top wraps to more lines as it says more (the lock, the GPS, the clock): the panels start under it
@@ -1655,6 +1671,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         burstMs = SystemClock.uptimeMillis();
         hideTip();
         window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        // its sound (3.6): the biggest thing it earned, a chime to a fanfare
+        HuntSounds.play(this, com.brandon.nightsky.processing.Chimes.forCatch(o));
         showBanner(o, snap);
         if (snap != null) snap.recycle();
         updateHuntChip();
@@ -1723,6 +1741,140 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         } finally {
             snapping = false;
             if (cam != null) cam.recycle();
+        }
+    }
+
+    /**
+     * Snap (3.6): the window as it is on the screen, the camera's picture (or the drawn sky) with every name on it, and a
+     * line along its foot saying what's in the middle and when, saved in the gallery off the main thread. The chip says
+     * "Share" for a few seconds after.
+     */
+    void snap() {
+        int w = window.getWidth(), h = window.getHeight();
+        if (w <= 0 || h <= 0) return;
+        Bitmap out = null, cam = null;
+        try {
+            out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            c.drawColor(Color.BLACK);
+            if (camOn && texture.isAvailable() && texture.getWidth() > 0 && texture.getHeight() > 0) {
+                int tw = texture.getWidth(), th = texture.getHeight();
+                cam = texture.getBitmap(tw, th);
+                if (cam != null) {
+                    float px = texture.getLeft() + tw / 2f, py = texture.getTop() + th / 2f, sx = texture.getScaleX(), sy = texture.getScaleY();
+                    RectF dst = new RectF(px - tw * sx / 2f, py - th * sy / 2f, px + tw * sx / 2f, py + th * sy / 2f);
+                    c.drawBitmap(cam, null, dst, new Paint(Paint.FILTER_BITMAP_FLAG));
+                }
+            }
+            snapping = true;
+            try {
+                window.draw(c);
+            } finally {
+                snapping = false;
+            }
+            long now = now();
+            String head = !captionText.isEmpty() ? captionText : !subText.isEmpty() ? subText : "The night sky";
+            String when = new java.text.SimpleDateFormat("EEEE, MMMM d, yyyy, h:mm a", Locale.US).format(new java.util.Date(now))
+                    + (offsetMs != 0 ? " (time travel)" : "");
+            snapCaption(c, w, h, head, when);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            android.util.Log.w("NightSky", "snap", e);
+            if (out != null) out.recycle();
+            toast("The snap couldn't be made: " + e.getMessage());
+            return;
+        } finally {
+            if (cam != null) cam.recycle();
+        }
+        window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        final Bitmap pic = out;
+        final Context app = getApplicationContext();
+        final String name = "NightSky_sky_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date());
+        bSnap.setEnabled(false);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                android.net.Uri u = null;
+                String err = "";
+                try {
+                    MediaSaver.Exif ex = new MediaSaver.Exif();
+                    ex.make = android.os.Build.MANUFACTURER;
+                    ex.model = android.os.Build.MODEL;
+                    ex.description = "Night Sky's Sky tab";
+                    ex.width = pic.getWidth();
+                    ex.height = pic.getHeight();
+                    u = MediaSaver.saveJpeg(app, pic, name, ex);
+                } catch (java.io.IOException | RuntimeException e) {
+                    err = e.getMessage() != null ? e.getMessage() : e.toString();
+                } finally {
+                    pic.recycle();
+                }
+                final android.net.Uri done = u;
+                final String why = err;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        bSnap.setEnabled(true);
+                        if (done == null) {
+                            toast("The snap couldn't be saved: " + why);
+                            return;
+                        }
+                        snapUri = done;
+                        snapUntil = SystemClock.uptimeMillis() + 8000;
+                        bSnap.setText("Share");
+                        chipStyle(bSnap, true);
+                        toast("Snapped! It's in your gallery, in Night Sky's album. Tap Share to send it");
+                        main.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (SystemClock.uptimeMillis() < snapUntil) return;
+                                bSnap.setText("Snap");
+                                chipStyle(bSnap, false);
+                            }
+                        }, 8200);
+                    }
+                });
+            }
+        }, "sky-snap").start();
+    }
+
+    /** The snap's words along its foot: what's in the middle, when, and the app's name. */
+    void snapCaption(Canvas c, int w, int h, String head, String when) {
+        float band = dp(78);
+        Paint g = new Paint();
+        g.setShader(new android.graphics.LinearGradient(0, h - band * 1.5f, 0, h, 0x00000000, 0xD0000000, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, h - band * 1.5f, w, h, g);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(WHITE);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        float big = dp(19);
+        p.setTextSize(big);
+        String brand = "Night Sky";
+        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bp.setColor(GOLD);
+        bp.setTypeface(Typeface.DEFAULT_BOLD);
+        bp.setTextSize(dp(14));
+        float bw = bp.measureText(brand), room = w - dp(16) * 3 - bw;
+        while (p.measureText(head) > room && big > dp(12)) {
+            big -= 1;
+            p.setTextSize(big);
+        }
+        c.drawText(head, dp(16), h - dp(40), p);
+        p.setTypeface(Typeface.DEFAULT);
+        p.setColor(0xFFCFD8DC);
+        p.setTextSize(dp(13));
+        c.drawText(when, dp(16), h - dp(16), p);
+        c.drawText(brand, w - dp(16) - bw, h - dp(16), bp);
+    }
+
+    /** Shares the last snap. */
+    void shareSnap() {
+        if (snapUri == null) return;
+        Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, snapUri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(i, "Share the sky"));
+        } catch (RuntimeException e) {
+            toast("Nothing on the phone can share it");
         }
     }
 

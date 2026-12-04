@@ -244,6 +244,21 @@ public final class SkyHuntActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.leftMargin = dp(12);
         top.addView(t, lp);
+        // the catch sounds (3.6): on or off, a fanfare to show which
+        final Prefs prefs = new Prefs(this);
+        final Button sound = chip(prefs.huntSounds() ? "Sounds on" : "Sounds off");
+        sound.setContentDescription("Sky Hunt's sounds: a chime for each catch, a fanfare for a new rank");
+        sound.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean on = !prefs.huntSounds();
+                prefs.setHuntSounds(on);
+                sound.setText(on ? "Sounds on" : "Sounds off");
+                if (on) HuntSounds.play(SkyHuntActivity.this, com.brandon.nightsky.processing.Chimes.RANK);
+                toast(on ? "Sounds on: a chime for each catch (not while the phone is on silent)" : "Sounds off");
+            }
+        });
+        top.addView(sound);
         col.addView(top);
     }
 

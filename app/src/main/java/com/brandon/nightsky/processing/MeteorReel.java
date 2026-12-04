@@ -21,7 +21,7 @@ public final class MeteorReel {
     /** At most this many meteors (the brightest), the picture's width (px), its title band's height and the gaps. */
     public static final int MAX = 12, WIDTH = 1800, TOP = 150, PAD = 18;
     /** A tile shows at least this much of the photo (its pixels) round a meteor, and this much beyond its ends. */
-    static final double MIN_SIDE = 96, MARGIN = 0.18;
+    static final double MIN_SIDE = 128, MARGIN = 0.18;
     static final int BG = 0xFF07080C;
 
     /** Stack pixels to the photo's pixels. */

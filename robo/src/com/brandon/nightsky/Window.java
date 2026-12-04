@@ -364,6 +364,47 @@ public class Window {
         check("and back", !a.red && a.root.getLayerType() == View.LAYER_TYPE_NONE, "");
         a.bXray.performClick();
 
+        // ---- Snap (3.6): the window saved as a photo, names and all, then shared
+        say("== Snap");
+        FakeMediaStore.install(new File(out, "media"));
+        a.bSnap.performClick();
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.snapUri != null;
+            }
+        }, 20_000);
+        File snapFile = a.snapUri != null ? FakeMediaStore.file(a.snapUri) : null;
+        Bitmap snapPic = snapFile != null ? BitmapFactory.decodeFile(snapFile.getPath()) : null;
+        check("Snap saves the window in the gallery, the whole screen", snapPic != null && snapPic.getWidth() == a.window.getWidth()
+                && snapPic.getHeight() == a.window.getHeight(), snapPic == null ? "nothing saved" : snapPic.getWidth() + "x" + snapPic.getHeight());
+        check("named for the Sky tab", String.valueOf(FakeMediaStore.name(a.snapUri)).startsWith("NightSky_sky_"), String.valueOf(FakeMediaStore.name(a.snapUri)));
+        if (snapPic != null) {
+            // the words along its foot: light pixels in the dark band at the bottom left
+            int lit = 0;
+            for (int y = snapPic.getHeight() - 80; y < snapPic.getHeight() - 10; y++) {
+                for (int x = 30; x < 400; x++) if ((snapPic.getPixel(x, y) & 0xFF) > 180) lit++;
+            }
+            check("with its words along the foot", lit > 200, lit + " light pixels");
+            Moon.save(snapPic, "9_snap");
+        }
+        check("the chip says Share for a few seconds", "Share".equals(a.bSnap.getText().toString()), a.bSnap.getText().toString());
+        a.bSnap.performClick();
+        Intent shared = Shadows.shadowOf(a).getNextStartedActivity();
+        Intent sent = shared != null ? (Intent) shared.getParcelableExtra(Intent.EXTRA_INTENT) : null;
+        check("Share sends the photo", shared != null && Intent.ACTION_CHOOSER.equals(shared.getAction()) && sent != null
+                && a.snapUri.equals(sent.getParcelableExtra(Intent.EXTRA_STREAM)), shared == null ? "nothing" : String.valueOf(shared.getAction()));
+
+        // ---- a space station alert tapped (3.6): the window waits for the station (no orbits offline, so its pass isn't known)
+        say("== a space station alert tapped");
+        long passAt = System.currentTimeMillis() + 4 * 60_000L;
+        a.onNewIntent(new Intent(app, SkyWindowActivity.class).putExtra(SkyWindowActivity.EXTRA_STATION, 25544)
+                .putExtra(SkyWindowActivity.EXTRA_STATION_AT, passAt).putExtra(SkyWindowActivity.EXTRA_FROM, "alert"));
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+        check("it waits for the space station, its panels closed", a.waitNorad == 25544 && a.waitAtMs == passAt
+                && a.inViewBox.getVisibility() != View.VISIBLE, "waiting for " + a.waitNorad);
+        a.waitNorad = 0;
+
         // ---- the camera off and on
         say("== the camera off and on");
         int opens = FakeSkyCamera.opens;
@@ -434,6 +475,8 @@ public class Window {
             say("  (Jupiter not up here now: the way back not tried)");
         }
         ctrl.pause().stop().destroy();
+
+        tonightCard();
 
         say(String.format(Locale.US, "==== %d problems (%.0f s)", failed, (System.currentTimeMillis() - started) / 1000.0));
         if (failed == 0) say("ALL PASS");
@@ -616,6 +659,126 @@ public class Window {
      * caught, checked by the stars, its snapshot kept, not caught twice; a mission caught when one is up; the collection's
      * screen with the card in it.
      */
+    /**
+     * The home screen's Tonight card (3.6), at the dark place: first on the screen, its planets (a tap finds one in the Sky
+     * tab), the space station's line and its alerts switch, the next big meteor shower and its reminder, and the meteor
+     * night planned in one go. Drawn whole to PNG.
+     */
+    void tonightCard() throws Exception {
+        say("== the Tonight card");
+        ActivityController<MainActivity> mctrl = Robolectric.buildActivity(MainActivity.class).setup();
+        final MainActivity m = mctrl.get();
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        java.util.List<TextView> tv = new java.util.ArrayList<TextView>();
+        texts(m.findViewById(android.R.id.content), tv);
+        int tonight = -1, window = -1, planets = -1, station = -1;
+        for (int i = 0; i < tv.size(); i++) {
+            String t = tv.get(i).getText().toString();
+            if (tonight < 0 && t.startsWith("Tonight ")) tonight = i;
+            if (window < 0 && t.equals("Sky Window")) window = i;
+            if (t.equals("Planets tonight")) planets = i;
+            if (t.equals("Space station")) station = i;
+        }
+        check("the Tonight card first, above the Sky Window", tonight >= 0 && window > tonight, tonight + " vs " + window);
+        check("with tonight's planets and the space station", planets > tonight && station > planets, planets + ", " + station);
+        // a planet tapped: the Sky tab finds it
+        TextView planet = planets >= 0 && planets + 1 < tv.size() ? tv.get(planets + 1) : null;
+        String pName = planet != null ? planet.getText().toString() : "";
+        pName = pName.contains(":") ? pName.substring(0, pName.indexOf(':')) : "";
+        if (planet != null) planet.performClick();
+        Intent find = Shadows.shadowOf(m).getNextStartedActivity();
+        check("a planet tapped: the Sky tab finds it", find != null && find.getComponent() != null && find.getComponent().getClassName().endsWith("SkyWindowActivity")
+                && pName.equals(find.getStringExtra(SkyWindowActivity.EXTRA_FIND)), pName);
+        // the station's line, worked out off the main thread (no orbits offline: it says they download)
+        final TextView sLine = station >= 0 && station + 1 < tv.size() ? tv.get(station + 1) : null;
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return sLine == null || !sLine.getText().toString().startsWith("Working out");
+            }
+        }, 20_000);
+        String sl = sLine != null ? sLine.getText().toString() : "";
+        check("the station's line says what it knows", sl.startsWith("The space station") || sl.startsWith("China's space station"), sl);
+        Button alerts = button(m, "\u2713 Alerts on");
+        Prefs prefs = new Prefs(app);
+        check("the alerts switch, on to start with", alerts != null && prefs.stationAlerts(), "");
+        if (alerts != null) {
+            alerts.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("off with a tap", !prefs.stationAlerts() && button(m, "Alerts off") != null, "");
+            Button off = button(m, "Alerts off");
+            if (off != null) off.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("and on again", prefs.stationAlerts() && button(m, "\u2713 Alerts on") != null, "");
+        }
+        // the next big shower, when one is within three weeks: a reminder, or tonight's plan
+        Button remind = button(m, "Remind me on ");
+        Button tonightPlan = button(m, "Plan the meteor night");
+        if (remind != null) {
+            remind.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("Remind me: set for its night, the button says so", prefs.showerReminder().contains("@") && button(m, "\u2713 Reminder set") != null,
+                    prefs.showerReminder());
+        } else if (tonightPlan == null) {
+            say("  (no big meteor shower in the next three weeks: its reminder not tried)");
+        }
+        // the meteor night planned in one go (as the shower night's button and its reminder's tap do)
+        java.lang.reflect.Method plan = MainActivity.class.getDeclaredMethod("planMeteorNight");
+        plan.setAccessible(true);
+        plan.invoke(m);
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        com.brandon.nightsky.processing.NightPlan np = Plans.load(app);
+        int meteorItems = 0;
+        if (np != null) for (com.brandon.nightsky.processing.NightPlan.Item it : np.items) if ("meteors".equals(it.preset) && it.endMs > it.clockMs) meteorItems++;
+        check("the meteor night: the Meteors preset's sessions until dawn, on the plan page", np != null && meteorItems >= 1 && !np.armed
+                && Integer.valueOf(1).equals(field(m, "page")), (np == null ? "no plan" : meteorItems + " sessions") + ", page " + field(m, "page"));
+        if (np != null && !np.items.isEmpty()) {
+            com.brandon.nightsky.processing.NightPlan.Item first = np.items.get(0);
+            com.brandon.nightsky.processing.Preset ps = Presets.find(prefs, first.preset);
+            SessionController.Settings st = PlanRunner.settingsFor(np, first, System.currentTimeMillis(), prefs);
+            check("and each session keeps its meteors, whatever the settings", ps != null && st.keepMeteors, "");
+        }
+        Shots.out = out;
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "10_plan_meteor_night");
+        // back home, drawn whole
+        java.lang.reflect.Method open = MainActivity.class.getDeclaredMethod("openPage", int.class);
+        open.setAccessible(true);
+        open.invoke(m, 0);
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "11_home_tonight");
+        mctrl.pause().stop().destroy();
+    }
+
+    static Object field(Object o, String name) throws Exception {
+        java.lang.reflect.Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    static void texts(View v, java.util.List<TextView> out) {
+        if (v instanceof TextView && !(v instanceof Button)) out.add((TextView) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) texts(g.getChildAt(i), out);
+        }
+    }
+
+    /** The first button whose words start with {@code start}, or null. */
+    static Button button(android.app.Activity act, String start) {
+        java.util.List<Button> bs = new java.util.ArrayList<Button>();
+        buttons(act.findViewById(android.R.id.content), bs);
+        for (Button b : bs) if (b.getText().toString().startsWith(start)) return b;
+        return null;
+    }
+
+    static void buttons(View v, java.util.List<Button> out) {
+        if (v instanceof Button) out.add((Button) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) buttons(g.getChildAt(i), out);
+        }
+    }
+
     void hunt() throws Exception {
         say("== Sky Hunt");
         waitFor(new Until() {
