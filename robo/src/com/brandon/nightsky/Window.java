@@ -25,6 +25,7 @@ import android.util.SizeF;
 import android.view.TextureView;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -503,6 +504,10 @@ public class Window {
         check("In view opens", a.inViewBox.getVisibility() == View.VISIBLE && a.inView != null && a.inViewList.getChildCount() > 20,
                 a.inViewList.getChildCount() + " rows");
         if (a.inView == null) return;
+        // the top wraps to three or four lines here (the lock, the GPS, the clock): the panel must start under it
+        int ivTop = ((FrameLayout.LayoutParams) a.inViewBox.getLayoutParams()).topMargin;
+        check("In view starts under the top, however many lines it has", a.topBar.getHeight() > 0 && ivTop >= a.topBar.getHeight(),
+                "the top " + a.topBar.getHeight() + " px high, the panel " + ivTop + " px down");
         String you = rowStarting("You: "), middle = rowStarting("The middle: "), names = rowStarting("The names: "), clock = rowStarting("The phone's clock");
         say("  " + you.replace("\n", " / "));
         say("  " + middle);

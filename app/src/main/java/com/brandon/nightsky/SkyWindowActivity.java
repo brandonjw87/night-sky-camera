@@ -365,6 +365,19 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         hlp.leftMargin = dp(8);
         top.addView(bHunt, hlp);
         overlay.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        // the top wraps to more lines as it says more (the lock, the GPS, the clock): the panels start under it
+        top.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (b - t == ob - ot) return;
+                v.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        underTop();
+                    }
+                });
+            }
+        });
 
         // Sky Hunt's banner for a catch, under the top: the card, what it earned (a tap opens the collection)
         banner = card();
@@ -1376,6 +1389,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 findRow(cap(it.name), w + (it.about.isEmpty() ? "" : " · " + it.about), it, it.up() ? WHITE : DIM);
             }
         }
+        underTop();
         findBox.setVisibility(View.VISIBLE);
         closeCard();
     }
@@ -1599,7 +1613,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         bannerLines.setText(b);
         bannerLines.setVisibility(b.length() == 0 ? View.GONE : View.VISIBLE);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) banner.getLayoutParams();
-        int top = topBar != null && topBar.getBottom() > 0 ? topBar.getBottom() + dp(4) : dp(58);
+        int top = topMargin(4, 58);
         if (lp.topMargin != top) {
             lp.topMargin = top;
             banner.setLayoutParams(lp);
@@ -1848,6 +1862,27 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         return ringsOn() && s != null && i >= 0 && i < s.length && s[i];
     }
 
+    /**
+     * A top margin in the overlay that clears the top bar by {@code gapDp} ({@code fallbackDp} before it's laid out). The
+     * overlay's padding already keeps the status bar clear, so it's the bar's height, not its bottom.
+     */
+    int topMargin(int gapDp, int fallbackDp) {
+        return topBar != null && topBar.getHeight() > 0 ? topBar.getHeight() + dp(gapDp) : dp(fallbackDp);
+    }
+
+    /** The Find and In view panels moved to just under the top bar (its height changes with its lines). */
+    void underTop() {
+        if (topBar == null || topBar.getHeight() <= 0) return;
+        int want = topMargin(6, 64);
+        for (View box : new View[]{findBox, inViewBox}) {
+            if (box == null) continue;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
+            if (lp.topMargin == want) continue;
+            lp.topMargin = want;
+            box.setLayoutParams(lp);
+        }
+    }
+
     /** In view now: where you are and where the window points, then everything on the screen by kind (a tap for its card). */
     void showInView() {
         hideTip();
@@ -1855,6 +1890,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         closeCard();
         inViewList.removeAllViews();
         chipStyle(bInView, true);
+        underTop();
         inViewBox.setVisibility(View.VISIBLE);
         Locator.Place p = place;
         SkyWindow.View v = lastView;
