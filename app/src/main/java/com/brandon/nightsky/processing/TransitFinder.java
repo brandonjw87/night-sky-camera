@@ -20,10 +20,16 @@ import java.util.List;
  * the Moon's is Meeus's (true equator and equinox of date, turned by the apparent sidereal time), carried between
  * knots ten minutes apart (the knots' straight lines are 0.1 km off its curve, a tenth of an arcsecond from here).
  * The ground is the WGS84 ellipsoid.
+ * <p>
+ * The Sun too (3.7, the Sunshot): the same sums with the Sun's centre for the Moon's (its place from Meeus's low-precision
+ * theory, 0.01°, and its radius of 695,700 km), for the station's silhouette crossing the Sun's disk, seen through a
+ * solar filter. On the Sun there is no phase and no glare to keep away from: the Sun itself is the target.
  */
 public final class TransitFinder {
     private TransitFinder() {}
 
+    /** What is crossed: the Moon, or the Sun (3.7). */
+    public static final int MOON = 0, SUN = 1;
     /** The stations' catalogue numbers: the ISS (Zarya), and Tiangong (Tianhe). */
     public static final int ISS = 25544, TIANGONG = 48274;
     /** The ISS across its truss (m). */
@@ -39,6 +45,8 @@ public final class TransitFinder {
 
     /** One crossing. */
     public static final class Transit {
+        /** {@link #MOON} or {@link #SUN}: the fields named for the Moon are the Sun's in a crossing of the Sun. */
+        public int body;
         public int norad;
         public String name = "";
         /** Mid-crossing where the centre line passes nearest here (Unix ms). */
@@ -86,6 +94,7 @@ public final class TransitFinder {
 
     /** A search: one observer, one span of time, one station. */
     static final class Search {
+        final int body;
         final Sgp4 orbit;
         final double[] obs, enu;
         final double latRad, lonRad;
@@ -97,6 +106,11 @@ public final class TransitFinder {
         final double[] r = new double[3], v = new double[3];
 
         Search(Sgp4 orbit, double latDeg, double lonDeg, double hKm, long fromMs, long toMs) {
+            this(MOON, orbit, latDeg, lonDeg, hKm, fromMs, toMs);
+        }
+
+        Search(int body, Sgp4 orbit, double latDeg, double lonDeg, double hKm, long fromMs, long toMs) {
+            this.body = body;
             this.orbit = orbit;
             latRad = Math.toRadians(latDeg);
             lonRad = Math.toRadians(lonDeg);
@@ -110,7 +124,7 @@ public final class TransitFinder {
             double[] e = new double[3];
             for (int k = 0; k < n; k++) {
                 double jd = Astro.jdUtc((from + k * KNOT_MS) / 1000.0), jdTt = Astro.jdTt(jd);
-                double[] mo = Astro.moonOfDate(jdTt);
+                double[] mo = body == SUN ? Astro.sunOfDate(jdTt) : Astro.moonOfDate(jdTt);
                 moon[k] = new double[]{mo[0] * mo[3], mo[1] * mo[3], mo[2] * mo[3]};
                 double[] nu = Astro.nutation(jdTt);
                 eqeq[k] = nu[0] * Math.cos(nu[2]);
@@ -248,9 +262,15 @@ public final class TransitFinder {
      */
     public static List<Transit> find(Sgp4 orbit, int norad, String name, double spanM, double latDeg, double lonDeg, double hKm,
                                      long fromMs, long toMs, double maxKm) {
+        return find(MOON, orbit, norad, name, spanM, latDeg, lonDeg, hKm, fromMs, toMs, maxKm);
+    }
+
+    /** The crossings of the Moon or the Sun ({@code body}). */
+    public static List<Transit> find(int body, Sgp4 orbit, int norad, String name, double spanM, double latDeg, double lonDeg, double hKm,
+                                     long fromMs, long toMs, double maxKm) {
         final List<Transit> out = new ArrayList<Transit>();
         if (orbit == null || toMs <= fromMs) return out;
-        final Search se = new Search(orbit, latDeg, lonDeg, hKm, fromMs, toMs);
+        final Search se = new Search(body, orbit, latDeg, lonDeg, hKm, fromMs, toMs);
         final State st = new State();
         double t = fromMs;
         // the last three samples while the station is near enough (1 s apart)
@@ -337,6 +357,7 @@ public final class TransitFinder {
         double[] g = ground(st);
         if (g == null) return null;
         Transit tr = new Transit();
+        tr.body = se.body;
         tr.norad = norad;
         tr.name = name;
         tr.timeMs = Math.round(tc);
@@ -352,7 +373,8 @@ public final class TransitFinder {
         if (tr.moonAltLine < MIN_ALT) return null;
         // the Moon from the centre-line point: its direction (back up the line) and its angular radius there
         double mx = st.m[0] - g[0], my = st.m[1] - g[1], mz = st.m[2] - g[2], mn = Math.sqrt(mx * mx + my * my + mz * mz);
-        double rho = Math.asin(MoonGeo.RADIUS_KM / mn);
+        double bodyKm = se.body == SUN ? SunGeo.RADIUS_KM : MoonGeo.RADIUS_KM;
+        double rho = Math.asin(bodyKm / mn);
         // the way the centre line runs: the point a fifth of a second either side
         State s2 = new State();
         se.at(tc - 200, s2);
@@ -396,16 +418,16 @@ public final class TransitFinder {
         double mhn = Math.sqrt(mh[0] * mh[0] + mh[1] * mh[1] + mh[2] * mh[2]);
         tr.moonAlt = Math.toDegrees(Math.asin(mh[2] / mhn));
         tr.moonAz = MoonGeo.norm360(Math.toDegrees(Math.atan2(mh[0], mh[1])));
-        double rhoHere = Math.asin(MoonGeo.RADIUS_KM / mhn);
+        double rhoHere = Math.asin(bodyKm / mhn);
         tr.moonRadiusDeg = Math.toDegrees(rhoHere);
         double jd = Astro.jdUtc(tc / 1000.0), jdTt = Astro.jdTt(jd);
-        tr.illum = Astro.moonIllumination(jdTt);
+        tr.illum = se.body == SUN ? 1 : Astro.moonIllumination(jdTt);
         double[] sun = Astro.sunOfDate(jdTt), se3 = new double[3], sh = new double[3];
         toEarth(sun, Astro.gast(jd), se3);
         Rot.apply(se.enu, se3[0], se3[1], se3[2], sh);
         tr.sunAlt = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, sh[2]))));
         double elong = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, (sh[0] * mh[0] + sh[1] * mh[1] + sh[2] * mh[2]) / mhn))));
-        if (elong < MIN_ELONGATION) return null;
+        if (se.body == MOON && elong < MIN_ELONGATION) return null;
         double th = argmin(new Fn() {
             @Override
             public double at(double t) {
@@ -452,8 +474,13 @@ public final class TransitFinder {
 
     /** Every station's crossings, merged and soonest first. */
     public static List<Transit> all(List<Station> stations, double latDeg, double lonDeg, double hKm, long fromMs, long toMs, double maxKm) {
+        return all(MOON, stations, latDeg, lonDeg, hKm, fromMs, toMs, maxKm);
+    }
+
+    /** Every station's crossings of the Moon or the Sun ({@code body}), merged and soonest first. */
+    public static List<Transit> all(int body, List<Station> stations, double latDeg, double lonDeg, double hKm, long fromMs, long toMs, double maxKm) {
         List<Transit> out = new ArrayList<Transit>();
-        for (Station s : stations) out.addAll(find(s.orbit, s.norad, s.name, s.spanM, latDeg, lonDeg, hKm, fromMs, toMs, maxKm));
+        for (Station s : stations) out.addAll(find(body, s.orbit, s.norad, s.name, s.spanM, latDeg, lonDeg, hKm, fromMs, toMs, maxKm));
         Collections.sort(out, new Comparator<Transit>() {
             @Override
             public int compare(Transit a, Transit b) {

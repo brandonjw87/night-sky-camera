@@ -31,7 +31,7 @@ public final class SkyHunt {
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
-        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants");
+        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky");
 
         public final String title;
 
@@ -290,7 +290,40 @@ public final class SkyHunt {
             c.find = s.name;
             d.add(c);
         }
+        for (String[] dc : DAYTIME) {
+            Card c = new Card(dc[0], dc[1], Set.DAY, Integer.parseInt(dc[3]));
+            c.about = dc[2];
+            d.add(c);
+        }
         return d;
+    }
+
+    /**
+     * The daytime sky's cards (3.7, the Day tab): caught by the Sunshot, the Halo & Rainbow Hunter and Venus in daylight,
+     * not in the Sky Window: {id, name, about, points}.
+     */
+    public static final String[][] DAYTIME = {
+            {"day:sun", "the Sun", "our star, through a solar filter", "20"},
+            {"day:sunspots", "Sunspots", "dark spots bigger than the Earth, on the Sun", "40"},
+            {"day:giant", "A giant sunspot group", "spots that would hold ten Earths", "80"},
+            {"day:halo22", "The 22° halo", "a ring of ice-crystal light round the Sun", "50"},
+            {"day:sundog", "A sundog", "a bright spot beside the Sun, from falling ice plates", "50"},
+            {"day:cza", "The circumzenithal arc", "an upside-down rainbow at the top of the sky", "80"},
+            {"day:halo46", "The 46° halo", "the rare big ring", "120"},
+            {"day:cha", "The circumhorizontal arc", "a band of colour under a high summer Sun", "120"},
+            {"day:rainbow", "A rainbow", "sunlight bent in raindrops, 42° round your shadow", "40"},
+            {"day:rainbow2", "A double rainbow", "the second bow, its colours turned round", "80"},
+            {"day:venus", "Venus in daylight", "a planet in the blue sky at noon", "100"},
+            {"day:transit", "A space station across the Sun", "the station's shadow shape in front of the Sun", "300"},
+    };
+
+    /** The daytime card for a halo or rainbow feature of {@link HaloOptics} ("halo22", "sundog-left", ...), or null. */
+    public static String dayCard(String featureId) {
+        if (featureId == null) return null;
+        if (featureId.startsWith("sundog")) return "day:sundog";
+        if ("halo22".equals(featureId) || "halo46".equals(featureId) || "cza".equals(featureId) || "cha".equals(featureId)
+                || "rainbow".equals(featureId) || "rainbow2".equals(featureId)) return "day:" + featureId;
+        return null;
     }
 
     private static Card fromItem(SkyWindow.Item it, Set set, int points) {
@@ -505,6 +538,8 @@ public final class SkyHunt {
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
             new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
             new Badge("streak7", "Week of Wonders", "Do all three missions seven nights running.", 0xFFFF5722, "flame"),
+            new Badge("daytime", "Daytime Astronomer", "Catch five cards of the daytime sky.", 0xFFFFB300, "sun"),
+            new Badge("optics", "Sky Optics", "Catch a halo, a sundog and a rainbow.", 0xFF4FC3F7, "bow"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -706,6 +741,8 @@ public final class SkyHunt {
         if ("owl".equals(id)) return owl && !caught.isEmpty();
         if ("streak3".equals(id)) return bestStreak >= 3;
         if ("streak7".equals(id)) return bestStreak >= 7;
+        if ("daytime".equals(id)) return count(d, Set.DAY) >= 5;
+        if ("optics".equals(id)) return has("day:sundog") && has("day:rainbow") && (has("day:halo22") || has("day:halo46"));
         return false;
     }
 

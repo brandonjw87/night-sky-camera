@@ -41,6 +41,8 @@ final class HuntArt {
                 return "dish";
             case SATS:
                 return "station";
+            case DAY:
+                return "sun";
             default:
                 return "meteor";
         }
@@ -304,6 +306,24 @@ final class HuntArt {
             beak.lineTo(cx, cy + r * 0.65f);
             beak.close();
             cv.drawPath(beak, p);
+        } else if ("sun".equals(shape)) {
+            // the Sun (3.7): a disk and eight rays
+            cv.drawCircle(cx, cy, r * 0.46f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            for (int k = 0; k < 8; k++) {
+                double a = Math.PI * k / 4;
+                float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+                cv.drawLine(cx + c * r * 0.66f, cy + sn * r * 0.66f, cx + c * r, cy + sn * r, p);
+            }
+        } else if ("bow".equals(shape)) {
+            // a rainbow (3.7): three arcs
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 1.1f);
+            for (int k = 0; k < 3; k++) {
+                float rr = r * (1f - k * 0.26f);
+                cv.drawArc(new RectF(cx - rr, cy - rr * 0.8f, cx + rr, cy + rr * 1.2f), 180, 180, false, p);
+            }
         } else if ("flame".equals(shape)) {
             Path f = new Path();
             f.moveTo(cx, cy - r);
