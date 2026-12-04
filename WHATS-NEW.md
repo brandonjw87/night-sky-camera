@@ -1,5 +1,146 @@
 # Night Sky Camera: what's new
 
+## Version 3.6: when to look up
+
+> "Look up at the stars and not down at your feet." Stephen Hawking, 2012
+
+3.6 makes the whole app a guide to tonight. The phone and the watch buzz five minutes before the space station flies
+over. The Tonight card, now at the top of the home screen, says which planets are up and when, when the space station
+passes next, and when the next big meteor shower is at its best, and on that night it plans the whole night in one
+tap, from dark until dawn. A meteor night now ends with a picture of its best meteors. The Sky tab has a **Snap**
+button, Sky Hunt chimes and plays fanfares, the Moonshot's card says which craters are best tonight, and Jupiter's
+card says what its moons are doing.
+
+### What's new
+
+- **Space station alerts on the phone and the watch.** Five minutes before the space station (or China's station,
+  Tiangong) flies over bright and high, the phone buzzes, and so does the Pixel Watch, because Android passes the
+  notification on: **The space station in 5 minutes!** "Look west at 6:12 PM. It climbs to 54° (high) in the south
+  and leaves in the north-east at 6:18 PM. Brighter than any star." The notification counts down to the moment the
+  station appears and goes away once it has passed. **Tap it** and the Sky tab opens on the pass, then turns you to
+  the station with the arrow the moment it climbs into view.
+  - Only the passes worth going out for: the stations with people on board, at least 25° up (clear of the trees
+    and the houses) and at least as bright as the brightest stars.
+  - During a long exposure an alert makes no sound and doesn't buzz: a buzzing phone would shake the camera.
+  - They're on to begin with. **No more alerts** on the notification turns them off, and the Tonight card has the
+    switch. If the app's notifications aren't allowed yet, the switch says so, and one tap asks.
+  - While they're on, the app keeps the stations' orbits fresh every couple of hours. Nothing is sent anywhere.
+- **The Tonight card: a guide to tonight.** It's now the first card on the home screen. Under tonight's darkness, the
+  Moon and the best window, it has three new parts:
+  - **Planets tonight**, the brightest first: when each one is up in the dark, which way to look, and when it's
+    highest. "Jupiter: up from about 10:59 PM in the east, highest at 4:59 AM in the south. Brighter than any star;
+    its four big moons show in the Jupiter camera." **Tap one** and the Sky tab turns you to it.
+  - **Space station:** its next bright pass in the next three days ("The space station, tonight: look west at
+    6:12 PM..."), or why there isn't one, and the alerts switch.
+  - **The next big meteor shower** within three weeks: its best night, how many an hour you'd see from here at best
+    and when, the Moon that night, and how many the camera catches. "The Geminids: in 9 nights. Their best night is
+    Sunday night, December 13 to 14: about 75 an hour to the eye from here at best, around 1:55 AM (more from a dark
+    place). The Moon (22% lit) sets at 8:48 PM, and then the sky is dark." Before the night, **Remind me on Sunday
+    afternoon** sets a reminder on the phone and the watch two hours before sunset that day. On the night itself the
+    button is **Plan the meteor night**.
+- **The meteor night in one tap.** From the Tonight card on a big shower's best night, or by tapping its reminder:
+  sessions with the **Meteors** preset (each a "2-hour meteor watch" on the plan), back to back from full darkness
+  until just before dawn. Each one is up to two hours long, with 20 minutes in between for the phone to develop
+  it. If a bright Moon is up at dusk, the night waits for moonset. Each session keeps its meteors in the photo
+  whatever the app's settings say, and is skipped if the sky isn't clear. They replace tonight's planned sessions
+  that haven't started, and the plan page opens, ready to arm: phone screen-down and plugged in. On December 13 to
+  14 from here: five sessions, 6:20 PM to 5:26 AM, 9.8 hours of sky.
+- **Meteor highlights.** After a night that kept its meteors in the photo, the result screen has a new picture: the
+  night's 12 brightest meteors, each cut out of the photo in a tile of its own, in the order they flew. Each tile
+  says when, which shower, and how bright ("#3 1:01 AM. A Geminid, as bright as a bright star"), with small marks at
+  the trail's two ends. The title and summary read: "Meteors of the night of December 13. 11 meteors: 8 Geminids and
+  3 sporadic ones. The brightest at 1:04 AM, as bright as the brightest stars." **Share the meteors** sends it, and
+  it's in the gallery next to the photo.
+- **Snap in the Sky tab.** A new **Snap** chip at the top saves exactly what the screen shows (the camera's picture
+  with everything named on it) to the gallery. It adds a caption along the bottom: what's in the middle of the
+  screen, the day and time, and "Night Sky". For the next 8 seconds the chip turns into **Share**.
+- **Sky Hunt's sounds.** Catches chime now: a ding-ding for a card caught again, a rising chord for a new card, a
+  "ta-da" for a mission, a sparkle for a badge, and a fanfare for a new rank (or all three of tonight's missions).
+  The app makes them itself from the sound of a struck metal bar, like a glockenspiel. They play on the media
+  volume, and never while the phone is on silent or vibrate (someone may be asleep). **Sounds on / off** is at the
+  top of the collection.
+- **The Moonshot: tonight's best craters.** The Moonshot's card says which places on the Moon are best tonight:
+  the ones along the line between day and night, where the Sun is low and the shadows are long. "Best tonight (the
+  Moon highest around 6:26 PM), where the Sun is low and the shadows long: the Alps, Clavius, the Straight Wall and
+  Plato." At full Moon there are no shadows, so it points to the bright rays round Tycho, Copernicus and Kepler.
+- **Jupiter: what its moons do tonight.** Jupiter's card lists what its four moons do while it's up in the dark:
+  "Tonight: Europa's shadow crosses Jupiter (a black dot for telescopes), about 1:13 AM to 4:08 AM." In December
+  2026, 10 nights out of 14 have something.
+
+### Under the hood
+
+- `PassAlert` decides which passes are worth an alert, when it goes off, and what it says. `PassAlerts` sets one
+  exact alarm for the next pass worth it. It works this out again when the app opens, every two hours from
+  `SkyJob` (which now keeps the orbits fresh while the alerts are on), after a restart, and after each alert. It
+  checks the pass against the orbits again at the moment the alarm goes off. During capture the notification goes
+  in the quiet group. The Sky tab, opened from an alert, waits up to 20 minutes for the station.
+- `NightGuide` works out the planets, the shower, the meteor night, the Moon's places and Jupiter's events:
+  - Planets: 5-minute steps through the dark (the Sun 8° down or more), each planet 8° up or more, for at least
+    20 minutes.
+  - The next shower: showers of 15 an hour or more (not the fireball ones), comparing the two evenings either side
+    of the peak by the rate to the eye from here, under the measured darkness of a saved site when there is one.
+  - The meteor night's sessions.
+  - The Moon's places: features of the top two ranks with the Sun 0.5° to 12° up over them, at the Moon's highest
+    in the dark.
+  - Jupiter's events while it's up in the dark.
+- `MeteorNights` handles the reminder (an exact alarm two hours before sunset on the night, set again after a
+  restart), its notification, and the tap that plans the night.
+- A plan's sessions now use their own preset when they run (`PlanRunner.settingsFor`): its brightness, RAW,
+  satellites, meteors, rejection and blend.
+- `MeteorReel` picks the brightest 12 meteors kept in the photo, in time order. Each tile is a square around its
+  trail (with a margin), sampled from the full photo, in 1 to 4 columns with the last row centred. It's saved as
+  an extra picture beside the photo, like the postcard, and edits carry it over.
+- `Chimes` builds each sound from a few notes. Each note is three overtones of a struck bar (1, 2.76 and 5.4 times
+  the note) dying away at their own speeds, mixed and kept short of clipping. `HuntSounds` plays them as a game's
+  sounds, ringer mode permitting.
+- Tests:
+  - `GuideTest` (44 checks): the alerts, the planets on December 4, the Geminids from December 4, meteor night
+    plans on a thin and a bright Moon, the Moon's places at first quarter and full, Jupiter's events in December
+    2026, the highlights' layout and words, and the five sounds.
+  - `MeteorSessionTest` now also makes the highlights from its simulated meteor night and checks them.
+  - The robot's Window run now covers Snap, an alert's tap and the Tonight card's new parts, including the meteor
+    night.
+
+### Try it this week (the eastern US)
+
+1. **Tonight, after dark:** open the app. The Tonight card says when Jupiter and Mars rise (about 11 PM, in the
+   east) and how long Saturn stays up. Tap **Saturn** and the Sky tab turns you to it.
+2. **Any evening:** if the space station has a bright pass this week, the card says when, and the phone and watch
+   buzz five minutes before. Go outside, tap the alert, and follow the arrow.
+3. **Sky Hunt with the sound up:** catch Saturn, then Jupiter when it's up, for chimes. A new rank gets a fanfare.
+   Then **Snap** the Sky tab with Orion in it, and share the picture.
+4. **Before school, about 6 AM:** Jupiter is high in the south. Look at the Jupiter camera's card on the home screen
+   first: on some mornings a moon's shadow is crossing it.
+5. **The Geminids, Sunday night, December 13 to 14:** tap **Remind me on Sunday afternoon** now. On Sunday, tap the
+   reminder, check the plan, lay the phone screen-down on a chair outside, plugged into a power bank, and arm it. On
+   Monday morning the result screens have the night's meteors, the best of them in their own picture.
+
+### Tested
+
+All off the device: nothing in 3.6 has run on a Pixel yet.
+
+- The test gate on the committed code: **61 of 61** simulator tests passed, the new `GuideTest` among them. Three
+  small changes came after the gate, and the tests they touch passed again: the highlights' words ("11 meteors,
+  all Geminids"; `GuideTest` and `MeteorSessionTest`), the meteor night's sessions called a "meteor watch"
+  (`GuideTest`, `PlanTest`, `SatPlanTest`), and the alerts switch's notifications check (the robot below). The six
+  simulated nights were not run: 3.6 doesn't change how a night's photo is made.
+- `MeteorSessionTest` made the highlights of its simulated Geminid night: 11 meteors (8 Geminids, 3 sporadic) in
+  11 tiles, 4 across, every trail standing out from the sky around it.
+- A robot phone (a simulated Pixel 10 Pro XL):
+  - **The Sky tab** robot: 116 checks, all passed. New in 3.6: **Snap** (the whole screen saved, named,
+    with its caption, and **Share** sending it), an alert's tap (the Sky tab waits for the station), and the
+    **Tonight** card: first on the screen, the planets (a tap finds one in the Sky tab), the space station's line,
+    the alerts switch when notifications aren't allowed (it says so, and a tap asks) and on and off, **Remind me**
+    setting the reminder, and the meteor night planned with the Meteors preset, its sessions keeping their meteors.
+    All of 3.3's, 3.4's and 3.5's checks still pass.
+  - **Every button on every screen:** 41 screens, 1,143 taps, nothing broken, and no tap over the 500 ms limit.
+  - **A whole night** (5 minutes, 19 of 19 frames) and **a meteor session** (two bright meteors, kept): no
+    problems. The app made the meteor highlights itself (2 tiles, in 0.2 s), and the result screen has them with
+    **Share the meteors**.
+- Not on the robot: the space station flying over (the robot phone has no internet, so no orbits; the alerts'
+  rules and words are tested in `GuideTest`), and the sounds (it has no speaker; the five sounds were written out
+  as WAV files and checked for length, loudness and clipping).
+
 ## Version 3.5: the Sky tab
 
 > "Twinkle, twinkle, little star, how I wonder what you are!" Jane Taylor, 1806
