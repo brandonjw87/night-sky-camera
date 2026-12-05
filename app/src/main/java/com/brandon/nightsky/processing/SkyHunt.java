@@ -32,7 +32,7 @@ public final class SkyHunt {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
-        CLOUDS("Clouds");
+        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes");
 
         public final String title;
 
@@ -308,8 +308,53 @@ public final class SkyHunt {
             c.about = cc[2];
             d.add(c);
         }
+        for (String[] sc : SUNSET_CARDS) {
+            Card c = new Card(sc[0], sc[1], Set.SUNSET, Integer.parseInt(sc[3]));
+            c.about = sc[2];
+            d.add(c);
+        }
+        for (String[] sc : SNOW_CARDS) {
+            Card c = new Card(sc[0], sc[1], Set.SNOW, Integer.parseInt(sc[3]));
+            c.about = sc[2];
+            d.add(c);
+        }
         return d;
     }
+
+    /**
+     * The Sunset Lab's cards (3.9): the low Sun measured on the 5x, its last and first moments, and the twilight's bands
+     * opposite it. {id, name, about, points}.
+     */
+    public static final String[][] SUNSET_CARDS = {
+            {"sunset:flat", "The flattened Sun", "the low Sun squashed by the air bending its light", "40"},
+            {"sunset:greenrim", "The green rim", "a thin green edge on top of the low Sun, measured on the 5x", "80"},
+            {"sunset:greenflash", "The green flash", "a green spark as the last of the Sun goes", "300"},
+            {"sunset:last", "The last of the Sun", "a sunset watched to its very last sliver", "30"},
+            {"sunset:sunrise", "The first of the Sun", "a sunrise, caught on the 5x as it clears the horizon", "50"},
+            {"sunset:shadow", "The Earth's shadow", "the dark blue band on the horizon opposite the sunset", "40"},
+            {"sunset:belt", "The Belt of Venus", "the pink band above the Earth's shadow", "40"},
+    };
+
+    /**
+     * The Snowflake Catcher's cards (3.9): the kinds of snow crystal, as Libbrecht's field guide and Magono and Lee's
+     * classification name them, from the commonest to the rarest. {id, name, about, points}; the id after "snow:" is
+     * {@link Snowflakes}' kind.
+     */
+    public static final String[][] SNOW_CARDS = {
+            {"snow:dendrite", "A stellar dendrite", "the six-armed star with tree-like branches", "30"},
+            {"snow:fern", "A fernlike star", "a big star with leafy, crowded side branches", "50"},
+            {"snow:stellarplate", "A stellar plate", "six broad, flat arms with ridges", "30"},
+            {"snow:sectored", "A sectored plate", "a hexagon cut into six slices by ridges", "30"},
+            {"snow:plate", "A hexagonal plate", "a flat, clear, six-sided tile", "40"},
+            {"snow:column", "A column", "a tiny six-sided pencil of ice", "50"},
+            {"snow:needle", "Needles", "thin white whiskers of ice", "40"},
+            {"snow:capped", "A capped column", "a column with a plate on each end, like a spool", "100"},
+            {"snow:rosette", "A bullet rosette", "pencil-shaped bullets pointing out from one middle", "120"},
+            {"snow:graupel", "Graupel", "soft hail: a crystal frosted all over with frozen droplets", "20"},
+            {"snow:aggregate", "A snowflake clump", "many crystals stuck together: the big flakes", "15"},
+            {"snow:twelve", "A twelve-branched star", "two six-armed stars stuck together", "150"},
+            {"snow:triangle", "A triangular crystal", "a plate with three long and three short sides", "200"},
+    };
 
     /**
      * The Plane Spotter's cards (3.8): caught by holding the Sky tab's middle on a plane, or snapping it with the 5x:
@@ -368,6 +413,8 @@ public final class SkyHunt {
             {"day:rainbow2", "A double rainbow", "the second bow, its colours turned round", "80"},
             {"day:venus", "Venus in daylight", "a planet in the blue sky at noon", "100"},
             {"day:transit", "A space station across the Sun", "the station's shadow shape in front of the Sun", "300"},
+            {"day:earth", "The Earth measured", "its size from the Sun's height and the map, as Eratosthenes did", "100"},
+            {"day:earth2", "The Earth to 2%", "measured within 2% of its real size, 40,000 km round", "150"},
     };
 
     /** The daytime card for a halo or rainbow feature of {@link HaloOptics} ("halo22", "sundog-left", ...), or null. */
@@ -598,6 +645,11 @@ public final class SkyHunt {
             new Badge("giants", "Giants of the Sky", "Catch a jumbo jet and a plane flying above 40,000 feet.", 0xFFFF8F00, "plane"),
             new Badge("atlas", "Cloud Atlas", "Collect all ten kinds of cloud.", 0xFFB0BEC5, "cloud"),
             new Badge("layers", "Three Layers", "Collect a high, a middle and a low cloud.", 0xFF90A4AE, "cloud"),
+            new Badge("sunsets", "Sunset Scientist", "Catch the flattened Sun, the green rim and the last of the Sun.", 0xFFFF7043, "sunset"),
+            new Badge("twilight", "Twilight Watcher", "Catch the Earth's shadow and the Belt of Venus.", 0xFFF48FB1, "bands"),
+            new Badge("eratosthenes", "Eratosthenes", "Measure the Earth to within 2%, as Eratosthenes did with a stick in 240 BC.", 0xFF4DB6AC, "globe"),
+            new Badge("bentley", "Snowflake Bentley", "Collect five kinds of snowflake (Wilson Bentley photographed 5,000).", 0xFFB3E5FC, "snowflake"),
+            new Badge("nakaya", "Nakaya's Diagram", "Collect a plate, a column and a star: the three shapes the cold makes.", 0xFF81D4FA, "hexagon"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -809,6 +861,12 @@ public final class SkyHunt {
         }
         if ("layers".equals(id)) return (has("cloud:ci") || has("cloud:cc") || has("cloud:cs")) && (has("cloud:ac") || has("cloud:as") || has("cloud:ns"))
                 && (has("cloud:cu") || has("cloud:sc") || has("cloud:st") || has("cloud:cb"));
+        if ("sunsets".equals(id)) return all("sunset:flat", "sunset:greenrim", "sunset:last");
+        if ("twilight".equals(id)) return all("sunset:shadow", "sunset:belt");
+        if ("eratosthenes".equals(id)) return has("day:earth2");
+        if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
+        if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
+                && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         return false;
     }
 

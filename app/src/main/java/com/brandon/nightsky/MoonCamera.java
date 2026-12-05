@@ -90,8 +90,17 @@ final class MoonCamera {
 
     enum Stage { OPENING, SEARCHING, METERING, FOCUSING, READY, SHOOTING, GLOW }
 
-    /** What the 5x is pointed at: the Moon, Jupiter, the Sun through a filter (3.7) or Venus by day (3.7). */
-    static final int MOON = 0, JUPITER = 1, SUN = 2, VENUS = 3;
+    /**
+     * What the 5x is pointed at: the Moon, Jupiter, the Sun through a filter (3.7), Venus by day (3.7), or the low Sun at
+     * sunset or sunrise (3.9, the Sunset Lab: no bare-Sun stop, since low down the air itself dims it; its screen keeps
+     * the camera shut while the Sun is high, and a Sun still burnt white at the shortest exposure isn't measured).
+     */
+    static final int MOON = 0, JUPITER = 1, SUN = 2, VENUS = 3, SUNSET = 4;
+    /**
+     * The Sunset Lab's watch for the last of the Sun (3.9): the frames kept (the last five seconds), and how long the Sun
+     * is followed after it's lost from view (a second and a half: the green flash is in the last sliver's last moments).
+     */
+    static final int WATCH_KEEP = 150, WATCH_LOST = 45;
     /** The start of the problem said when the Sun came through unfiltered: the camera has stopped. */
     static final String TOO_BRIGHT = "TOO_BRIGHT: ";
     /** Frames in a row at the shortest exposure with the bare Sun in them before the camera stops (a tenth of a second). */
@@ -119,6 +128,9 @@ final class MoonCamera {
         String exposure = "", focus = "", lens = "", words = "";
         double fps;
         int got, want;
+        /** The Sunset Lab (3.9): the Sun burnt white at the shortest exposure; the watch on, and frames since it was lost. */
+        boolean burnt, watching;
+        int lostFrames;
     }
 
     /** A burst: the frames' crops and what the stack needs to know. */
@@ -141,6 +153,13 @@ final class MoonCamera {
         final List<Double> glowGains = new ArrayList<Double>();
         double glowGain;
         String glowExposure = "";
+        /**
+         * The Sunset Lab's watch (3.9): the frames are the last {@link #WATCH_KEEP} before the Sun was lost from view (or
+         * the watch was stopped), the last {@code lostFrames} of them taken where it was last seen; and when it was lost.
+         */
+        boolean watch;
+        int lostFrames;
+        long lostMs;
     }
 
     /** A lens fit for the Moon, and how to open it. */
@@ -244,6 +263,14 @@ final class MoonCamera {
     int searchFrames;
     /** The camera stopped itself: the Sun came through unfiltered (3.7). */
     volatile boolean tooBright;
+    /** The Sunset Lab (3.9): the Sun burnt white even at the shortest exposure, so it can't be measured yet. */
+    volatile boolean burnt;
+    /**
+     * The Sunset Lab (3.9): the Sun is low enough (3° or less, from its screen) for the 5x to look at it bare. Above
+     * that the bare Sun stops the camera, as the Sunshot's does: up there the lens gathers a hundred suns or more onto
+     * the sensor, so the solar filter goes on.
+     */
+    volatile boolean bareOk;
 
     // the phone's tilt
     private SensorManager sensors;
@@ -486,9 +513,10 @@ final class MoonCamera {
             focusLens.max = Math.min(focusLens.max, focusLens.calibrated ? 0.4 : 20 * focusLens.fine);
         }
         if (spec.pixelPitchUm > 0 && spec.focalLengthMm > 0) arcsecPerPx = 206264.8 * spec.pixelPitchUm * 1e-3 / spec.focalLengthMm;
-        if (target == SUN) {
+        if (target == SUN || target == SUNSET) {
             // through the filter the Sun is about the full Moon's brightness: from the shortest exposure up, so a
-            // missing filter shows at once (and the sensor gets the least of it)
+            // missing filter shows at once (and the sensor gets the least of it); the low Sun (3.9) the same way, since
+            // the air dims it anywhere from a few times to a million
             if (sun != null && !Double.isNaN(arcsecPerPx)) rExp = sun.radius * 3600 / arcsecPerPx;
             exposure = new MoonMeter.Exposure(limits.minNs, limits.minIso);
         } else if (target == VENUS) {
@@ -681,6 +709,45 @@ final class MoonCamera {
         });
     }
 
+    /**
+     * The Sunset Lab's watch for the last of the Sun (3.9): every frame from now on is kept, the last {@link #WATCH_KEEP}
+     * of them, until the Sun has been lost from view for {@link #WATCH_LOST} frames (it has set) or {@link #stopWatch}.
+     */
+    void watch() {
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                if (closed || stage != Stage.READY || spot == null || target != SUNSET) return;
+                burst = new Burst();
+                burst.spec = spec.copy();
+                burst.arcsecPerPx = arcsecPerPx;
+                burst.rExp = rExp;
+                burst.startMs = System.currentTimeMillis();
+                burst.lens = lens != null ? lens.describe() : "";
+                burst.exposure = exposure.toString();
+                burst.exposureNs = exposure.ns;
+                burst.iso = exposure.iso;
+                burst.focus = focus;
+                burst.watch = true;
+                burstWant = WATCH_KEEP;
+                stage = Stage.SHOOTING;
+            }
+        });
+    }
+
+    /** Ends the watch now: what was kept is the burst (3.9). */
+    void stopWatch() {
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                if (closed || burst == null || !burst.watch) return;
+                finishBurst();
+            }
+        });
+    }
+
     /** Focuses again (the sweep from the start). */
     void refocus() {
         if (h == null) return;
@@ -710,7 +777,7 @@ final class MoonCamera {
         }
         // the bare Sun (3.7): a frame at the shortest exposure with a Sun's disk burnt white stops the camera
         long[] res0 = results.get(tNs);
-        if (exposure != null && atShortest() && shotAsAsked(res0) && (target == SUN || frameNo % 2 == 0)) {
+        if (!(target == SUNSET && bareOk) && exposure != null && atShortest() && shotAsAsked(res0) && (target == SUN || target == SUNSET || frameNo % 2 == 0)) {
             double clip = SunSafety.clipped(raw, rowStride, w, h, spec, SunSafety.CLIP_SAMPLES);
             double sunR = sun != null && !Double.isNaN(arcsecPerPx) ? sun.radius * 3600 / arcsecPerPx : Double.NaN;
             if (SunSafety.bareSun(clip, w, h, sunR)) {
@@ -749,6 +816,12 @@ final class MoonCamera {
                     ? MoonFinder.find(raw, rowStride, w, h, spec, rExp, spot, (int) Math.max(60, 3 * (Double.isNaN(rExp) ? spot.r : rExp)))
                     : look ? MoonFinder.find(raw, rowStride, w, h, spec, rExp, null, 0) : null;
         }
+        if (s != null && s.ok && target == SUNSET) {
+            // the low Sun (3.9): its red burns white long before its green, so it's metered on whichever is brighter
+            double[] red = MoonFinder.level(raw, rowStride, w, h, spec, s, 0);
+            s.level = Math.max(s.level, red[0]);
+            s.clipped = Math.max(s.clipped, red[1]);
+        }
         if (s != null && s.ok) {
             spot = s;
             lost = 0;
@@ -758,6 +831,32 @@ final class MoonCamera {
         }
         long[] res = results.get(tNs);
         boolean asked = shotAsAsked(res);
+        if (spot != null && stage == Stage.SHOOTING && burst != null && burst.watch) {
+            // the Sunset Lab's watch (3.9): every frame is kept, the last five seconds of them, where the Sun was last
+            // seen once it's lost (the last sliver is too thin to find); a second and a half lost, and it has set
+            if (lost >= 5) {
+                if (burst.lostFrames == 0) burst.lostMs = System.currentTimeMillis();
+                burst.lostFrames++;
+            } else {
+                burst.lostFrames = 0;
+            }
+            int side = MoonFinder.side(Double.isNaN(rExp) ? spot.r : rExp);
+            int[] c = MoonFinder.corner(spot.x, spot.y, side, w, h);
+            short[] crop = MoonFinder.crop(raw, rowStride, w, h, c[0], c[1], side, side);
+            MoonStack.Frame f = new MoonStack.Frame(crop, side, side, c[0], c[1], tNs);
+            f.upPa = upPa();
+            burst.frames.add(f);
+            while (burst.frames.size() > WATCH_KEEP) burst.frames.remove(0);
+            if (burst.lostFrames > WATCH_LOST) {
+                finishBurst();
+                return;
+            }
+            if (now - lastLiveMs >= 100) {
+                int[] cu = MoonLook.closeUp(crop, side, side, c[0], c[1], spec, Math.max(0.05, spot.level));
+                live(now, cu, side / 2, side / 2, w, h, burst.lostFrames > 0 ? "It's gone… watching the last of it" : words());
+            }
+            return;
+        }
         if (spot == null || lost >= 5) {
             if (stage != Stage.SHOOTING && stage != Stage.GLOW) stage = Stage.SEARCHING;
             levels.clear();
@@ -766,12 +865,14 @@ final class MoonCamera {
                 endGlow();
                 finishBurst();
             }
-            if (target == SUN && asked && stage == Stage.SEARCHING) sunSearch();
-            live(now, null, 0, 0, w, h, target == SUN ? "Point the phone at the Sun (filter on!)" : target == VENUS ? "Looking for Venus: hold the phone where the arrow said"
-                    : jupiter ? "Point the phone at Jupiter" : "Point the phone at the Moon");
+            if ((target == SUN || target == SUNSET) && asked && stage == Stage.SEARCHING) sunSearch();
+            live(now, null, 0, 0, w, h, target == SUN ? "Point the phone at the Sun (filter on!)" : target == SUNSET ? "Point the phone at the low Sun"
+                    : target == VENUS ? "Looking for Venus: hold the phone where the arrow said" : jupiter ? "Point the phone at Jupiter" : "Point the phone at the Moon");
             return;
         }
         searchFrames = 0;
+        // the low Sun (3.9): burnt white even at the shortest exposure means it can't be measured yet (said, not stopped)
+        if (target == SUNSET && asked) burnt = atShortest() && spot.clipped > SUN_BURNT * 0.2;
         if (target == SUN && asked && spot.clipped > SUN_BURNT && !atShortest() && stage != Stage.SHOOTING && stage != Stage.GLOW) {
             // burnt white above the shortest exposure: the filter may have come off, and it's at the shortest that a bare
             // Sun is told (a filtered one is too dim to see there, so the search climbs again)
@@ -794,6 +895,8 @@ final class MoonCamera {
                 if (asked && jupiter) {
                     // (after the focus, only frames with the lens there: one still moving reads Jupiter low)
                     if (focusScores.isEmpty() || lensThere(res) || SystemClock.elapsedRealtimeNanos() - focusAskedNs > 600_000_000L) meterJupiter(false);
+                } else if (asked && target == SUNSET && burnt) {
+                    // the low Sun still burnt white at the shortest exposure: nothing to set yet (the screen says why)
                 } else if (asked) {
                     if (MoonMeter.settled(spot.level, spot.clipped)) {
                         if (focusLens != null && sweep == null && focusScores.isEmpty()) startFocus();
@@ -810,6 +913,7 @@ final class MoonCamera {
             case READY:
                 // keep the exposure right as the Moon climbs or a haze passes
                 if (asked && jupiter) meterJupiter(true);
+                else if (asked && target == SUNSET && burnt) stage = Stage.METERING;
                 else if (asked && !MoonMeter.settled(spot.level, spot.clipped) && (spot.clipped > 0.003 || Math.abs(spot.level / MoonMeter.TARGET - 1) > 0.25)) {
                     exposure = MoonMeter.adjust(exposure, spot.level, spot.clipped, limits);
                     apply();
@@ -890,7 +994,8 @@ final class MoonCamera {
         }
         burst = null;
         String why = target == SUN ? "The Sun came through without a filter, so the camera stopped to keep it safe. Put the solar filter over the "
-                + "whole camera bar and try again." : "That's the Sun! The camera stopped to keep it safe: never point the 5x at the Sun without a "
+                + "whole camera bar and try again." : target == SUNSET ? "The Sun is still too high to point the 5x at it bare, so the camera stopped "
+                + "to keep it safe. Put the solar filter over the camera bar, or come back when it's under 3° up (the screen says when)." : "That's the Sun! The camera stopped to keep it safe: never point the 5x at the Sun without a "
                 + "solar filter. The Day tab's Sunshot shows how.";
         problem(TOO_BRIGHT + why);
     }
@@ -910,12 +1015,13 @@ final class MoonCamera {
 
     /** The picture's up as a position angle, from the phone's tilt now (NaN looking straight up, or the Moon or Jupiter unknown). */
     double upPa() {
-        if (target == SUN ? sun == null : target == VENUS ? true : jupiter ? planet == null : moon == null) return Double.NaN;
+        boolean sunlit = target == SUN || target == SUNSET;
+        if (sunlit ? sun == null : target == VENUS ? true : jupiter ? planet == null : moon == null) return Double.NaN;
         double[] g;
         synchronized (gravity) {
             g = new double[]{gravity[0], gravity[1], gravity[2]};
         }
-        return MoonGeo.upAngle(target == SUN ? sun.q : jupiter ? planet.q : moon.q, g, MoonGeo.sensorUp(spec.sensorOrientation));
+        return MoonGeo.upAngle(sunlit ? sun.q : jupiter ? planet.q : moon.q, g, MoonGeo.sensorUp(spec.sensorOrientation));
     }
 
     /**
@@ -997,7 +1103,7 @@ final class MoonCamera {
     }
 
     private void startFocus() {
-        sweep = FocusSweep.full(focusLens, FocusSweep.Kind.DAYLIGHT, target == SUN ? "the Sun" : target == VENUS ? "Venus" : jupiter ? "Jupiter" : "the Moon");
+        sweep = FocusSweep.full(focusLens, FocusSweep.Kind.DAYLIGHT, target == SUN || target == SUNSET ? "the Sun" : target == VENUS ? "Venus" : jupiter ? "Jupiter" : "the Moon");
         focusScores.clear();
         stage = Stage.FOCUSING;
         double f = sweep.next();
@@ -1050,6 +1156,20 @@ final class MoonCamera {
     }
 
     private String words() {
+        if (target == SUNSET) {
+            switch (stage) {
+                case METERING:
+                    return burnt ? "Too bright to measure yet: wait till it's lower and redder (or put the solar filter on)" : "Found the Sun: setting the exposure";
+                case FOCUSING:
+                    return "Focusing on the Sun's edge (hold steady)";
+                case READY:
+                    return "Ready: measure its shape, or watch for the green flash";
+                case SHOOTING:
+                    return burst != null && burst.watch ? "Watching the last of the Sun: hold steady" : "Measuring the Sun: hold steady";
+                default:
+                    return "Looking for the Sun";
+            }
+        }
         if (target == SUN) {
             switch (stage) {
                 case METERING:
@@ -1126,6 +1246,9 @@ final class MoonCamera {
         l.fps = fps;
         l.got = burst != null ? (stage == Stage.GLOW ? burst.glow.size() : burst.frames.size()) : 0;
         l.want = burst != null ? (stage == Stage.GLOW ? glowWant : burstWant) : 0;
+        l.burnt = burnt && target == SUNSET;
+        l.watching = burst != null && burst.watch;
+        l.lostFrames = burst != null ? burst.lostFrames : 0;
         main.post(new Runnable() {
             @Override
             public void run() {

@@ -52,6 +52,13 @@ final class HaloCamera {
         int[] argb;
         int w, h;
         long realtimeNs;
+        /**
+         * 3.9: the tangent of the angle one of its pixels takes in the middle of the picture (so at a distance d in
+         * front of the lens a pixel is about d times this across), and the lens's focus then (dioptres, 1/m: NaN unknown;
+         * 0 is infinity) and its focal length (mm, NaN unknown), from the frame's capture result.
+         */
+        double pxTan = Double.NaN;
+        float focusDiopters = Float.NaN, focalMm = Float.NaN;
     }
 
     /** The analysis frames' size (the long side), and the most a second. */
@@ -62,6 +69,15 @@ final class HaloCamera {
     final int longSide;
     final long everyMs;
     final float evStops;
+    /**
+     * 3.9 (the Snowflake Catcher): the lens focuses as close as it goes (its macro focus where it has one), and the
+     * frames are only the middle {@code cropFrac} of the picture (a square of that share of its short side) at the
+     * camera's full detail, {@code longSide} pixels at most. 0: the whole picture, as before.
+     */
+    boolean macro;
+    float cropFrac;
+    /** The last capture result's focus (dioptres) and focal length (mm), NaN until one comes. */
+    volatile float lastFocusDiopters = Float.NaN, lastFocalMm = Float.NaN;
 
     private final Context ctx;
     private final Listener listener;
@@ -178,7 +194,8 @@ final class HaloCamera {
             Size ps = new Size(1440, 1080), ys = new Size(640, 480);
             if (map != null) {
                 ps = pick(map.getOutputSizes(SurfaceTexture.class), 1920, ps);
-                ys = pick(map.getOutputSizes(ImageFormat.YUV_420_888), Math.max(800, longSide), ys);
+                // a crop of the middle (3.9) at the camera's full detail: the biggest 4:3 frames there are, up to 12 MP
+                ys = pick(map.getOutputSizes(ImageFormat.YUV_420_888), cropFrac > 0 ? 4096 : Math.max(800, longSide), ys);
             }
             st.setDefaultBufferSize(ps.getWidth(), ps.getHeight());
             preview = new Surface(st);
@@ -283,7 +300,9 @@ final class HaloCamera {
                         b.addTarget(reader.getSurface());
                         b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
                         b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
-                        b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+                        int[] afs = cc.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+                        b.set(CaptureRequest.CONTROL_AF_MODE, macro && CameraRig.has(afs, CaptureRequest.CONTROL_AF_MODE_MACRO)
+                                ? CaptureRequest.CONTROL_AF_MODE_MACRO : CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
                         b.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT);
                         b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
                         if (straightened) b.set(CaptureRequest.DISTORTION_CORRECTION_MODE, CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY);
@@ -294,7 +313,15 @@ final class HaloCamera {
                             int k = Math.round(evStops / step.floatValue());
                             b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Math.max(cr.getLower(), Math.min(cr.getUpper(), k)));
                         }
-                        s.setRepeatingRequest(b.build(), null, h);
+                        s.setRepeatingRequest(b.build(), new CameraCaptureSession.CaptureCallback() {
+                            @Override
+                            public void onCaptureCompleted(CameraCaptureSession cs, CaptureRequest req, android.hardware.camera2.TotalCaptureResult r) {
+                                Float fd = r.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE);
+                                Float fl = r.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH);
+                                if (fd != null) lastFocusDiopters = fd;
+                                if (fl != null) lastFocalMm = fl;
+                            }
+                        }, h);
                     } catch (CameraAccessException | RuntimeException e) {
                         problem("Could not start the camera's picture: " + e.getMessage());
                     }
@@ -315,15 +342,24 @@ final class HaloCamera {
      * (camera thread).
      */
     void frame(ByteBuffer y, int yRow, ByteBuffer u, ByteBuffer v, int uvRow, int uvPix, int w, int hh, long tNs) {
-        int k = Math.max(1, Math.max(w, hh) / longSide);
-        int sw = w / k, sh = hh / k;
+        // the window of the picture taken (3.9: the middle square only, when cropping), every kth pixel of it
+        int wx0 = 0, wy0 = 0, ww = w, wh = hh;
+        if (cropFrac > 0) {
+            int side = Math.max(16, Math.round(Math.min(w, hh) * Math.min(1f, cropFrac))) & ~1;
+            wx0 = ((w - side) / 2) & ~1;
+            wy0 = ((hh - side) / 2) & ~1;
+            ww = side;
+            wh = side;
+        }
+        int k = Math.max(1, Math.max(ww, wh) / longSide);
+        int sw = ww / k, sh = wh / k;
         boolean side = sensorOrientation == 90 || sensorOrientation == 270;
         int ow = side ? sh : sw, oh = side ? sw : sh;
         int[] out = new int[ow * oh];
         for (int j = 0; j < sh; j++) {
-            int sy = j * k;
+            int sy = wy0 + j * k;
             for (int i = 0; i < sw; i++) {
-                int sx = i * k;
+                int sx = wx0 + i * k;
                 int Y = y.get(sy * yRow + sx) & 0xff;
                 int ci = (sy / 2) * uvRow + (sx / 2) * uvPix;
                 int U = (u.get(ci) & 0xff) - 128, V = (v.get(ci) & 0xff) - 128;
@@ -343,6 +379,10 @@ final class HaloCamera {
         f.w = ow;
         f.h = oh;
         f.realtimeNs = tNs;
+        // a frame pixel's angle: the picture's long side spans fovLongDeg over max(w, h) camera pixels, k of them a pixel
+        f.pxTan = 2 * Math.tan(Math.toRadians(fovLongDeg / 2)) * k / Math.max(w, hh);
+        f.focusDiopters = lastFocusDiopters;
+        f.focalMm = lastFocalMm;
         listener.onFrame(f);
     }
 

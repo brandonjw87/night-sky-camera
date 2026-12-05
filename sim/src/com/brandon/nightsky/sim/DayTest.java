@@ -860,7 +860,7 @@ public final class DayTest {
         SkyHunt h = new SkyHunt();
         TimeZone tz = TimeZone.getTimeZone("America/New_York");
         int day = deck.of(SkyHunt.Set.DAY).size();
-        check("twelve daytime cards in the deck", day == 12, day + "");
+        check("fourteen daytime cards in the deck (3.9: the Earth measured, and to 2%)", day == 14, day + "");
         long t = MoonshotTest.utc(2026, 12, 5, 17, 0);
         String[] ids = {"day:sun", "day:sunspots", "day:halo22", "day:sundog", "day:rainbow"};
         SkyHunt.Outcome last = null;

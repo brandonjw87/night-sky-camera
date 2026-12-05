@@ -47,6 +47,10 @@ final class HuntArt {
                 return "plane";
             case CLOUDS:
                 return "cloud";
+            case SUNSET:
+                return "sunset";
+            case SNOW:
+                return "snowflake";
             default:
                 return "meteor";
         }
@@ -370,6 +374,78 @@ final class HuntArt {
             cl.addCircle(cx + r * 0.55f, cy + r * 0.15f, r * 0.35f, Path.Direction.CW);
             cl.addRect(cx - r * 0.82f, cy + r * 0.12f, cx + r * 0.9f, cy + r * 0.5f, Path.Direction.CW);
             cv.drawPath(cl, p);
+        } else if ("sunset".equals(shape)) {
+            // the setting Sun (3.9): half a disk, flattened, on the horizon, its rays above
+            float hy = cy + r * 0.3f;
+            cv.drawArc(new RectF(cx - r * 0.55f, hy - r * 0.46f, cx + r * 0.55f, hy + r * 0.46f), 180, 180, true, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            cv.drawLine(cx - r, hy + sw * 0.6f, cx + r, hy + sw * 0.6f, p);
+            for (int k = 1; k < 6; k++) {
+                double a = Math.PI + Math.PI * k / 6;
+                float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+                cv.drawLine(cx + c * r * 0.72f, hy + sn * r * 0.72f, cx + c * r * 0.98f, hy + sn * r * 0.98f, p);
+            }
+            cv.drawLine(cx - r * 0.7f, hy + r * 0.45f, cx + r * 0.7f, hy + r * 0.45f, p);
+        } else if ("bands".equals(shape)) {
+            // the Earth's shadow and the Belt of Venus (3.9): a dark band on the horizon, a lighter one over it
+            cv.drawRect(cx - r, cy + r * 0.1f, cx + r, cy + r * 0.75f, p);
+            int a = p.getAlpha();
+            p.setAlpha(Math.max(40, a / 2));
+            cv.drawRect(cx - r, cy - r * 0.55f, cx + r, cy + r * 0.1f, p);
+            p.setAlpha(a);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.6f);
+            cv.drawLine(cx - r, cy + r * 0.75f, cx + r, cy + r * 0.75f, p);
+        } else if ("globe".equals(shape)) {
+            // the Earth (3.9): a globe, its meridians and equator, and a Sun's ray to it
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            float gr = r * 0.78f;
+            cv.drawCircle(cx, cy, gr, p);
+            cv.drawOval(new RectF(cx - gr * 0.45f, cy - gr, cx + gr * 0.45f, cy + gr), p);
+            cv.drawLine(cx - gr, cy, cx + gr, cy, p);
+            cv.drawLine(cx, cy - gr, cx, cy + gr, p);
+        } else if ("snowflake".equals(shape)) {
+            // a stellar dendrite (3.9): six arms, each with two pairs of side branches
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            for (int k = 0; k < 6; k++) {
+                double a = Math.PI / 2 + Math.PI * k / 3;
+                float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+                cv.drawLine(cx, cy, cx + c * r, cy - sn * r, p);
+                for (float at : new float[]{0.45f, 0.72f}) {
+                    float bx = cx + c * r * at, by = cy - sn * r * at, bl = r * (0.95f - at) * 0.75f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        double b = a + side * Math.PI / 3;
+                        cv.drawLine(bx, by, bx + (float) Math.cos(b) * bl, by - (float) Math.sin(b) * bl, p);
+                    }
+                }
+            }
+        } else if ("hexagon".equals(shape)) {
+            // a hexagonal plate (3.9), a smaller hexagon drawn inside
+            Path hx = new Path();
+            for (int k = 0; k < 6; k++) {
+                double a = Math.PI / 6 + Math.PI * k / 3;
+                float x = cx + (float) Math.cos(a) * r * 0.9f, y = cy + (float) Math.sin(a) * r * 0.9f;
+                if (k == 0) hx.moveTo(x, y);
+                else hx.lineTo(x, y);
+            }
+            hx.close();
+            cv.drawPath(hx, p);
+            p.setColor(bg);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.7f);
+            Path in = new Path();
+            for (int k = 0; k < 6; k++) {
+                double a = Math.PI / 6 + Math.PI * k / 3;
+                float x = cx + (float) Math.cos(a) * r * 0.5f, y = cy + (float) Math.sin(a) * r * 0.5f;
+                if (k == 0) in.moveTo(x, y);
+                else in.lineTo(x, y);
+            }
+            in.close();
+            cv.drawPath(in, p);
+            p.setColor(col);
         } else if ("flame".equals(shape)) {
             Path f = new Path();
             f.moveTo(cx, cy - r);

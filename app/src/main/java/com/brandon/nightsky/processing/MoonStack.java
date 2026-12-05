@@ -75,6 +75,11 @@ public final class MoonStack {
          * Then a short crossing (a thin crescent's fifth of a second) is looked for too, near that time and speed.
          */
         public double crossDueS = Double.NaN, crossSpeed = Double.NaN;
+        /**
+         * 3.9 (the Sunset Lab): keep the merged frames in the camera's own colours ({@link Result#cam}), before the colour
+         * matrix mixes them and the sharpening moves edges: each colour's edge stays where that colour's light fell.
+         */
+        public boolean keepCam;
     }
 
     /** The Moon's disk found in a picture. */
@@ -125,6 +130,11 @@ public final class MoonStack {
          * reference's share of the white level, in linear sRGB).
          */
         public double gridS = 2, gridPsi, gridRcx, gridRcy, refUpPa = Double.NaN, unit = 1;
+        /**
+         * 3.9: each of the camera's own red, green and blue merged from its own samples only, white-balanced, linear (with
+         * {@link Options#keepCam}; else null): where each colour's edge really fell.
+         */
+        public float[][] cam;
         public int refX0, refY0;
         public String log = "";
     }
@@ -670,6 +680,15 @@ public final class MoonStack {
 
     static float[][] drizzle(List<float[]> bals, List<boolean[]> sats, List<Frame> frames, List<Warp> warps, SensorSpec spec, Grid gr,
                              double fineK, double coarseK, double[] mc) {
+        return drizzle(bals, sats, frames, warps, spec, gr, fineK, coarseK, mc, null);
+    }
+
+    /**
+     * The merge, as above; with {@code ownColours} (3.9: three slots) each colour's own merge is kept there too, from its
+     * own samples only (the result's colours come from the brightness, which puts every colour's edge on the same place).
+     */
+    static float[][] drizzle(List<float[]> bals, List<boolean[]> sats, List<Frame> frames, List<Warp> warps, SensorSpec spec, Grid gr,
+                             double fineK, double coarseK, double[] mc, float[][] ownColours) {
         int W = gr.W, H = gr.H, np = W * H;
         final double s1 = fineK * gr.S, s2 = coarseK * gr.S;
         final double k1 = -1 / (2 * s1 * s1), k2 = -1 / (2 * s2 * s2);
@@ -740,6 +759,7 @@ public final class MoonStack {
                 layer[c][q] = (float) (t * fine + (1 - t) * coarse);
             }
         }
+        if (ownColours != null) for (int c = 0; c < 3 && c < ownColours.length; c++) ownColours[c] = layer[c].clone();
         // the colours: each channel's share of the brightness, smoothed alike (so no channel's own sharpness or noise
         // shows as coloured fringes), times the brightness from every sample
         float[] Ls = blur(layer[3], W, H, 1.5 * gr.S / 2);
@@ -1040,7 +1060,8 @@ public final class MoonStack {
         gr.oc = half;
         pr.update("Stacking the sharpest", 0.72f);
         double[] mc = moonColour(bals.get(ref), lums.get(ref), frames.get(ref), spec, disk);
-        float[][] cam = drizzle(useB, useS, useF, useW, spec, gr, opt.fineKernel, opt.coarseKernel, mc);
+        float[][] own = opt.keepCam ? new float[3][] : null;
+        float[][] cam = drizzle(useB, useS, useF, useW, spec, gr, opt.fineKernel, opt.coarseKernel, mc, own);
         float[][] cam1 = ordinary(bals.get(ref), frames.get(ref), warps.get(ref), spec, gr);
         Result res = new Result();
         res.w = gr.W;
@@ -1067,6 +1088,7 @@ public final class MoonStack {
             Warp wp = warps.get(i);
             res.motion[i] = new double[]{wp.tx, wp.ty, Math.toDegrees(wp.th), wp.sc};
         }
+        if (opt.keepCam) res.cam = own;
         float[][] rgb = toSrgb(cam, spec), rgb1 = toSrgb(cam1, spec);
         // brightness: the bright parts at 1 (both by the stack's scale, so they compare)
         float[] Y = lum(rgb);

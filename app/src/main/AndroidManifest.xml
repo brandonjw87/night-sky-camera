@@ -135,6 +135,34 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- the Sunset Lab (3.9): the low Sun measured on the 5x, the green flash watched for, the twilight's bands -->
+        <activity
+            android:name=".SunsetActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Snowflake Catcher (3.9): snow crystals on a glove, measured close up and named -->
+        <activity
+            android:name=".SnowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Measure the Earth (3.9): the Sun's height, as Eratosthenes measured it -->
+        <activity
+            android:name=".EarthActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Earth's shadow and the Belt of Venus (3.9): the wide camera opposite the sunset -->
+        <activity
+            android:name=".ShadowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the "Night sky" Quick Settings tile: opens the app, over the lock screen if the phone is locked -->
         <service
             android:name=".NightTileService"

@@ -497,6 +497,9 @@ public final class SkyHuntActivity extends Activity {
                 if (k != null) showCaught(c, k);
                 else if (c.set == SkyHunt.Set.PLANES) startActivity(new Intent(SkyHuntActivity.this, PlaneActivity.class));
                 else if (c.set == SkyHunt.Set.CLOUDS) startActivity(new Intent(SkyHuntActivity.this, CloudActivity.class));
+                else if (c.set == SkyHunt.Set.SUNSET) startActivity(new Intent(SkyHuntActivity.this, SunsetActivity.class));
+                else if (c.set == SkyHunt.Set.SNOW) startActivity(new Intent(SkyHuntActivity.this, SnowActivity.class));
+                else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)
                         + (SHOWER_OFF.equals(hints.get(c.id)) ? ". " + SHOWER_OFF + "." : ""));

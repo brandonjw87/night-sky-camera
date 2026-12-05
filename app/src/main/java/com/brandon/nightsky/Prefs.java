@@ -628,6 +628,24 @@ final class Prefs {
         sp.edit().putInt("sunSafetyAgreed", sunSafetyAgreed() + 1).apply();
     }
 
+    /** How many times the Sunset Lab's safety rules have been read and agreed to (3.9: the long version the first three times). */
+    int sunsetAgreed() {
+        return sp.getInt("sunsetAgreed", 0);
+    }
+
+    void agreeSunset() {
+        sp.edit().putInt("sunsetAgreed", sunsetAgreed() + 1).apply();
+    }
+
+    /** The Sunset Lab's diary (3.9): a JSON array of {ms, kind, what}, newest first ("" if none yet). */
+    String sunsetLog() {
+        return sp.getString("sunsetLog", "");
+    }
+
+    void setSunsetLog(String json) {
+        sp.edit().putString("sunsetLog", json == null ? "" : json).apply();
+    }
+
     /** Sky Hunt's sounds (3.6): a chime for each catch, a fanfare for a new rank or badge. */
     boolean huntSounds() {
         return sp.getBoolean("huntSounds", true);
