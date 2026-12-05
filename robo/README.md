@@ -38,6 +38,7 @@ newer, curl, and the Android build tools and jars that `tools/build_apk.sh` uses
     robo/run.sh Moon
     robo/run.sh Jupiter
     robo/run.sh Window
+    robo/run.sh Day
 
 Each run compiles the app and the tests from this tree first. `Night` runs its fake clock at twice the real one
 (`SPEED`), so a 5-minute session takes a few minutes; the whole list takes hours. A run ends with a summary: each

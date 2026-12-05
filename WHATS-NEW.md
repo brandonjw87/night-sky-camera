@@ -1,5 +1,171 @@
 # Night Sky Camera: what's new
 
+## Version 3.7: the Day tab
+
+> "Nature and Nature's laws lay hid in night: God said, *Let Newton be!* and all was light." Alexander Pope,
+> epitaph for Isaac Newton, 1730
+
+3.7 gives the app a fourth tab, **Day** (the Sun along the bottom, between Sky and Hunt), and turns the night-sky
+camera into a daytime-sky camera. Two big camera features: **the Sunshot**, which photographs sunspots on the 5x
+through a solar filter, counts them the way astronomers have since 1848 and names each group with NOAA's number for
+it, and **the Halo & Rainbow Hunter**, which shows where every ice-crystal halo and rainbow would be in the sky right
+now and checks the camera's picture for the real thing. Two smaller ones: **Venus in daylight** (this week it's at its
+brightest, and the 5x finds the dot in a blue sky) and **today's Sun** (sunrise, sunset, the golden and blue hours,
+your shadow, and the Sun's path drawn across the Sky tab). By day the Sky tab now locks onto the Sun the way it locks
+onto the stars at night, so every label sits where it really is.
+
+### What's new
+
+- **The Day tab.** Today's Sun first: how high it is and how long your shadow is ("The Sun is 28° up in the south.
+  Your shadow is 1.9 times as long as you are tall"), sunrise and sunset and which way, how long the day is and how
+  much shorter than yesterday, when it's highest, and the photographers' golden hour (the Sun from 6° up to 4° down:
+  warm light, long shadows) and blue hour (4° to 6° down). A small chart draws today's path from sunrise to sunset
+  with the hours, the golden parts and the Sun where it is now. Under it, the Sunshot, the Halo & Rainbow Hunter,
+  Venus, and the daytime Sky Hunt cards.
+- **The Sunshot: sunspots on the 5x.** Tape solar filter film over the whole camera bar and point the phone at the
+  Sun (aim by the phone's shadow: it's smallest when the phone points straight at it).
+  - **Safety first, every time.** The rules come first and the camera stays shut until you tap **My solar filter is
+    on**: never look at the Sun, cover the whole camera bar with real solar film (ISO 12312-2 eclipse film or Baader
+    AstroSolar), kids only with a grown-up. The full rules the first three times, a short reminder after that.
+  - **It stops itself if the filter is missing.** The camera starts at its shortest exposure, where a filtered Sun is
+    dim and a bare one is burnt white. If the bare Sun comes through, the camera stops within three frames (a tenth
+    of a second), closes, and says why: check the filter against a bright lamp, and any pinhole means a new one.
+  - **Shoot the Sun** takes 150 RAW frames in five seconds, hand-held, and stacks the sharpest half, as the Moonshot
+    does. Then it finds every spot (allowing for the Sun's edge being darker than its middle), groups them, and
+    counts them as Rudolf Wolf did in Zurich in 1848: ten for each group plus one for each spot. "3 groups and 6
+    spots: a sunspot number of 36."
+  - **NOAA's numbers on the spots.** NOAA's Space Weather Prediction Center numbers every sunspot group each day. The
+    app fetches the day's report and puts the numbers on the photo: "AR 4302: 3 spots, 14 Earths of dark spot,
+    mixed-up magnetism (beta-gamma): it could flare. The Sun's turn carries it out of sight round the edge around
+    December 13, and if it lasts, back round the other edge around December 27." It also shows NOAA's own count for
+    the day, from bigger telescopes. Offline, it uses the last report while it's recent.
+  - **The photo:** the Sun in gold on black, with the Sun's own grid of latitude and longitude turned the way the Sun
+    is turned today, each group bracketed and named with its size in Earths, **the Earth drawn to scale** beside the
+    biggest, the sunspot number in the corner, and which way the Sun turns. **Labels / No labels** switch between
+    the two. Both are saved to the gallery.
+  - **The sunspot diary:** each day's count goes in it, with a chart of your last 60 days. Shoot the Sun a few days
+    running and watch the spots ride across it; the big ones can come back round after 27 days.
+  - **A space station across the Sun.** The screen lists the space stations' crossings of the Sun near you (the
+    Transit Hunter's sums, now for the Sun too). The International Space Station takes about a second to cross the
+    Sun, seen from a strip of ground a few kilometres wide. **Catch it** counts down and shoots the crossing by itself.
+- **The Halo & Rainbow Hunter.** Hold the phone up: the wide camera's picture shows where each of these would be in
+  the sky right now, worked out from how ice crystals and raindrops bend sunlight:
+  - the **22° halo** (a ring round the Sun from six-sided ice crystals in thin high cloud, the commonest of them all),
+  - the **sundogs** either side of the Sun (they move out from the halo as the Sun climbs: 22° away at sunrise, 24°
+    with the Sun 28° up, none above 61°),
+  - the **circumzenithal arc** (an upside-down rainbow near the top of the sky, only with the Sun under 32°), the
+    **46° halo**, the **circumhorizontal arc** (only with the Sun above 58°: summer, around noon) and the **parhelic
+    circle**,
+  - the **rainbow** and the **second rainbow** round the shadow of your head (42° and 51°, the second one's colours
+    the other way round), when the Sun is behind you and it's raining in front.
+
+  Twice a second it checks the picture: a halo is a ring brighter than the sky just inside it, a sundog is brighter
+  than the sky beside it, a rainbow has its colours in the right order. **Seen** twice running is caught for Sky
+  Hunt. The lines are placed by the compass and then put right by the Sun itself when it's in the picture. **Snap**
+  saves the picture with the lines on it.
+- **Venus in daylight.** At its brightest, Venus can be seen with the eye in a clear blue sky, if you know exactly
+  where to look, and this week it's at its brightest (magnitude -4.8, high in the south in the morning). The Day tab
+  says where it is and has two buttons:
+  - **Find** opens the Sky tab and turns you to it with the arrow.
+  - **Spot it with the 5x** opens the telephoto: an arrow and a dashed circle show where Venus should be, the camera
+    sets its exposure for the blue sky, and when it finds the dot it rings it: "There it is: Venus, in the daytime
+    sky! Snap it, then look along the phone." Snap saves the picture with a close-up. Then look past the phone's top
+    edge along the same line, standing in a shadow so the Sun is hidden: there it is with your own eyes.
+  - The telephoto shuts itself whenever the phone points within 20° of the Sun, and opens again once you turn away.
+- **The Sky tab by day.**
+  - **The Sun lock.** With the Sun in the picture (don't look at it, just sweep the phone past it), the Sky tab
+    finds the Sun's burnt-white disk and works out how far off the compass is: "☀ Sun lock · the compass was 9° off".
+    Every label moves to where it really is. The Halo Hunter and Venus by day use the same correction for 10 minutes.
+  - **The Sun's path:** today's path across the sky, dotted, with the hours, the golden-hour stretches, and where it
+    rises and sets. **See its path in the sky** on the Day tab opens it.
+  - The Sun's card warns never to point the 5x at it without a filter, and points to the Sunshot. Venus's card
+    has **Spot it with the 5x**.
+- **12 daytime Sky Hunt cards:** the Sun (20 points), sunspots (40), a giant sunspot group (80), the 22° halo (50), a
+  sundog (50), the circumzenithal arc (80), the 46° halo (120), the circumhorizontal arc (120), a rainbow (40), a
+  double rainbow (80), Venus in daylight (100) and a space station across the Sun (300).
+
+### Under the hood
+
+- `SunGeo`: the Sun as a globe, from Meeus's *Astronomical Algorithms*, chapter 29: P (the tilt of its north pole), B0
+  and L0 (Carrington's longitude, numbered from 1853), checked against Meeus's worked example.
+- `SunSpots`: the limb darkening fitted ring by ring (the median, which the spots hardly move), each pixel divided by
+  it, spots as anything clearly darker than the Sun round them, umbrae counted as Wolf counted, areas in millionths of
+  the Sun's hemisphere corrected for the slant, groups within a few degrees on the Sun, and the photo's turn checked
+  against NOAA's regions carried on by the Sun's turn to the moment of the photo.
+- `SolarRegions` and `SolarReport`: NOAA's Solar Region Summary (plain text, the same since 1996), fetched at most
+  every three hours and kept for labelling while it's young enough. `SunDiary` keeps a line a day, and recognises a
+  group that comes back round by its latitude and Carrington longitude.
+- `SunLook` draws the photo. `MoonCamera` has a Sun mode: the search starts at the shortest exposure and climbs four
+  times at a step to the full Moon's (the filtered Sun is brighter than the full Moon), then starts again, so a bare
+  Sun is always seen at the shortest. A Sun burnt white above the shortest exposure sends it straight back there.
+  `SunSafety` checks 65,536 samples of every frame at the shortest exposure for a Sun's disk burnt white.
+- `HaloOptics`: each halo's angle from ice's refractive index (1.31) and the least deviation of a prism, the sundogs'
+  distance from Bravais's index, the arcs' Sun-height limits, the rainbows from Descartes's sums of 1637.
+  `HaloFinder`: the sky measured in rings round the Sun (and round the point opposite it), with a smooth curve fitted
+  to the sky's fall-off from the Sun, in sectors, roofs and trees left out. `HaloCamera`: the 0.5x camera with its
+  lens's bend taken out and its exposure a stop darker so the sky round the Sun isn't burnt white.
+- `SunLock` (the Sky tab) and the Halo Hunter's lock take only the compass's turn about the vertical from the Sun:
+  gravity already has the tilt right. `CompassFix` keeps the correction for 10 minutes for the screens that point by
+  the rotation sensor. `PointFinder` has a day-sky mode for Venus: the sky's slow changes (vignetting, the gradient
+  away from the Sun) taken out in 64-pixel blocks before the dot is looked for.
+- `DayGuide`: sunrise and sunset (the Sun's top edge on a flat horizon, refraction included), the golden and blue
+  hours, the day's length and change, the path and the hour marks, and Venus by day (where, how bright, how far from
+  the Sun, its best time).
+- `Transits` keeps the Sun's crossings apart from the Moon's.
+- Tests: a new simulator test, `DayTest` (the Sun's tilt and turn against Meeus, NOAA's report read and its count,
+  the sunspot finder on simulated Suns, the halo and rainbow angles against the textbooks, the halo checker on
+  simulated skies with and without halos, today's Sun, the Sun lock, the bare-Sun check, Venus in a bright uneven
+  sky, the Sun's crossings and the new cards), and a new robot, **Day** (below).
+
+### Try it this week (about 40° N on the East Coast: a few minutes different where you are)
+
+1. **Saturday or Sunday morning, about 9 AM:** Venus is at its brightest of the year, 40° up due south and 43° to
+   the right of the Sun. Stand in the shadow of the house, open **Day**, tap **Find**, then **Spot it with the 5x**.
+   When it rings the dot, look along the phone. Your son gets to tell his friends he saw a planet at breakfast.
+2. **Any clear day with a solar filter** (eclipse-glasses film taped over the whole camera bar, with a grown-up): the
+   **Sunshot**. We're two years past the solar maximum, so there should still be spots. Shoot again two days later
+   and watch them move.
+3. **When thin high cloud covers the Sun** (a milky sky, often a day before rain): open the **Halo & Rainbow
+   Hunter** and sweep around. The 22° halo is about a hand-span at arm's length from the Sun.
+4. **Sunset this week is the earliest of the whole year: 4:35 PM** (the shortest day is December 21, but the
+   earliest sunset comes two weeks before it, because the Sun's noon drifts later through December). Golden hour
+   starts about 3:52 PM. The Day tab has the minute.
+5. **On a sunny day in the Sky tab,** sweep the phone past the Sun (don't look at it) and watch the labels jump into
+   place: "☀ Sun lock".
+
+### Tested
+
+All off the device: nothing in 3.7 has run on a Pixel yet.
+
+- The test gate on the committed code: **62 of 62** simulator tests passed, the new `DayTest` among them.
+  `HuntTest` failed the first time (it checked that every card can be caught at night, and the daytime cards are
+  caught by day): it now leaves them to `DayTest`, and passed. The six simulated nights were not run: 3.7 doesn't
+  change how a night's photo is made.
+- A robot phone (a simulated Pixel 10 Pro XL on a sunny morning, its compass 9° off as a real one can be):
+  - **The Day tab** robot (new): 51 checks, all passed. The hub's cards and where each button goes. **The Sunshot:**
+    the camera stays shut until the rules are agreed; then the 5x found a simulated Sun through a solar filter (spots
+    and all), metered and focused it in 121 frames, shot 150 frames and stacked them in 10.7 seconds: **3 groups and
+    6 spots, a sunspot number of 36**, each group labelled with NOAA's own number (AR 4302, 4305 and 4306), saved
+    plain and labelled, written in the sunspot diary and caught for Sky Hunt. **The bare Sun** (no filter): the
+    camera stopped itself in 3 frames and said why. **The Halo & Rainbow Hunter:** the 22° halo and a sundog seen,
+    the Sun lock putting the compass's 9° right (it measured 9.2°), both caught. **Venus by day:** found in a bright
+    blue sky in 199 frames ("There it is"), its own reading of the compass 9.0° off; the camera shut when the phone
+    pointed near the Sun and opened again when it turned away. **The Sky tab by day:** the Sun in the camera's
+    picture locked the compass in 6 frames ("☀ Sun lock"), and Venus's **Spot it** took the correction to the 5x.
+  - **The Sky tab** robot: 116 checks, all passed.
+  - **Every button on every screen:** 41 screens, 1,126 taps, nothing broken. Two taps took just over the 500 ms
+    limit (526 and 573 ms) while other work ran on the same computer; the slower one's twin took 471 ms in 3.6.
+  - **A whole night** (5 minutes): no problems.
+  - **The Moonshot** robot: 6 checks missed, the same 6 that 3.6's code misses on the same day. They depend on the
+    Moon on the day the robot runs (a thin crescent this week: too little Moon for the map's names and the station's
+    crossing), not on 3.7.
+- What the Day robot caught before release: the Sunshot's search stayed at the shortest exposure, where a Sun behind
+  a filter is too dim to find (now it climbs from there, and a bare Sun is still seen at once); the halo hunter's lock
+  could tilt the picture as well as turn it (now it only turns it, like the Sky tab's); and the bare-Sun check
+  looked at too few points to be sure (now 65,536 of every frame).
+- Not on the robot: the real Sun, sky and clouds (only simulated ones), NOAA's report fetched over the internet (the
+  robot uses a saved one), and the sounds.
+
 ## Version 3.6: when to look up
 
 > "Look up at the stars and not down at your feet." Stephen Hawking, 2012

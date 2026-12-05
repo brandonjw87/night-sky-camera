@@ -35,11 +35,17 @@ tonight: the phone and the Pixel Watch buzz five minutes before the space statio
 alerts**), the **Tonight** card at the top says which planets are up and when, when the station passes next and when
 the next big meteor shower is best, and on that night plans the whole night in one tap (**the meteor night**), which
 ends with a picture of the night's best meteors (**Meteor highlights**). The Sky tab has **Snap**, Sky Hunt chimes and
-plays fanfares, the Moonshot's card names tonight's best craters, and Jupiter's says what its moons do tonight.
+plays fanfares, the Moonshot's card names tonight's best craters, and Jupiter's says what its moons do tonight. Since 3.7
+the app works by day too, on its **Day** tab: **the Sunshot** photographs sunspots on the 5x through a solar filter,
+counts them as astronomers have since 1848 and names each group with NOAA's number for it, with the Earth drawn to scale
+(and stops the camera by itself if the filter is missing); **the Halo & Rainbow Hunter** shows where every ice-crystal
+halo, sundog and rainbow would be in the sky right now and checks the picture for the real thing; **Venus in daylight**
+finds the planet in a blue sky with the 5x; and **today's Sun** gives sunrise, sunset, the golden and blue hours and the
+Sun's path across the Sky tab, which now locks onto the Sun by day as it locks onto the stars by night.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.6.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.7.
 
 ## What it does
 
@@ -220,6 +226,40 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
+## The Day tab (3.7)
+
+The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location the first time.
+
+1. **Today's Sun:** how high it is and how long your shadow is, sunrise and sunset (and which way), the day's length
+   and how much shorter or longer than yesterday, when it's highest, the golden hour (the Sun from 6° up to 4° down)
+   and the blue hour (4° to 6° down), and a chart of its path today. **See its path in the sky** opens the Sky tab
+   with the path drawn on the sky: dotted, with the hours and the golden stretches.
+2. **The Sunshot** (sunspots on the 5x). You need solar filter film: real eclipse-glasses film (ISO 12312-2) or
+   Baader AstroSolar, taped over the **whole camera bar** with no gaps. **Never look at the Sun**, and kids only with
+   a grown-up.
+   1. Read the rules and tap **My solar filter is on**. The camera opens only then.
+   2. Point the phone at the Sun by its shadow (the shadow is smallest when it points straight at it). The app finds
+      the Sun, sets the exposure and focuses: **Ready**.
+   3. **Shoot the Sun**, holding steady with both hands: 150 pictures in five seconds.
+   4. The photo: the sunspot number (ten for each group, one for each spot), each group with NOAA's number and its
+      size in Earths, the Earth to scale, and what each group is doing. **Labels / No labels** switches the two;
+      both are in the gallery. The day goes in the **sunspot diary**.
+   - If the filter is missing or torn, the camera **stops by itself** within a tenth of a second and says so. Check
+     the filter against a bright lamp: any pinhole of light means a new one.
+   - The space stations' crossings of the Sun near you are listed under the camera. **Catch it** shoots one by
+     itself (it lasts about a second, seen from a strip a few kilometres wide).
+3. **The Halo & Rainbow Hunter.** Hold the phone up toward the sky round the Sun (or with the Sun behind you for a
+   rainbow). The lines show where the 22° halo, the sundogs, the circumzenithal arc, the 46° halo, the
+   circumhorizontal arc, the parhelic circle and the rainbows would be right now; **seen!** means the picture has
+   it, and it's caught for Sky Hunt. With the Sun in the picture the lines lock onto it. **Snap** saves the picture.
+4. **Venus in daylight.** When Venus is far enough from the Sun and bright, the card says where. **Find** turns you
+   to it in the Sky tab; **Spot it with the 5x** shows an arrow and a dashed circle, finds the dot and rings it.
+   Then stand in a shadow (so the Sun is hidden) and look along the phone. The 5x shuts itself whenever the phone
+   points near the Sun.
+5. **The Sky tab by day:** sweep the phone past the Sun (don't look at it) and it locks on: **☀ Sun lock · the
+   compass was 9° off**, and every label moves to where it really is.
+6. **Daytime Sky Hunt:** 12 cards, from the Sun (20 points) to a space station across the Sun (300).
+
 ## Tonight (3.6)
 
 The first card on the home screen is a guide to tonight. Allow location the first time.
@@ -248,8 +288,9 @@ The first card on the home screen is a guide to tonight. Allow location the firs
 
 ## The Sky tab (3.5)
 
-Along the bottom of the main screen, the Sky Window and Sky Hunt: three tabs. **Photos** is the main screen (the long
-exposures, the Moonshot, Jupiter's moons), **Sky** is the Sky Window, **Hunt** is Sky Hunt's collection. A tap goes
+Along the bottom of the main screen, the Sky Window and Sky Hunt: four tabs since 3.7. **Photos** is the main screen
+(the long exposures, the Moonshot, Jupiter's moons), **Sky** is the Sky Window, **Day** is the daytime sky (3.7), and
+**Hunt** is Sky Hunt's collection. A tap goes
 straight there, back to the one already open if it is (so going from tab to tab never piles screens up).
 
 On the Sky tab:
@@ -932,7 +973,15 @@ app/src/main/java/com/brandon/nightsky/
     SkyWindowActivity   the Sky Window (3.3): the camera's picture with the sky drawn over it, the star lock, cards,
                         Find and the 5x's frame, time, X-ray, red, through the Earth; Sky Hunt's catching (3.4); the
                         Sky tab (3.5): the GPS and its clock, the camera's stars circled, In view, the cards' facts
-    Tabs                the tabs along the bottom (3.5): Photos, Sky, Hunt
+    Tabs                the tabs along the bottom (3.5): Photos, Sky, Day (3.7), Hunt
+    DayActivity, DayUi  the Day tab (3.7): today's Sun and its path, the Sunshot, the Halo & Rainbow Hunter, Venus, the
+                        daytime cards
+    SunActivity         the Sunshot (3.7): the rules, the 5x through a solar filter, the stacked Sun, its spots and
+                        NOAA's numbers, the diary, the space stations' crossings of the Sun
+    SolarReport         NOAA's Solar Region Summary fetched and kept (3.7)
+    HaloActivity, HaloCamera  the Halo & Rainbow Hunter (3.7): the 0.5x camera, the lines, the check, the Sun lock
+    VenusActivity       Venus by day on the 5x (3.7): the arrow, the dot found, the compass's error kept
+    CompassFix          the compass's error as the Sun or Venus last showed it, for 10 minutes (3.7)
     SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
     Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
                         cards, silhouettes and badges drawn
@@ -970,6 +1019,15 @@ app/src/main/java/com/brandon/nightsky/
         NightGuide      the Tonight card's guide (3.6): the planets tonight, the next big shower, the meteor night's
                         sessions, the Moon's best places, Jupiter's moons' events
         PassAlert       which space station passes get an alert, when, and its words (3.6)
+        DayGuide        today's Sun (3.7): sunrise, sunset, the golden and blue hours, its path; Venus by day
+        SunGeo          the Sun as a globe (3.7): its tilt and turn (Meeus ch. 29), a place on it in a photo
+        SunSpots        sunspots found and counted on the stacked Sun (3.7): limb darkening, groups, Wolf's number
+        SolarRegions    NOAA's Solar Region Summary read (3.7)
+        SunLook, SunDiary  the Sunshot's photo and labels; the sunspot diary (3.7)
+        SunSafety       the bare Sun told from a filtered one (3.7)
+        HaloOptics      where each halo and rainbow is for where the Sun is (3.7)
+        HaloFinder      whether the picture shows them (3.7)
+        SunLock         the compass put right by the Sun by day (3.7)
         MeteorReel      the meteor highlights picture (3.6)
         Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks
@@ -1143,6 +1201,11 @@ get an alert, when and in what words; the planets tonight; the next big meteor s
 night's sessions under a thin and a bright Moon; the Moon's best places at first quarter and full; Jupiter's events
 over two weeks; the meteor highlights' layout; the sounds' length, loudness and notes). `MeteorSessionTest` also lays
 out the highlights of its simulated night and checks the trails show in their tiles (`meteors.png`).
+The 3.7 test: `DayTest` (an output folder, for its pictures: the Sun's tilt and turn against Meeus's worked example;
+NOAA's Solar Region Summary read and counted; the sunspot finder on simulated Suns with and without spots, at the
+limb and in the middle; the halo and rainbow angles against the textbooks; the halo checker on simulated skies, with
+and without each halo; today's Sun; the Sun lock with a white cloud in the frame; the bare-Sun check; Venus in a
+bright, uneven sky; the Sun's crossings; the daytime cards).
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 
@@ -1169,4 +1232,10 @@ and read back, and the stories.
 at a night exposure, the star lock finds the compass's error from the camera's frames and keeps the labels on the
 stars through a turn, a star's card, Find to Jupiter or the Moon with the 5x's frame and the hand-off, time travel,
 X-ray, red, the camera off and on, through the Earth, pause and resume, and day.
+`robo/run.sh Day` (3.7) runs the Day tab with the compass 9° out, the Sun about 30° up: the tab's cards and where each
+button goes; the Sunshot on the simulated 5x through a filter (the rules first, the search from the shortest exposure,
+metering, focus, 150 frames, three sunspot groups found, counted and given NOAA's numbers, saved, the diary, the cards);
+the bare Sun (the camera stops within three frames); the Halo & Rainbow Hunter on a simulated sky with a halo and
+sundogs (the Sun lock puts the compass right, both seen and caught); Venus by day in a vignetted blue sky on the 5x
+(found, the compass's error kept, snapped, the camera shut near the Sun and opened again); and the Sky tab's Sun lock.
 [robo/README.md](robo/README.md) lists every scenario.
