@@ -1,5 +1,162 @@
 # Night Sky Camera: what's new
 
+## Version 3.8: planes and clouds
+
+> "I am the daughter of Earth and Water, / And the nursling of the Sky; / ... / I change, but I cannot die."
+> Percy Bysshe Shelley, *The Cloud*, 1820
+
+3.8 fills the Day tab's sky with the two things that are always up there: **planes** and **clouds**. Two big camera
+features: **the Plane Spotter**, which knows every plane flying near you right now (who, what, from where to where, how
+high), shows them in the Sky tab and finds one on the 5x, and **the Cloud Collector**, which looks at a cloud through
+the camera, measures it the way weather observers do, checks the forecast, and offers its three best guesses of which
+of the ten kinds of cloud it is. Two smaller ones: **contrails today** (whether the planes up there are leaving white
+trails, and whether the trails will stay, worked out from the forecast's temperature and moisture 10 km up), and **the
+Moon by day** (when it's in the daytime sky, and where).
+
+### What's new
+
+- **The Plane Spotter.** Almost every plane broadcasts where it is twice a second (it's called ADS-B; since 2020 nearly
+  every plane in American skies must). Thousands of people run little receivers on their roofs and share what they
+  hear, openly and for free. The app asks that network which planes are near your town (only your town, rounded to
+  about 10 km: your exact place stays on the phone), every 10 seconds while you're looking, and works out where each
+  one is in your sky this second.
+  - **On the Day tab:** the nearest plane in a line ("Nearest now: Delta 1234, an Airbus A321, 36,000 ft up, ATL to
+    BOS, 10 miles away, 45° up in the north-west. 3 planes over your horizon."), with **See them in the sky** and
+    **Spot one on the 5x**.
+  - **In the Sky tab:** every plane within 90 km is a yellow plane turned the way it's flying, moving across the
+    picture as the real one does. Its card says who and what it is (the airline, the plane, the flight number), where
+    it's flying from and to, how high and fast and which way, whether it's climbing or coming down, how far away it
+    is, its seats and wingspan, a fact about the type ("The Jumbo Jet, the Queen of the Skies: the hump at the front is
+    an upstairs deck."), its registration and when it was built, when it comes nearest, and whether it's leaving a
+    contrail at its height today. 95 kinds of plane and 98 airlines (cargo lines and air forces among them) are known by
+    name.
+  - **Spot it on the 5x:** an arrow and a dashed circle show where the plane is (carried on along its track every
+    frame, so the circle flies with it). Hold the circle on the picture: the camera looks for a speck that stands out
+    from the sky (a white plane in sunshine is a bright dash, seen from below with the Sun behind it a dark one, at
+    night its lights), tells a plane from a piece of cloud or its own contrail, and when it's sure, rings it: "There it
+    is: Delta 1234! Snap it." A close-up four times as big shows the plane itself.
+  - **The plane puts the compass right.** Once it's found, the app knows exactly where the phone points (the plane said
+    where it is), so the arrow is set by the plane: "The arrow is set by a plane: the compass was 9° off." The Sky tab,
+    the Halo Hunter and Venus by day use the correction for 10 minutes.
+  - **Snap it** saves the picture with the plane boxed and named, its close-up, and its flight in a caption, and
+    catches its cards. **Another plane** lists the nearest dozen. The 5x shuts itself near the Sun, as Venus's does.
+- **The Cloud Collector.** Point the camera at a cloud and hold still. The app measures what weather observers look
+  at:
+  - **How much of the picture is cloud** (in oktas, eighths of the sky, as observers count it). Clear sky is blue
+    because air scatters blue light five times as much as red; cloud scatters all colours alike, so it's white or grey.
+  - **How big its pieces look.** Hold your arm out straight: a little finger covers 1° of sky, three fingers 5° (both
+    are drawn on the picture). The World Meteorological Organization tells three clouds apart by just this: grains
+    smaller than your little finger are cirrocumulus, lumps of one to three fingers altocumulus, bigger ones
+    stratocumulus.
+  - **Streaks** (cirrus's hair-like strands run one way), **shading** (dark bases), **how even the grey is**, **how
+    sharp its edges are** (a cumulus's are sharp, a cirrus's soft), and **how the Sun shows through** (a bright disk in
+    a thin veil means cirrostratus, the halo cloud; a dim blur "as through ground glass" means altostratus).
+  - Then it checks **the forecast** for here and now (how much low, middle and high cloud, rain, and how stormy the air
+    is) and offers **its three best guesses**, each with its reasons. You decide: tap the one it is, and it's
+    collected.
+  - **All ten kinds**, with Luke Howard's Latin names of 1803: cumulus, stratocumulus, stratus, nimbostratus,
+    altocumulus, altostratus, cirrus, cirrocumulus, cirrostratus and cumulonimbus. **All ten kinds** lists them, each
+    with what its name means, how to recognise it and a fact, and an **It's ...!** button for when the right one isn't
+    among the three.
+  - **The cyanometer: how blue is the sky?** In 1789 Horace-Bénédict de Saussure carried a ring of 53 blues up the
+    Alps to measure the sky: 0 white, 52 almost black. The app reads the clear part of the picture on his scale: "about
+    33: a deep blue". He found about 20 over Geneva; Humboldt found 46 high on Chimborazo in 1802. 25 or more catches
+    **A deep blue sky**.
+  - **Show the cloud it sees** colours what it counted as cloud. **Snap** saves the picture with the finger
+    yardsticks, the kind you picked, the oktas and the cyanometer.
+- **Contrails today** (on the Day tab and on every plane's card). A jet engine's exhaust is hot and wet (a kilogram
+  of fuel makes more than a kilogram of water). If the air up there is cold enough, the water freezes at once into a
+  white trail: below about -40 °C at airliner heights, the Schmidt-Appleman rule, worked out for today's engines.
+  Whether the trail stays depends on the moisture: in air full of ice it lasts and spreads, sometimes for hours, into
+  thin cirrus; in dry air it's gone in seconds. The app reads the forecast's temperature and moisture at 9, 10 and 12
+  km up: "Contrails today: planes above about 34,000 ft leave white trails that stay and spread, sometimes for hours,
+  into thin cirrus (-56 °C and moist up there)."
+- **The Moon by day.** The Moon is in the daytime sky on about half the days of every month (best near the half
+  Moons: in the afternoon before full, in the morning after). The Day tab says whether it's up now, how much is lit,
+  how high and which way, or when it will be: "The Moon is in today's daytime sky from 10:10 AM to 4:20 PM: a waxing
+  crescent, 6% lit." **Find it** opens the Sky tab and turns you to it.
+- **22 new Sky Hunt cards:** an airliner (20 points), a wide-body jet (40), a Dreamliner (60), a jumbo jet (120), a
+  cargo plane (50), a business jet (40), a small plane (40), a helicopter (60), a military plane (100), a plane above
+  40,000 feet (80) and a flight from another continent (80); the ten clouds, from cumulus and stratocumulus (20) to
+  cirrocumulus (60) and cumulonimbus (100); and a deep blue sky (40). Four new badges: **Plane Spotter** (five kinds of
+  plane), **Giants of the Sky** (a jumbo jet and a plane above 40,000 feet), **Cloud Atlas** (all ten clouds) and
+  **Three Layers** (a high, a middle and a low cloud).
+
+### Under the hood
+
+- `PlaneData`: the planes within 50 nautical miles of the place rounded to 0.1°, from adsb.fi's open data, then
+  airplanes.live, then adsb.lol if one doesn't answer (none needs an account), and where each flight goes from
+  adsb.lol's open route list. In memory only. Off when the forecast switch is off in Settings (the same switch: the
+  app asks nothing of the internet then).
+- `Planes`: the networks' answers read (readsb's JSON, and the OpenSky Network's state vectors), each plane carried on
+  along its track at its speed for up to a minute (dead reckoning), and placed in the sky from here through Earth-fixed
+  coordinates on the WGS84 ellipsoid; the tables of types and airlines; the cards each plane earns.
+- `PlaneFinder`: the sky's slow changes (vignetting, the glow toward the Sun) taken out in blocks, specks that stand
+  out either way, pieces of cloud left out (a plane has clear sky all round it), a long thin speck taken as a contrail
+  with the plane at its head, and the best compact speck within 9° of the prediction, nearer the prediction and nearer
+  the size its distance says counting for more. Three checks running make it found. `PlaneActivity` sets `CompassFix`
+  from it.
+- `CloudLook`: cloud or clear sky from red against blue (R/B above 0.7, the all-sky cameras' test), the elements' size
+  from the picture's autocorrelation (its first peak, at two scales), streaks from the structure tensor's coherence on
+  the picture with its slow changes taken out, shading, evenness, edges, the Sun through it, and the cyanometer (about
+  20 times the logarithm of B/R, white balance fixed at daylight).
+- `Clouds`: the ten genera scored from the picture and the forecast's low, middle and high cloud, rain and CAPE (the
+  air's energy for storms), the best three offered with why. The forecast now also asks for the 300, 250 and 200 hPa
+  levels (and falls back to the old request if those aren't served).
+- `Contrails`: the Schmidt-Appleman criterion in Schumann's form (1996), with vapour pressures over water and ice from
+  Murphy and Koop (2005); "stays" only when the humidity over ice says so either way it's read.
+- `DayGuide.moon`: the Moon by day, findable 25° or more from the Sun and 5° or more up.
+- Tests: two new simulator tests, `PlaneTest` (the networks' answers read, names and airlines, where a plane is in the
+  sky from here, a minute of dead reckoning, the planes placed for the Sky tab and their cards, the route list, the
+  contrail sums, and the plane finder on simulated 5x pictures by day and night, with clouds and contrails about) and
+  `CloudTest` (the cyanometer; simulated skies of all ten kinds measured and named first; cirrocumulus, altocumulus and
+  stratocumulus told apart by size alone; the Sun through a veil and through a sheet; the forecast for the hour; the
+  cards), a new section in `DayTest` (the Moon by day over the week of December's new Moon), and new sections in the
+  **Day** robot (below).
+
+### Try it this week (about 40° N on the East Coast: a few minutes different where you are)
+
+1. **Saturday morning, 8 to 10 AM:** the thin crescent Moon (11% lit) is 30° up in the south with **Venus just above
+   it, about a fist away**: the two brightest things in the sky after the Sun, side by side in daylight. Open **Day**,
+   tap the Moon's **Find it**, then Venus's **Spot it on the 5x**. Sunday the Moon is a thinner sliver further from
+   Venus; then it's lost in the Sun's glare until **Friday**, when it's back from about 10 AM, highest around 2 PM in
+   the south.
+2. **Any day: the Plane Spotter.** Listen first: you usually hear a plane before you see it. Open **See them in the
+   sky** to find which one it is, then **Spot one on the 5x**. Airliners 20° to 60° up are the easiest. A jumbo jet is
+   worth 120 points: most 747s still flying are cargo planes, so watch for UPS, Atlas and Kalitta.
+3. **When the Day tab says contrails stay,** count the long white lines across the blue: each one is a plane's, and
+   the Plane Spotter names the one at its head.
+4. **The day before rain:** the clouds often come in order, high to low: cirrus, then the milky cirrostratus (look for
+   a halo), then grey altostratus with the Sun a blur, then nimbostratus and the rain. Collect four kinds in a day.
+5. **The first clear day after a cold front** is the bluest sky of the month: point the Cloud Collector away from the
+   Sun and try for 25 on the cyanometer.
+
+### Tested
+
+All off the device: nothing in 3.8 has run on a Pixel yet.
+
+- The test gate on the committed code: **64 of 64** simulator tests passed, the two new ones (`PlaneTest` and
+  `CloudTest`) among them, and `DayTest` with its new Moon-by-day section passed again on the final code. `HuntTest`
+  now leaves the plane and cloud cards to their own tests. The six simulated nights were not run: 3.8 doesn't change
+  how a night's photo is made.
+- A robot phone (a simulated Pixel 10 Pro XL on a sunny morning, its compass 9° off as a real one can be):
+  - **The Day tab** robot: 85 checks, all passed: 3.7's (the Sunshot, the bare Sun, the halos, Venus, the Sun lock)
+    and the new ones. The tab's plane line ("Nearest now: Delta 1234, an Airbus A321, 36,000 ft up, ATL to BOS, 10
+    miles away, 45° up in the north-west. 3 planes over your horizon."), and its contrail, cloud and Moon lines.
+    **The Plane Spotter:** three planes flown over the robot from a saved network answer; the 5x found the A321 as
+    it flew, in 3 frames, 0.2 pixels from where it was drawn, and put the compass right (it measured 9.0°); Snap
+    saved it and caught the airliner card; Another plane listed all three and switched to the Dreamliner; the camera
+    shut near the Sun and opened again. **The Cloud Collector:** simulated altocumulus under a forecast of middle
+    cloud was offered as altocumulus first (then altostratus and cumulus), and the pick was caught; the mask and all
+    ten kinds showed; a deep blue sky read 33 on the cyanometer and was caught. **The Sky tab:** the three planes
+    drawn, and Spot it opened the Plane Spotter on the right plane.
+  - **The Sky tab** robot (the night sky, the star lock, Find, Sky Hunt): all passed, no problems.
+  - **Every button on the main screens:** 41 screens, 1,146 taps, nothing broken and no slow taps.
+  - **A whole night** (5 minutes): no problems.
+  - Not run: the Moonshot and Jupiter robots (3.8 doesn't touch them).
+- Not on the robot: the plane networks' live answers (the robot uses a saved answer in their format), real clouds and
+  skies (only simulated ones), the forecast's live high levels (a saved forecast), and the sounds.
+
 ## Version 3.7: the Day tab
 
 > "Nature and Nature's laws lay hid in night: God said, *Let Newton be!* and all was light." Alexander Pope,
