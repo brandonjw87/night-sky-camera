@@ -9,13 +9,15 @@ package com.brandon.nightsky.processing;
  * droplets and ice scatter all colours alike and look white or grey. The ratio of red to blue light, R/B, is the
  * all-sky cameras' classic test (Long and others, 2006): above about 0.7 here, cloud. The ground, trees and roofs (dark,
  * and greener or redder than any sky) and the glare round the Sun are left out.</li>
- * <li><b>How big the cloud's elements look</b>, its grains, ripples and rounded masses, from the picture's own spectrum
- * (its brightness's Fourier transform, averaged round each ring of frequencies): a cloud made of regular elements has
- * a bump in it at their spacing, above the smooth fall a cloud's texture otherwise has. The Atlas separates three
- * clouds by just this: elements narrower than one degree (a little finger at arm's length) are cirrocumulus, one to
- * five degrees altocumulus, wider than five stratocumulus (seen more than 30° up).</li>
+ * <li><b>How big the cloud's elements look</b>, its grains, ripples and rounded masses, from the picture's
+ * autocorrelation (how alike it is to itself shifted by each distance, worked out through its Fourier transform and
+ * averaged over every direction): a cloud made of regular elements dips and rises again to a peak at their spacing,
+ * an element being about half of it across, where an even layer or a texture of every size only falls. The Atlas
+ * separates three clouds by just this: elements narrower than one degree (a little finger at arm's length) are
+ * cirrocumulus, one to five degrees altocumulus, wider than five stratocumulus (seen more than 30° up).</li>
  * <li><b>Fibrous or not:</b> cirrus's hair-like streaks run one way, which shows in the brightness's gradients (the
- * structure tensor's coherence, from 0 for no direction to 1 for parallel streaks).</li>
+ * structure tensor's coherence, from 0 for no direction to 1 for parallel streaks), measured on the picture with its
+ * slow changes taken out, so the smooth side of a heap doesn't count as a streak.</li>
  * <li><b>Shading, evenness and edges:</b> dark parts (stratocumulus, altocumulus, cumulus bases) against the brightest
  * parts; how even the grey is (stratus, altostratus, nimbostratus); and how sharp the cloud's edge against clear sky is
  * (cumulus's are sharp, cirrus's soft).</li>

@@ -16,7 +16,8 @@
 #                                    camera's frames, a card, Find and the 5x's hand-off, time travel, X-ray, red, through the Earth
 #   robo/run.sh Day                  the Day tab (3.7) on a sunny morning: the hub, a Sunshot through a simulated filter (spots
 #                                    counted and numbered as NOAA does), the bare-Sun stop, a halo caught, Venus found on the 5x,
-#                                    the Sky tab's Sun lock
+#                                    the Sky tab's Sun lock; since 3.8 a plane found on the 5x as it flies, altocumulus and a
+#                                    deep blue sky in the Cloud Collector, the planes in the Sky tab
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

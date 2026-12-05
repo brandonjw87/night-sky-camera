@@ -38,8 +38,8 @@ import java.util.TimeZone;
  * gravity sensor 5° off) stacked, its spots found, grouped, counted and matched to the report, which puts the photo's
  * turn right; the halos' and rainbows' angles against the textbooks'; the halo checker on simulated skies (a halo
  * with sundogs and the circumzenithal arc; the same sky without them; a sky of fair-weather clouds; a double rainbow);
- * today's Sun and Venus in daylight for the eastern US; the space station's crossings of the Sun checked the slow
- * way; and the daytime Sky Hunt cards.
+ * today's Sun, Venus in daylight and the Moon by day (3.8) for the eastern US; the space station's crossings of the
+ * Sun checked the slow way; and the daytime Sky Hunt cards.
  * <p>
  * Usage: DayTest [out dir]
  */
@@ -62,6 +62,7 @@ public final class DayTest {
         optics();
         halos(out);
         today();
+        moonDay();
         sunLock();
         bareSun();
         venusDay();
@@ -739,6 +740,60 @@ public final class DayTest {
 
     static boolean near(long t, long want, double minutes) {
         return Math.abs(t - want) <= minutes * 60_000L;
+    }
+
+    /**
+     * The Moon by day (3.8) over the week round December 2026's new Moon: a waning crescent in the morning sky beside
+     * Venus, then too near the Sun to see, then back as a waxing crescent in the afternoon; at first quarter, up all
+     * afternoon. The physics, not the minutes: findable only 25° or more from the Sun and 5° or more up, the lit side
+     * toward the Sun (waning in the morning west of it, waxing in the afternoon east of it).
+     */
+    static void moonDay() {
+        System.out.println("== the Moon by day, Philadelphia, December 5 to 17, 2026");
+        TimeZone ny = TimeZone.getTimeZone("America/New_York");
+        double lat = 39.95, lon = -75.17;
+        // Saturday December 5, 9 AM: a waning crescent, low in the south-east to south, beside Venus
+        long sat = MoonshotTest.utc(2026, 12, 5, 14, 0);
+        DayGuide.MoonDay m = DayGuide.moon(lat, lon, sat, ny);
+        String w = DayGuide.moonWords(m, ny);
+        System.out.println("  " + w);
+        check("Saturday 9 AM: a waning crescent up in daylight, 5-20% lit, 30-50° from the Sun, in the southern sky", m.findable && !m.waxing
+                        && m.illum > 0.05 && m.illum < 0.2 && m.elong > 30 && m.elong < 50 && m.az > 120 && m.az < 220
+                        && w.startsWith("The Moon is up in the daylight now: a waning crescent"),
+                String.format(Locale.US, "%.0f%% lit, %.0f° up at %.0f°, %.0f° from the Sun", m.illum * 100, m.alt, m.az, m.elong));
+        DayGuide.Venus v = DayGuide.venus(lat, lon, sat, ny);
+        double[] me = Astro.moonEnu(sat, Math.toRadians(lat), Math.toRadians(lon));
+        double sep = Math.toDegrees(Astro.sep(me, v.enu));
+        check("Saturday morning the Moon is within 15° of Venus (a fist or so)", sep < 15, String.format(Locale.US, "%.1f°", sep));
+        // the window of the rest of a day: always inside it the Moon is findable, and the edges are its rule's edges
+        boolean inside = m.fromMs > 0 && m.toMs >= m.fromMs;
+        for (long t = m.fromMs; inside && t <= m.toMs; t += 10 * 60_000L) inside = DayGuide.moon(lat, lon, t, ny).findable;
+        check("Saturday's window: findable from start to end", inside,
+                com.brandon.nightsky.processing.Tonight.clock(m.fromMs, ny) + " to " + com.brandon.nightsky.processing.Tonight.clock(m.toMs, ny));
+        // Tuesday December 8, noon: a day from new Moon, lost in the glare all day
+        DayGuide.MoonDay tue = DayGuide.moon(lat, lon, MoonshotTest.utc(2026, 12, 8, 17, 0), ny);
+        String tw = DayGuide.moonWords(tue, ny);
+        System.out.println("  " + tw);
+        check("Tuesday noon: under 25° from the Sun, not findable the rest of the day, \"lost in the glare\"", !tue.findable && tue.fromMs == 0
+                && tue.elong < 25 && tw.contains("lost in the glare"), String.format(Locale.US, "%.0f° from the Sun, %.0f%% lit", tue.elong, tue.illum * 100));
+        // Friday December 11, 7:30 AM: not up yet, but in the daytime sky later, waxing
+        DayGuide.MoonDay fri = DayGuide.moon(lat, lon, MoonshotTest.utc(2026, 12, 11, 12, 30), ny);
+        String fw = DayGuide.moonWords(fri, ny);
+        System.out.println("  " + fw);
+        check("Friday morning: a waxing crescent in the daytime sky later today, at its highest in the south", !fri.findable && fri.waxing
+                        && fri.fromMs > MoonshotTest.utc(2026, 12, 11, 12, 30) && fri.toMs > fri.fromMs && fri.bestAz > 135 && fri.bestAz < 235
+                        && fw.startsWith("The Moon is in today's daytime sky from"),
+                com.brandon.nightsky.processing.Tonight.clock(fri.fromMs, ny) + " to " + com.brandon.nightsky.processing.Tonight.clock(fri.toMs, ny)
+                        + String.format(Locale.US, ", best %.0f° up at %.0f°", fri.bestAlt, fri.bestAz));
+        // Thursday December 17, 3 PM: near first quarter, high in the south-east to south, about 90° from the Sun
+        DayGuide.MoonDay q = DayGuide.moon(lat, lon, MoonshotTest.utc(2026, 12, 17, 20, 0), ny);
+        System.out.println("  " + DayGuide.moonWords(q, ny));
+        check("Thursday 17th, 3 PM: near first quarter, findable, 70-110° east of the Sun", q.findable && q.waxing && q.illum > 0.3 && q.illum < 0.7
+                && q.elong > 70 && q.elong < 110, String.format(Locale.US, "%.0f%% lit, %.0f° up at %.0f°, %.0f° from the Sun", q.illum * 100, q.alt, q.az, q.elong));
+        // at night the words say it's up at night, not lost in the glare
+        DayGuide.MoonDay night = DayGuide.moon(lat, lon, MoonshotTest.utc(2026, 12, 18, 4, 0), ny);
+        String nw = DayGuide.moonWords(night, ny);
+        check("at 11 PM: not in the daytime sky, and not \"lost in the glare\"", !night.findable && !nw.contains("glare"), nw);
     }
 
     // ------------------------------------------------------------------------------------------------

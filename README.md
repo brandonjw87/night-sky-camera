@@ -41,11 +41,16 @@ counts them as astronomers have since 1848 and names each group with NOAA's numb
 (and stops the camera by itself if the filter is missing); **the Halo & Rainbow Hunter** shows where every ice-crystal
 halo, sundog and rainbow would be in the sky right now and checks the picture for the real thing; **Venus in daylight**
 finds the planet in a blue sky with the 5x; and **today's Sun** gives sunrise, sunset, the golden and blue hours and the
-Sun's path across the Sky tab, which now locks onto the Sun by day as it locks onto the stars by night.
+Sun's path across the Sky tab, which now locks onto the Sun by day as it locks onto the stars by night. Since 3.8 the
+Day tab has **the Plane Spotter** (every plane flying near you, from the open networks of volunteers' receivers: who,
+what, from where to where and how high, drawn in the Sky tab and found on the 5x, which then puts the compass right),
+**the Cloud Collector** (the ten kinds of cloud, measured from the camera's picture the way weather observers do and
+weighed with the forecast, and how blue the sky is on de Saussure's cyanometer of 1789), **contrails today** and **the
+Moon by day**.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.7.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.8.
 
 ## What it does
 
@@ -226,7 +231,7 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
-## The Day tab (3.7)
+## The Day tab (3.7, 3.8)
 
 The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location the first time.
 
@@ -258,7 +263,25 @@ The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location 
    points near the Sun.
 5. **The Sky tab by day:** sweep the phone past the Sun (don't look at it) and it locks on: **☀ Sun lock · the
    compass was 9° off**, and every label moves to where it really is.
-6. **Daytime Sky Hunt:** 12 cards, from the Sun (20 points) to a space station across the Sun (300).
+6. **The Plane Spotter** (3.8). The card names the nearest plane. **See them in the sky** opens the Sky tab with
+   every plane within 90 km drawn as a yellow plane, moving as it flies; tap one for its card (the airline, the plane,
+   where it's flying from and to, how high and fast, how far, its seats and wingspan, a fact, whether it leaves a
+   contrail today). **Spot one on the 5x** (or **Spot it with the 5x** on a plane's card) shows an arrow and a dashed
+   circle where the plane is; hold the circle on the picture and the camera rings the plane ("There it is"), shows a
+   close-up, and puts the compass right by it. **Snap it** saves the picture with the plane named; **Another plane**
+   picks a different one. The 5x shuts itself near the Sun. The planes come over the internet: they're off when the
+   forecast switch in Settings is off.
+7. **The Cloud Collector** (3.8). Fill the picture with one cloud and hold still: it measures the cloud and offers its
+   three best guesses, with the reasons; tap the right one to collect it (**All ten kinds** has the rest). The
+   yardsticks on the picture are the weather observers' (arm out straight: a little finger is 1°, three fingers 5°).
+   Point it at clear sky away from the Sun for the cyanometer: 25 or more catches a deep blue sky. **Show the cloud it
+   sees** colours what it counted as cloud; **Snap** saves the picture.
+8. **Contrails today** (3.8): whether planes up high leave white trails today, and whether the trails stay and
+   spread, from the forecast's temperature and moisture 9 to 12 km up. **The Moon by day** (3.8): whether the Moon is
+   in the daytime sky now or later today, how much is lit and where; **Find it** turns you to it in the Sky tab.
+9. **Daytime Sky Hunt:** 34 cards: 12 of the Sun's sky, from the Sun (20 points) to a space station across the Sun
+   (300); 11 planes, from an airliner (20) to a jumbo jet (120); and the ten clouds and a deep blue sky, from cumulus
+   (20) to cumulonimbus (100).
 
 ## Tonight (3.6)
 
@@ -857,7 +880,10 @@ tap **Stop the viewer** on the phone.
   ordinary photos: **Advanced > HDR photos**. A copy with names or satellite tracks drawn on it (**Save this
   copy**) is an ordinary photo.
 - What goes online: satellite orbits from CelesTrak (nothing is sent) and the cloud forecast from Open-Meteo
-  (your place rounded to about 10 km). Both can be turned off under Advanced. With a watch paired, the watch's
+  (your place rounded to about 10 km). Both can be turned off under Advanced. Since 3.7, NOAA's sunspot report
+  (nothing is sent). Since 3.8, the planes near you from adsb.fi, airplanes.live or adsb.lol (your place rounded to
+  about 10 km), and their routes from adsb.lol (asked by the flights' callsigns and positions): off with the
+  forecast. With a watch paired, the watch's
   messages go through ntfy.sh, locked with your phone's and watch's own key (the relay sees only scrambled text,
   and when they talk); since 2.6 they include the phone's place to about 10 km, for the Sky Pointer. Nothing else
   leaves the phone.
@@ -927,6 +953,16 @@ Cosmic Ray Hunter's muon count (about one a minute through each square centimetr
 Data Group's figure (*Review of Particle Physics*, "Cosmic rays"). The Sky Pointer turns the watch's compass to true
 north with Android's own model of the Earth's magnetic field (the World Magnetic Model).
 
+The Plane Spotter's planes come from the open networks of volunteers' ADS-B receivers, free for personal use without
+an account: [adsb.fi](https://adsb.fi/)'s open data, [airplanes.live](https://airplanes.live/) and
+[adsb.lol](https://adsb.lol/) (whose data, the route list included, is under the Open Database License, ODbL 1.0). The
+app asks at most every 10 seconds, and only while a screen with planes is open. The Cloud Collector's ten kinds and
+their sizes are the WMO's [International Cloud Atlas](https://cloudatlas.wmo.int/)'s; telling cloud from clear sky by
+red against blue is the all-sky cameras' classic test; the cyanometer is H.-B. de Saussure's (1789). The contrails are
+the Schmidt-Appleman criterion in U. Schumann's form ("On conditions for contrail formation from aircraft exhausts",
+*Meteorologische Zeitschrift* 5, 1996), with vapour pressures from D. M. Murphy and T. Koop (*Quarterly Journal of the
+Royal Meteorological Society* 131, 2005); the forecast's high levels are [Open-Meteo](https://open-meteo.com/)'s.
+
 ## For developers
 
 ### Layout
@@ -981,7 +1017,12 @@ app/src/main/java/com/brandon/nightsky/
     SolarReport         NOAA's Solar Region Summary fetched and kept (3.7)
     HaloActivity, HaloCamera  the Halo & Rainbow Hunter (3.7): the 0.5x camera, the lines, the check, the Sun lock
     VenusActivity       Venus by day on the 5x (3.7): the arrow, the dot found, the compass's error kept
-    CompassFix          the compass's error as the Sun or Venus last showed it, for 10 minutes (3.7)
+    CompassFix          the compass's error as the Sun, Venus or a plane last showed it, for 10 minutes (3.7)
+    PlaneData           the planes near here from the open ADS-B networks and their routes, kept in memory (3.8)
+    PlaneActivity       the Plane Spotter on the 5x (3.8): the arrow, the plane found and named, the compass put
+                        right by it, the close-up, Snap, another plane, the Sun shut out
+    CloudActivity       the Cloud Collector (3.8): the camera's picture measured, the three guesses, the ten kinds,
+                        the cyanometer, the mask, Snap
     SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
     Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
                         cards, silhouettes and badges drawn
@@ -1019,7 +1060,8 @@ app/src/main/java/com/brandon/nightsky/
         NightGuide      the Tonight card's guide (3.6): the planets tonight, the next big shower, the meteor night's
                         sessions, the Moon's best places, Jupiter's moons' events
         PassAlert       which space station passes get an alert, when, and its words (3.6)
-        DayGuide        today's Sun (3.7): sunrise, sunset, the golden and blue hours, its path; Venus by day
+        DayGuide        today's Sun (3.7): sunrise, sunset, the golden and blue hours, its path; Venus by day; the
+                        Moon by day (3.8)
         SunGeo          the Sun as a globe (3.7): its tilt and turn (Meeus ch. 29), a place on it in a photo
         SunSpots        sunspots found and counted on the stacked Sun (3.7): limb darkening, groups, Wolf's number
         SolarRegions    NOAA's Solar Region Summary read (3.7)
@@ -1028,6 +1070,14 @@ app/src/main/java/com/brandon/nightsky/
         HaloOptics      where each halo and rainbow is for where the Sun is (3.7)
         HaloFinder      whether the picture shows them (3.7)
         SunLock         the compass put right by the Sun by day (3.7)
+        Planes          the planes (3.8): the networks' answers read, dead reckoning, where each is in the sky from
+                        here, the types and airlines, the routes, the stories and the cards
+        PlaneFinder     a plane found in the 5x's picture (3.8): specks against the sky's slow changes, cloud and
+                        contrails told apart
+        Contrails       contrails today (3.8): the Schmidt-Appleman criterion on the forecast's high levels
+        CloudLook       a cloud picture measured (3.8): cover, the elements' size, fibres, shading, edges, the Sun
+                        through it, the cyanometer
+        Clouds          the ten kinds of cloud (3.8) weighed from the picture and the forecast, the best three offered
         MeteorReel      the meteor highlights picture (3.6)
         Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks
@@ -1205,7 +1255,15 @@ The 3.7 test: `DayTest` (an output folder, for its pictures: the Sun's tilt and 
 NOAA's Solar Region Summary read and counted; the sunspot finder on simulated Suns with and without spots, at the
 limb and in the middle; the halo and rainbow angles against the textbooks; the halo checker on simulated skies, with
 and without each halo; today's Sun; the Sun lock with a white cloud in the frame; the bare-Sun check; Venus in a
-bright, uneven sky; the Sun's crossings; the daytime cards).
+bright, uneven sky; the Sun's crossings; the daytime cards). Since 3.8 it also checks the Moon by day over the week
+of December 2026's new Moon.
+The 3.8 tests: `PlaneTest` (an output folder, for its pictures: the open networks' answers read, names, flight numbers,
+airlines and types; where a plane is in the sky from here, against hand sums; a minute of dead reckoning; the planes
+placed for the Sky tab and their cards; the route list; contrails by the Schmidt-Appleman criterion; the plane finder
+on simulated 5x pictures: white and dark planes, lights at night, a contrail with the plane at its head, pieces of
+cloud refused) and `CloudTest` (an output folder: the cyanometer; simulated skies of all ten kinds, each named first;
+cirrocumulus, altocumulus and stratocumulus told apart by size alone; the Sun through a veil and through a sheet; the
+forecast for the hour; the cards).
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 
@@ -1238,4 +1296,9 @@ metering, focus, 150 frames, three sunspot groups found, counted and given NOAA'
 the bare Sun (the camera stops within three frames); the Halo & Rainbow Hunter on a simulated sky with a halo and
 sundogs (the Sun lock puts the compass right, both seen and caught); Venus by day in a vignetted blue sky on the 5x
 (found, the compass's error kept, snapped, the camera shut near the Sun and opened again); and the Sky tab's Sun lock.
+Since 3.8 it also flies three planes over the robot (an Airbus A321 at 36,000 ft, a Dreamliner, a Cessna) from a
+saved network answer: the Day tab's plane, contrail, cloud and Moon lines; the Plane Spotter finding the A321 in the
+5x's picture as it flies, the compass put right by it, Snap, another plane and the Sun shut out; the Cloud Collector
+naming simulated altocumulus with the forecast, the pick, the mask and the ten kinds, and a deep blue sky on the
+cyanometer; and the planes in the Sky tab, whose **Spot it** opens the Plane Spotter on the right plane.
 [robo/README.md](robo/README.md) lists every scenario.
