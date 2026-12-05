@@ -23,11 +23,15 @@ import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.Clouds;
 import com.brandon.nightsky.processing.Contrails;
 import com.brandon.nightsky.processing.DayGuide;
+import com.brandon.nightsky.processing.Eratosthenes;
 import com.brandon.nightsky.processing.HaloOptics;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
+import com.brandon.nightsky.processing.Snowflakes;
 import com.brandon.nightsky.processing.SolarRegions;
 import com.brandon.nightsky.processing.SunDiary;
+import com.brandon.nightsky.processing.SunGeo;
+import com.brandon.nightsky.processing.SunsetForecast;
 import com.brandon.nightsky.processing.Tonight;
 
 import java.text.SimpleDateFormat;
@@ -42,7 +46,10 @@ import java.util.TimeZone;
  * filter on the 5x, counted, numbered as NOAA numbers them) and the Halo &amp; Rainbow Hunter (the wide camera shows
  * where the ice-crystal halos and rainbows would be, and checks for them), then Venus in daylight, and the daytime
  * cards caught for Sky Hunt. Since 3.8 also the Plane Spotter (the planes overhead, named, and found on the 5x) with
- * today's contrails, the Cloud Collector (the ten kinds of cloud, named on the main camera) and the Moon by day.
+ * today's contrails, the Cloud Collector (the ten kinds of cloud, named on the main camera) and the Moon by day. Since
+ * 3.9 the Sunset Lab (the low Sun measured on the 5x, the green flash watched for, the Earth's shadow, with the sunset
+ * colour forecast), the Snowflake Catcher (snow crystals named on the macro camera) and Measure the Earth (as
+ * Eratosthenes did).
  */
 public final class DayActivity extends Activity {
     private DayUi ui;
@@ -51,6 +58,8 @@ public final class DayActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private LinearLayout col;
     private TextView sunNow, sunLines, sunshotLine, haloLine, venusLine, huntLine, dateLine, planeLine, contrailLine, cloudLine, moonLine;
+    /** The Sunset Lab's, the Snowflake Catcher's and Measure the Earth's lines (3.9). */
+    private TextView sunsetLine, sunsetColourLine, snowLine, earthLine;
     private SunPathView pathView;
     private Button venusFind, venusShoot, moonFind;
     /** The tab bar (for the robots). */
@@ -148,6 +157,39 @@ public final class DayActivity extends Activity {
         shot.addView(warn, ui.gap(8));
         col.addView(shot, ui.gap(14));
 
+        // the Sunset Lab (3.9)
+        LinearLayout sunset = ui.card();
+        sunset.addView(ui.kicker("SUNSET LAB", DayUi.ORANGE));
+        sunset.addView(ui.text("The sunset, measured on the 5x", 21, DayUi.INK, true), ui.gap(4));
+        sunset.addView(ui.text("The air near the ground bends the low Sun's light: it squashes the Sun and paints a thin green rim on top. "
+                + "The 5x measures both against the textbook, watches the last sliver for the green flash, and makes a slow-motion GIF of "
+                + "the last seconds. Then turn round for the Earth's shadow and the pink Belt of Venus.", 14, DayUi.SUB, false), ui.gap(4));
+        sunsetLine = ui.text("", 15, DayUi.INK, false);
+        sunset.addView(sunsetLine, ui.gap(8));
+        sunsetColourLine = ui.text("", 14, DayUi.SUB, false);
+        sunset.addView(sunsetColourLine, ui.gap(6));
+        LinearLayout sr = new LinearLayout(this);
+        Button shadow = ui.button("The Earth's shadow", false);
+        shadow.setTag("day:shadow");
+        shadow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, ShadowActivity.class));
+            }
+        });
+        Button lab = ui.button("Open the Sunset Lab", true);
+        lab.setTag("day:sunset");
+        lab.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, SunsetActivity.class));
+            }
+        });
+        sr.addView(shadow, ui.weight());
+        sr.addView(lab, ui.weight());
+        sunset.addView(sr, ui.gap(10));
+        col.addView(sunset, ui.gap(14));
+
         // the Halo & Rainbow Hunter
         LinearLayout halo = ui.card();
         halo.addView(ui.kicker("HALO & RAINBOW HUNTER", DayUi.SKY));
@@ -220,6 +262,26 @@ public final class DayActivity extends Activity {
         cloud.addView(cl, ui.gap(10));
         col.addView(cloud, ui.gap(14));
 
+        // the Snowflake Catcher (3.9)
+        LinearLayout snow = ui.card();
+        snow.addView(ui.kicker("SNOWFLAKE CATCHER", DayUi.SKY));
+        snow.addView(ui.text("Name the snow crystal on your sleeve", 21, DayUi.INK, true), ui.gap(4));
+        snow.addView(ui.text("Catch falling snow on a dark glove and hold the phone close: the macro camera measures a crystal (how big, how "
+                + "many arms, branched or plain, frosted or clumped), the forecast says how cold the cloud it grew in was, and together "
+                + "they name it, from the classic six-armed star to the rare twelve-armed one.", 14, DayUi.SUB, false), ui.gap(4));
+        snowLine = ui.text("", 15, DayUi.INK, false);
+        snow.addView(snowLine, ui.gap(8));
+        Button sn = ui.button("Open the Snowflake Catcher", true);
+        sn.setTag("day:snow");
+        sn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, SnowActivity.class));
+            }
+        });
+        snow.addView(sn, ui.gap(10));
+        col.addView(snow, ui.gap(14));
+
         // Venus in daylight
         LinearLayout venus = ui.card();
         venus.addView(ui.kicker("VENUS IN DAYLIGHT", DayUi.SKY));
@@ -247,6 +309,26 @@ public final class DayActivity extends Activity {
         vr.addView(venusShoot, ui.weight());
         venus.addView(vr, ui.gap(10));
         col.addView(venus, ui.gap(14));
+
+        // Measure the Earth (3.9)
+        LinearLayout earth = ui.card();
+        earth.addView(ui.kicker("MEASURE THE EARTH", DayUi.ORANGE));
+        earth.addView(ui.text("How big is the Earth? Measure it", 21, DayUi.INK, true), ui.gap(4));
+        earth.addView(ui.text("About 240 BC, Eratosthenes measured the whole Earth with a shadow and a map. Your phone does it in two "
+                + "minutes: the camera measures how far the Sun is from straight overhead, the almanac knows where on Earth it's straight "
+                + "overhead right now, and the map says how far away that is.", 14, DayUi.SUB, false), ui.gap(4));
+        earthLine = ui.text("", 15, DayUi.INK, false);
+        earth.addView(earthLine, ui.gap(8));
+        Button ea = ui.button("Measure the Earth", true);
+        ea.setTag("day:measure");
+        ea.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, EarthActivity.class));
+            }
+        });
+        earth.addView(ea, ui.gap(10));
+        col.addView(earth, ui.gap(14));
 
         // the Moon by day (3.8)
         LinearLayout moon = ui.card();
@@ -293,6 +375,8 @@ public final class DayActivity extends Activity {
         fetchReport();
         planes();
         clouds();
+        sunsetColours();
+        snow();
     }
 
     @Override
@@ -420,6 +504,8 @@ public final class DayActivity extends Activity {
             venusShoot.setVisibility(View.GONE);
             moonLine.setText("");
             moonFind.setVisibility(View.GONE);
+            sunsetLine.setText("");
+            earthLine.setText("");
         } else {
             dateLine.setText(f.format(new Date(now)) + String.format(Locale.US, " · %.2f°%s, %.2f°%s", Math.abs(place.latDeg), place.latDeg >= 0 ? "N" : "S",
                     Math.abs(place.lonDeg), place.lonDeg >= 0 ? "E" : "W"));
@@ -440,6 +526,8 @@ public final class DayActivity extends Activity {
             DayGuide.MoonDay md = DayGuide.moon(place.latDeg, place.lonDeg, now, tz);
             moonLine.setText(DayGuide.moonWords(md, tz));
             moonFind.setVisibility(md.alt > 0 ? View.VISIBLE : View.GONE);
+            sunsetLine.setText(sunsetWords(place.latDeg, place.lonDeg, now, tz));
+            earthLine.setText(earthWords(Eratosthenes.advice(place.latDeg, place.lonDeg, now, tz), tz));
         }
         huntWords();
         if (sunshotLine.getText().length() == 0) sunshotWords(SolarReport.kept(this));
@@ -474,6 +562,89 @@ public final class DayActivity extends Activity {
         sunshotLine.setText(sb.toString());
     }
 
+    /** "Today's sunset is at 4:38 PM in the south-west. The Lab opens at 3:52 PM, when the Sun is under 8° up." */
+    static String sunsetWords(double lat, double lon, long now, TimeZone tz) {
+        DayGuide.Day d = DayGuide.day(lat, lon, now, tz);
+        long opens = SunsetActivity.nextLow(lat, lon, now, SunsetActivity.OPEN_DEG);
+        StringBuilder sb = new StringBuilder();
+        if (d.sunset > now) sb.append(String.format(Locale.US, "Today's sunset is at %s in the %s.", Tonight.clock(d.sunset, tz), DayGuide.way(d.sunsetAz)));
+        else if (d.sunset > 0 && now - d.sunset < 45 * 60_000L) sb.append("The Sun has set: turn round for the Earth's shadow and the Belt of Venus.");
+        else if (d.sunset > 0) sb.append("Today's sunset was at ").append(Tonight.clock(d.sunset, tz)).append('.');
+        else sb.append("No sunset here today.");
+        if (opens > 0 && opens <= now + 60_000L) sb.append(" The Lab is open now: the Sun is low.");
+        else if (opens > 0) {
+            boolean morning = SunGeo.view(opens + 60_000L, lat, lon).alt > SunGeo.view(opens, lat, lon).alt;
+            sb.append(" The Lab opens ").append(SunsetActivity.at(opens, now)).append(morning ? ", for the sunrise." : ", when the Sun is under 8° up.");
+        }
+        return sb.toString();
+    }
+
+    /** "Best today from 10:05 AM to 2:20 PM, while the Sun is over 15° up." */
+    static String earthWords(Eratosthenes.Advice a, TimeZone tz) {
+        if (a == null) return "";
+        if (a.noonAlt < Eratosthenes.MIN_ALT_DEG) {
+            return String.format(Locale.US, "The Sun only gets %.0f° up today: too low to measure well. Try on a day when it climbs past %.0f°.", a.noonAlt,
+                    Eratosthenes.MIN_ALT_DEG);
+        }
+        if (a.amFrom == 0 || a.pmTo == 0) return "The Sun is high all day today: any time is good.";
+        if (a.allDay) {
+            return String.format(Locale.US, "Best today any time from %s to %s, while the Sun is over %.0f° up.", Tonight.clock(a.amFrom, tz),
+                    Tonight.clock(a.pmTo, tz), Eratosthenes.MIN_ALT_DEG);
+        }
+        return String.format(Locale.US, "Best today from %s to %s or from %s to %s, while the Sun is %.0f° to %.0f° up: the lower it is, the better the "
+                        + "answer.", Tonight.clock(a.amFrom, tz), Tonight.clock(a.amTo, tz), Tonight.clock(a.pmFrom, tz), Tonight.clock(a.pmTo, tz),
+                Eratosthenes.MIN_ALT_DEG, Eratosthenes.BEST_TOP_DEG);
+    }
+
+    /** The next sunset's (and sunrise's) colour forecast, for the Sunset Lab's card. */
+    void sunsetColours() {
+        final Locator.Place p = place;
+        if (p == null) {
+            sunsetColourLine.setText("");
+            return;
+        }
+        if (!prefs.forecast()) {
+            sunsetColourLine.setText("The sunset colour forecast is off: the forecast switch in Settings turns it on.");
+            return;
+        }
+        SunsetForecasts.refresh(this, p.latDeg, p.lonDeg, false, new SunsetForecasts.Callback() {
+            @Override
+            public void done(List<SunsetForecast.Outlook> o, String error) {
+                if (isFinishing()) return;
+                if (o == null || o.isEmpty()) {
+                    sunsetColourLine.setText(error.isEmpty() ? "" : "No sunset colour forecast just now: " + error);
+                    return;
+                }
+                sunsetColourLine.setText(o.get(0).sentence);
+            }
+        });
+    }
+
+    /** Snow in the forecast and where it grows, for the Snowflake Catcher's card, and the kinds caught. */
+    void snow() {
+        final Locator.Place p = place;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Snowflakes.Weather w = p == null ? null : Snowflakes.fromOpenMeteo(Forecasts.json(app, p.latDeg, p.lonDeg), System.currentTimeMillis());
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        SkyHunt h = Hunt.load(DayActivity.this);
+                        int got = 0;
+                        for (String[] c : SkyHunt.SNOW_CARDS) if (h.has(c[0])) got++;
+                        String s = Snowflakes.weatherWords(w);
+                        int all = SkyHunt.SNOW_CARDS.length;
+                        snowLine.setText((s.isEmpty() ? "" : s + "\n") + (got == 0 ? "No snow crystals caught yet." : got == all
+                                ? "All " + all + " kinds caught: you're a snow scientist!" : got + " of the " + all + " kinds caught."));
+                    }
+                });
+            }
+        }, "snow").start();
+    }
+
     private void huntWords() {
         SkyHunt h = Hunt.load(this);
         int got = 0;
@@ -487,8 +658,12 @@ public final class DayActivity extends Activity {
         int planes = 0, clouds = 0;
         for (String[] c : SkyHunt.PLANE_CARDS) if (h.has(c[0])) planes++;
         for (String[] c : SkyHunt.CLOUD_CARDS) if (h.has(c[0])) clouds++;
-        String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d.", planes, SkyHunt.PLANE_CARDS.length, clouds,
-                SkyHunt.CLOUD_CARDS.length);
+        int sunsets = 0, snow = 0;
+        for (String[] c : SkyHunt.SUNSET_CARDS) if (h.has(c[0])) sunsets++;
+        for (String[] c : SkyHunt.SNOW_CARDS) if (h.has(c[0])) snow++;
+        String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d. Sunsets and twilight: %d of %d. Snow crystals: %d of %d.",
+                planes, SkyHunt.PLANE_CARDS.length, clouds, SkyHunt.CLOUD_CARDS.length, sunsets, SkyHunt.SUNSET_CARDS.length, snow,
+                SkyHunt.SNOW_CARDS.length);
         huntLine.setText((got == 0 ? String.format(Locale.US, "%d daytime cards to catch: the Sun and its spots, halos, sundogs, rainbows, Venus at "
                 + "noon, and a space station crossing the Sun (300 points).", SkyHunt.DAYTIME.length)
                 : String.format(Locale.US, "%d of %d daytime cards caught: %s.", got, SkyHunt.DAYTIME.length, names)) + more);

@@ -21,6 +21,17 @@ import java.util.zip.GZIPInputStream;
  * Kept in the app's files and asked for again after an hour; the screen works without it.
  */
 final class Forecasts {
+    /** The pressure levels asked for (hPa): the snow's ({@link com.brandon.nightsky.processing.Snowflakes#LEVELS}) and the contrails'. */
+    static final int[] LEVELS = levels();
+
+    private static int[] levels() {
+        int[] a = com.brandon.nightsky.processing.Snowflakes.LEVELS, b = com.brandon.nightsky.processing.Contrails.LEVELS;
+        int[] out = new int[a.length + b.length];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
     /** Asked for again after this long. */
     static final long FRESH_MS = 3600_000L;
     /** Used for tonight's score up to this old. */
@@ -65,14 +76,14 @@ final class Forecasts {
 
     /**
      * Whether it is time to ask again (nothing cached for here, or older than an hour, or kept by a version from before
-     * 3.8 and so without the levels the contrails and the clouds need).
+     * 3.8 and so without the levels the contrails and the clouds need, or from before 3.9 and so without the snow's).
      */
     static boolean due(Context c, double latDeg, double lonDeg) {
         Tonight.Forecast f = cached(c, latDeg, lonDeg);
         if (f == null || System.currentTimeMillis() - f.fetchedMs > FRESH_MS) return true;
         if (levelsRefused) return false;
         String j = json(c, latDeg, lonDeg);
-        return j == null || !j.contains("temperature_250hPa");
+        return j == null || !j.contains("temperature_250hPa") || !j.contains("temperature_850hPa");
     }
 
     /** The forecast service refused the 3.8 address (its new variables) once: the older one is used from then on. */
@@ -97,7 +108,9 @@ final class Forecasts {
     /**
      * The forecast's address: the cloud cover by height, humidity, temperature, wind and visibility for tonight's score;
      * since 3.8 also the rain and the air's instability (for naming clouds), and the temperature, humidity and height of
-     * the 300, 250 and 200 hPa levels, where the airliners fly (for contrails).
+     * the 300, 250 and 200 hPa levels, where the airliners fly (for contrails); since 3.9 the snowfall, the weather's code,
+     * the freezing level, the pressure at the ground (the Sunset Lab's refraction) and the levels from 1000 to 500 hPa
+     * (where a snowflake grew: the Snowflake Catcher).
      */
     static String url(double latDeg, double lonDeg) {
         return url(latDeg, lonDeg, !levelsRefused);
@@ -111,13 +124,14 @@ final class Forecasts {
                     latDeg, lonDeg);
         }
         StringBuilder levels = new StringBuilder();
-        for (int hp : com.brandon.nightsky.processing.Contrails.LEVELS) {
+        // 3.9: the snow's levels (where a snowflake grew) under the airliners' (where contrails form)
+        for (int hp : LEVELS) {
             levels.append(",temperature_").append(hp).append("hPa,relative_humidity_").append(hp).append("hPa,geopotential_height_").append(hp).append("hPa");
         }
         return String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f"
                 + "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dew_point_2m,"
-                + "temperature_2m,wind_speed_10m,visibility,precipitation,cape%s&forecast_days=3&past_days=1&timezone=GMT&timeformat=unixtime",
-                latDeg, lonDeg, levels);
+                + "temperature_2m,wind_speed_10m,visibility,precipitation,cape,snowfall,weather_code,freezing_level_height,surface_pressure%s"
+                + "&forecast_days=3&past_days=1&timezone=GMT&timeformat=unixtime", latDeg, lonDeg, levels);
     }
 
     /** Asks for a new forecast on a background thread if one is due (or {@code force}); {@code cb} may be null. */

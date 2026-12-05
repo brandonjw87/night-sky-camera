@@ -425,7 +425,7 @@ public final class SunsetForecast {
         o.visKm = at(p0.ms, p0.vis, t) / 1000;
         o.rhPct = at(p0.ms, p0.rh, t);
         o.air = !Double.isNaN(o.aod) ? airFromAod(o.aod) : !Double.isNaN(o.visKm) ? airFromVisibility(o.visKm) : 1;
-        if (!Double.isNaN(o.rhPct)) o.air *= o.rhPct >= 95 ? 0.75 : o.rhPct >= 85 ? 0.9 : 1;
+        if (!Double.isNaN(o.rhPct)) o.air *= airFromHumidity(o.rhPct);
 
         // rain here or just toward the Sun
         o.rainMm = max(rainAround(p0, t), rainAround(p50, t));
@@ -472,6 +472,11 @@ public final class SunsetForecast {
     }
 
     /** The air from the visibility (km): 1 at 30 km or more, 0.95 at 20, 0.85 at 10, 0.65 at 5, 0.4 at 3 or less. */
+    /** Damp air mutes the colours too (mist forming on the haze): 0.75 at 95% humidity and over, 0.9 from 85%. */
+    static double airFromHumidity(double rhPct) {
+        return rhPct >= 95 ? 0.75 : rhPct >= 85 ? 0.9 : 1;
+    }
+
     static double airFromVisibility(double km) {
         if (km >= 30) return 1.0;
         if (km >= 20) return ramp(km, 20, 0.95, 30, 1.0);
@@ -523,7 +528,8 @@ public final class SunsetForecast {
                 case 3:
                     if (!Double.isNaN(o.aod) && o.aod >= 0.5) return "Smoky or dusty air: the Sun may look deep red, but the clouds will be muted.";
                     double fromHaze = !Double.isNaN(o.aod) ? airFromAod(o.aod) : !Double.isNaN(o.visKm) ? airFromVisibility(o.visKm) : 1;
-                    if (fromHaze >= 0.9 && !Double.isNaN(o.rhPct)) {
+                    // whichever mutes it more: the haze, or damp air
+                    if (!Double.isNaN(o.rhPct) && airFromHumidity(o.rhPct) < fromHaze) {
                         return String.format(Locale.US, "Damp, misty air (humidity %.0f%%) will mute the colours.", o.rhPct);
                     }
                     if (Double.isNaN(o.aod) && !Double.isNaN(o.visKm)) {

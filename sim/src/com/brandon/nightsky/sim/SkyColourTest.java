@@ -550,8 +550,10 @@ public final class SkyColourTest {
         EarthShadow.View night = EarthShadow.at(LAT, LON, MoonshotTest.utc(2026, 12, 6, 7, 0));
         String gw = EarthShadow.words(night, TZ);
         SENTENCES.add(gw);
+        // the best moment is the Sun 2° down, about 7:00 AM here (sunrise 7:12): the same moment as dawn's above
         check("at 2 AM: next before sunrise, facing north-west", !night.visible && !night.evening && Math.abs(night.fromMs - t.blueAm) < 60_000L
-                && gw.startsWith("Before sunrise, face north-west") && gw.contains("Best at about 6:"), gw);
+                && Math.abs(night.bestMs - m) < 90_000L && gw.startsWith("Before sunrise, face north-west")
+                && gw.contains("Best at about " + Tonight.clock(night.bestMs, TZ)), gw);
     }
 
     // ------------------------------------------------------------------------------------------------

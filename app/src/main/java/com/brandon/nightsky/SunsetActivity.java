@@ -453,8 +453,13 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
 
     /** The next moment (within two days, minute by minute) the Sun's middle is at most {@code deg} up and not yet set; 0 if none. */
     long next(long now, double deg) {
+        return place == null ? 0 : nextLow(place.latDeg, place.lonDeg, now, deg);
+    }
+
+    /** {@link #next} for any place (the Day tab's card asks it too). */
+    static long nextLow(double lat, double lon, long now, double deg) {
         for (long t = now; t < now + 48 * 3600_000L; t += 60_000L) {
-            double a = Refraction.trueToApparent(SunGeo.view(t, place.latDeg, place.lonDeg).alt, 1);
+            double a = Refraction.trueToApparent(SunGeo.view(t, lat, lon).alt, 1);
             if (a <= deg && a >= SET_DEG) return t;
         }
         return 0;

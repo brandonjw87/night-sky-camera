@@ -59,8 +59,8 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
     /** Readings each way, the ring the Sun must be in (share of the picture's short side), and the most the phone may move between frames (degrees). */
     static final int EACH = 12;
     static final double RING = 0.14, STILL_DEG = 0.25;
-    /** How high the Sun must be (degrees): under the first the air's bending is too uncertain, under the second it's less accurate. */
-    static final double MIN_ALT = 4, GOOD_ALT = 10;
+    /** How high the Sun must be (degrees): under the first the air's bending is too uncertain, under the second it's rougher (trees and houses, and a less sure bending). */
+    static final double MIN_ALT = 4, GOOD_ALT = Eratosthenes.MIN_ALT_DEG;
     /** The phone counts as upright (or upside down) with its top this far up (or down): the sine of the angle. */
     static final double UPRIGHT = 0.35;
     /** Within these (per cent): the cards. */
@@ -191,13 +191,13 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
                 + "day, at Syene far to the south, the Sun shone straight down a deep well: it was right overhead. At Alexandria at the same "
                 + "moment a stick's shadow showed the Sun 7.2° from overhead, a fiftieth of a circle. So Syene must be a fiftieth of the "
                 + "way round the Earth, and since it was 5,000 stadia away, the Earth was 50 × 5,000 = 250,000 stadia round: somewhere "
-                + "between 39,000 and 46,600 km, depending on how long his stadion was. The real answer: about 40,000 km.\n\n"
+                + "between about 39,000 and 46,000 km, depending on how long his stadion was. The real answer: about 40,000 km.\n\n"
                 + "You do the same. The almanac knows where on Earth the Sun is straight overhead right now (your Syene), and the map how "
                 + "far away that is. Your camera measures how far from overhead the Sun is where you are. Then: the Earth is as many "
                 + "times that distance round as your angle goes into 360°.\n\n"
                 + "Hold the phone up so the Sun is in the ring, still, until the readings are in; then turn the phone upside down and do it "
                 + "again. That cancels the camera sitting a little crooked in the phone, as surveyors do. Look at the screen, never at "
-                + "the Sun. Best with the Sun between 10° and 35° up.", 14, DayUi.INK, false);
+                + "the Sun. Best with the Sun between 15° and 35° up.", 14, DayUi.INK, false);
         story.addView(storyText, ui.gap(4));
         below.addView(story, ui.gap(14));
         showProgress();
@@ -289,8 +289,8 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
     String aimWords() {
         if (place == null) return "Where are you? Allow the location on the Photos tab: the map's distance needs it.";
         double a = sunAlt();
-        if (a < MIN_ALT) return a < 0 ? "The Sun is down. Come back in daylight (best with it 10° to 35° up)."
-                : "The Sun is too low: near the horizon the air bends its light unpredictably. Best 10° to 35° up.";
+        if (a < MIN_ALT) return a < 0 ? "The Sun is down. Come back in daylight (best with it 15° to 35° up)."
+                : "The Sun is too low: near the horizon the air bends its light unpredictably. Best 15° to 35° up.";
         if (stage == Stage.UPSIDE_DOWN) return "Now turn the phone upside down, and put the Sun in the ring again";
         return "Hold the phone up so the Sun is in the ring, and keep still";
     }
@@ -401,7 +401,7 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
     void showProgress() {
         double a = sunAlt();
         String low = !Double.isNaN(a) && a >= MIN_ALT && a < GOOD_ALT ? String.format(Locale.US, " The Sun is only %.0f° up: it works, but "
-                + "10° to 35° is better.", a) : "";
+                + "15° to 35° is better.", a) : "";
         if (stage == Stage.DONE) {
             progress.setText("Done: 2 × " + EACH + " readings.");
         } else {
@@ -416,7 +416,8 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
         Eratosthenes.Result r = Eratosthenes.measure(samples, place.latDeg, place.lonDeg);
         result = r;
         resultBox.setVisibility(View.VISIBLE);
-        resultText.setText(Eratosthenes.words(r));
+        String how = Eratosthenes.checkWords(r);
+        resultText.setText(Eratosthenes.words(r) + (how.isEmpty() ? "" : "\n\n" + how) + (r.ok ? "\n\n" + Eratosthenes.eratosthenesWords() : ""));
         diagram.set(r);
         if (r.ok) {
             double off = Math.abs(r.percentOff);
