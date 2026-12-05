@@ -14,6 +14,9 @@ import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SolarRegions;
 import com.brandon.nightsky.processing.SunGeo;
 import com.brandon.nightsky.processing.SunSpots;
+import com.brandon.nightsky.processing.SunLook;
+import com.brandon.nightsky.processing.SunDiary;
+import com.brandon.nightsky.processing.MoonLook;
 import com.brandon.nightsky.processing.TransitFinder;
 
 import java.io.File;
@@ -203,6 +206,57 @@ public final class DayTest {
                 big.region == null ? 0 : big.region.area, ratio));
         check("NOAA's count from the report", sp.noaaCount == 64, sp.noaaCount + "");
         MoonshotTest.png(new File(out, "sunshot.png"), st.w, L);
+        // the photo: gold, then labelled
+        MoonLook.Picture pic = SunLook.enlarge(st);
+        int[] gold = pic.argb.clone();
+        AwtPainter pa = new AwtPainter(pic.argb, pic.w, pic.h);
+        float size = 34;
+        java.util.List<SunLook.Label> labels = SunLook.layout(pic, st, sp, true, pa, size);
+        MoonLook.captions(pa, pic, SunLook.title(PHOTO, java.util.TimeZone.getTimeZone("America/New_York")),
+                SunLook.caption(st, "12:00 PM", "Washington"), size);
+        SunLook.paint(pa, pic, v, sp.upPa, labels, SunLook.headline(sp), SunLook.lines(sp), size);
+        int[] lab = pa.pixels();
+        writePng(new File(out, "sunshot_photo.png"), gold, pic.w, pic.h);
+        writePng(new File(out, "sunshot_labelled.png"), lab, pic.w, pic.h);
+        boolean apart = true;
+        for (int i = 0; i < labels.size(); i++) {
+            for (int j = 0; j < i; j++) {
+                SunLook.Label a = labels.get(i), c = labels.get(j);
+                apart &= Math.abs(a.tx - c.tx) > 40 || Math.abs(a.ty - c.ty) > size * 1.6;
+            }
+        }
+        check("the labelled photo: a label for each group, AR numbers, the Earth by the biggest, none on another", labels.size() == 3
+                && "AR 4302".equals(labels.get(0).title) && labels.get(0).earth && apart, labels.size() + " labels");
+        // the middle of the photo gold: red over green over blue
+        int mid = gold[(int) pic.cy * pic.w + (int) pic.cx];
+        int mr = (mid >> 16) & 255, mg = (mid >> 8) & 255, mb = mid & 255;
+        check("the Sun in gold, bright in the middle", mr > 200 && mr >= mg && mg > mb, mr + "," + mg + "," + mb);
+        for (String line : SunLook.story(sp, PHOTO, java.util.TimeZone.getTimeZone("America/New_York"))) System.out.println("   " + line);
+        // the diary: a day before with AR 4302, one a turn before with a group where AR 4305 is now
+        java.util.TimeZone ny = java.util.TimeZone.getTimeZone("America/New_York");
+        java.util.List<SunDiary.Entry> diary = new java.util.ArrayList<SunDiary.Entry>();
+        SunDiary.Entry before = new SunDiary.Entry();
+        before.ms = PHOTO - 3 * 86_400_000L;
+        before.day = SunDiary.day(before.ms, ny);
+        before.count = 41;
+        before.regions.add(new double[]{4302, -14, 999});
+        SunDiary.add(diary, before);
+        SunDiary.Entry turn = new SunDiary.Entry();
+        turn.ms = PHOTO - 27 * 86_400_000L;
+        turn.day = SunDiary.day(turn.ms, ny);
+        turn.count = 22;
+        SunSpots.Group g4305 = null;
+        for (SunSpots.Group g : sp.groups) if (g.region != null && g.region.number == 4305) g4305 = g;
+        turn.regions.add(new double[]{4280, 17, g4305 == null ? 0 : v.carrington(g4305.cmd) + 3});
+        SunDiary.add(diary, turn);
+        SunDiary.Entry today = SunDiary.of(sp, v, PHOTO, ny);
+        SunDiary.add(diary, today);
+        diary = SunDiary.fromJson(SunDiary.toJson(diary));
+        java.util.List<String> dl = SunDiary.lines(diary, diary.get(0), ny);
+        for (String line : dl) System.out.println("   " + line);
+        String all = String.join(" ", dl);
+        check("the diary: AR 4302 seen 3 days before and carried ~40° across; AR 4305 where AR 4280 was a turn ago; three days kept",
+                diary.size() == 3 && all.contains("AR 4302 is in your diary from December 1") && all.contains("AR 4305 is where AR 4280 was"), dl.size() + " lines");
         // no spots: a plain Sun
         MoonSim plain = SunSim.make(v, upPa, SCALE, 6, null);
         MoonshotTest.Burst pb = MoonshotTest.shoot(plain, 40, 160, 23, 0);
