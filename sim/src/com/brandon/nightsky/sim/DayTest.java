@@ -18,6 +18,7 @@ import com.brandon.nightsky.processing.SunGeo;
 import com.brandon.nightsky.processing.SunSpots;
 import com.brandon.nightsky.processing.SunLook;
 import com.brandon.nightsky.processing.SunLock;
+import com.brandon.nightsky.processing.SunSafety;
 import com.brandon.nightsky.processing.StarLock;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SunDiary;
@@ -62,6 +63,7 @@ public final class DayTest {
         halos(out);
         today();
         sunLock();
+        bareSun();
         venusDay();
         transits();
         hunt();
@@ -105,7 +107,7 @@ public final class DayTest {
     // ------------------------------------------------------------------------------------------------
 
     /** The spots drawn on the simulated Sun at the photo's moment: {lat, cmd, umbra, penumbra}, and the groups' regions. */
-    static final double[][] SPOTS = {
+    public static final double[][] SPOTS = {
             {-14, -20, 0.62, 1.55}, {-13, -14.5, 0.42, 1.05}, {-15.5, -17, 0.26, 0.62},
             {18, 35, 0.48, 1.15}, {17, 39.5, 0.32, 0.75},
             {8, -55, 0.38, 0.85},
@@ -121,22 +123,34 @@ public final class DayTest {
 
     /** A Solar Region Summary in NOAA's format, the regions where they were at its 24:00 UTC. */
     static String srs() {
+        return srsFor(PHOTO, VALID);
+    }
+
+    /**
+     * The same report for another day (the robot's, 3.7): issued half an hour after {@code validMs} (a midnight UTC), the
+     * regions placed so that at {@code photoMs} they sit where {@link #SPOTS} draws the spots.
+     */
+    public static String srsFor(long photoMs, long validMs) {
+        java.text.SimpleDateFormat ymd = new java.text.SimpleDateFormat("yyyy MMM dd", Locale.US), dmy = new java.text.SimpleDateFormat("dd MMM yyyy", Locale.US),
+                dm = new java.text.SimpleDateFormat("dd MMM", Locale.US), d = new java.text.SimpleDateFormat("dd", Locale.US);
+        for (java.text.SimpleDateFormat f : new java.text.SimpleDateFormat[]{ymd, dmy, dm, d}) f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        java.util.Date day = new java.util.Date(validMs), before = new java.util.Date(validMs - 86_400_000L), later = new java.util.Date(validMs + 2 * 86_400_000L);
         StringBuilder sb = new StringBuilder();
-        sb.append(":Product: Solar Region Summary\n:Issued: 2026 Dec 04 0030 UTC\n# Prepared jointly by the U.S. Dept. of Commerce, NOAA,\n")
+        sb.append(":Product: Solar Region Summary\n:Issued: ").append(ymd.format(day)).append(" 0030 UTC\n# Prepared jointly by the U.S. Dept. of Commerce, NOAA,\n")
                 .append("# Space Weather Prediction Center and the U.S. Air Force.\n#\nJoint USAF/NOAA Solar Region Summary\n")
-                .append("SRS Number 338 Issued at 0030Z on 04 Dec 2026\nReport compiled from data received at SWO on 03 Dec\n")
-                .append("I.  Regions with Sunspots.  Locations Valid at 03/2400Z\nNmbr Location  Lo  Area  Z   LL   NN Mag Type\n");
-        SunGeo.View v = SunGeo.view(PHOTO, LAT, LON);
+                .append("SRS Number 338 Issued at 0030Z on ").append(dmy.format(day)).append("\nReport compiled from data received at SWO on ").append(dm.format(before))
+                .append("\nI.  Regions with Sunspots.  Locations Valid at ").append(d.format(before)).append("/2400Z\nNmbr Location  Lo  Area  Z   LL   NN Mag Type\n");
+        SunGeo.View v = SunGeo.view(photoMs, LAT, LON);
         for (Object[] rg : NOAA) {
             double lat = ((Number) rg[1]).doubleValue(), cmd = ((Number) rg[2]).doubleValue();
-            double cmd0 = cmd - SunGeo.synodicRate(lat) * (PHOTO - VALID) / 86_400_000.0;
+            double cmd0 = cmd - SunGeo.synodicRate(lat) * (photoMs - validMs) / 86_400_000.0;
             long la = Math.round(lat), cm = Math.round(cmd0);
             String loc = String.format(Locale.US, "%s%02d%s%02d", la < 0 ? "S" : "N", Math.abs(la), cm < 0 ? "E" : "W", Math.abs(cm));
             long lo = Math.round(MoonGeo.norm360(v.l0 + cmd));
             sb.append(String.format(Locale.US, "%04d %s   %03d  %04d %s  %02d   %02d %s\n", (Integer) rg[0], loc, lo, (Integer) rg[3], rg[5], 6, (Integer) rg[4], rg[6]));
         }
-        sb.append("IA. H-alpha Plages without Spots.  Locations Valid at 03/2400Z\nNmbr  Location  Lo\n4299  N12W71   290\n")
-                .append("II. Regions Due to Return 04 Dec to 06 Dec\nNmbr Lat    Lo\n4280 S15    120\n");
+        sb.append("IA. H-alpha Plages without Spots.  Locations Valid at ").append(d.format(before)).append("/2400Z\nNmbr  Location  Lo\n4299  N12W71   290\n")
+                .append("II. Regions Due to Return ").append(dm.format(day)).append(" to ").append(dm.format(later)).append("\nNmbr Lat    Lo\n4280 S15    120\n");
         return sb.toString();
     }
 
@@ -349,24 +363,29 @@ public final class DayTest {
     }
 
     /** What to put in a simulated sky. */
-    static final class Scene {
-        boolean halo, dogs, cza, clouds, bow, bow2;
-        double sunAlt = 25, sunAz = 180;
+    public static final class Scene {
+        public boolean halo, dogs, cza, clouds, bow, bow2;
+        public double sunAlt = 25, sunAz = 180;
     }
 
     static int[] sky(Cam cam, Scene sc, long seed) {
+        return sky(cam, cam.w, cam.h, sc, seed);
+    }
+
+    /** A simulated sky ({@code w} x {@code h}, ARGB) as seen through {@code cam} (any camera: the robot's is the app's own view). */
+    public static int[] sky(final HaloFinder.Sky cam, int camW, int camH, Scene sc, long seed) {
         Random rnd = new Random(seed);
         double[] sun = HaloOptics.enu(sc.sunAlt, sc.sunAz);
         double dogAz = HaloOptics.sundogAzimuth(sc.sunAlt, HaloOptics.ICE), czaAlt = HaloOptics.czaAltitude(sc.sunAlt, HaloOptics.ICE);
         double[][] dogs = {HaloOptics.enu(sc.sunAlt, sc.sunAz - dogAz), HaloOptics.enu(sc.sunAlt, sc.sunAz + dogAz)};
         double[][] puffs = new double[sc.clouds ? 14 : 0][];
         for (int k = 0; k < puffs.length; k++) {
-            double[] c = cam.dir(rnd.nextInt(cam.w), rnd.nextInt(cam.h));
+            double[] c = cam.dir(rnd.nextInt(camW), rnd.nextInt(camH));
             puffs[k] = new double[]{c[0], c[1], c[2], 2.5 + 5 * rnd.nextDouble(), 0.5 + 0.7 * rnd.nextDouble()};
         }
-        int[] px = new int[cam.w * cam.h];
-        for (int y = 0; y < cam.h; y++) {
-            for (int x = 0; x < cam.w; x++) {
+        int[] px = new int[camW * camH];
+        for (int y = 0; y < camH; y++) {
+            for (int x = 0; x < camW; x++) {
                 double[] d = cam.dir(x + 0.5, y + 0.5);
                 double th = HaloOptics.angle(d, sun), alt = Math.toDegrees(Math.asin(d[2]));
                 double ta = 180 - th;
@@ -433,7 +452,7 @@ public final class DayTest {
                 if (alt < 0) R = G = B = 0.03;
                 double k = 0.32;
                 int r = srgb(R * k) + (int) Math.round(rnd.nextGaussian()), g = srgb(G * k) + (int) Math.round(rnd.nextGaussian()), bb = srgb(B * k) + (int) Math.round(rnd.nextGaussian());
-                px[y * cam.w + x] = 0xFF000000 | clamp(r) << 16 | clamp(g) << 8 | clamp(bb);
+                px[y * camW + x] = 0xFF000000 | clamp(r) << 16 | clamp(g) << 8 | clamp(bb);
             }
         }
         return px;
@@ -563,6 +582,35 @@ public final class DayTest {
                 f == null ? "no fix" : String.format(Locale.US, "heading %+.2f°, tilt %.2f°", f.headingDeg, f.tiltDeg));
         check("a 'Sun' 40° from where the compass says is refused", SunLock.fix(enu(az - 40 * Astro.DEG, alt), truth, t) == null, "");
         check("a 'Sun' 6° higher than the Sun (gravity is never that wrong) is refused", SunLock.fix(enu(az, alt + 6 * Astro.DEG), truth, t) == null, "");
+    }
+
+    /** The bare-Sun stop (3.7): the 5x's whole frame at its shortest exposure, the Sun's disk (57 px across a radius) burnt white or not. */
+    static void bareSun() {
+        System.out.println("The bare Sun on the 5x");
+        int w = 4080, h = 3072;
+        SensorSpec spec = MoonshotTest.spec();
+        double r = 57;
+        int caught = 0, wrong = 0;
+        Random rnd = new Random(3);
+        for (int k = 0; k < 12; k++) {
+            double cx = 600 + rnd.nextDouble() * 2800, cy = 400 + rnd.nextDouble() * 2200;
+            short[] bare = disk(w, h, cx, cy, r, 1023), filtered = disk(w, h, cx, cy, r, 64 + 0.55 * 959);
+            if (SunSafety.bareSun(SunSafety.clipped(ShortBuffer.wrap(bare), w, w, h, spec, SunSafety.CLIP_SAMPLES), w, h, r)) caught++;
+            if (SunSafety.bareSun(SunSafety.clipped(ShortBuffer.wrap(filtered), w, w, h, spec, SunSafety.CLIP_SAMPLES), w, h, r)) wrong++;
+        }
+        check("the bare Sun stopped wherever it is in the frame (12 places)", caught == 12, caught + " of 12");
+        check("the Sun through a filter never", wrong == 0, wrong + " of 12");
+    }
+
+    static short[] disk(int w, int h, double cx, double cy, double r, double level) {
+        short[] a = new short[w * h];
+        java.util.Arrays.fill(a, (short) 64);
+        for (int y = (int) (cy - r - 1); y <= cy + r + 1; y++) {
+            for (int x = (int) (cx - r - 1); x <= cx + r + 1; x++) {
+                if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) a[y * w + x] = (short) Math.min(1023, Math.round(level));
+            }
+        }
+        return a;
     }
 
     /**

@@ -369,15 +369,16 @@ public final class HaloActivity extends Activity implements HaloCamera.Listener,
         double[] v0 = viewToEnu;
         if (s == null || v0 == null || f == null) return;
         double fp = (f.h / 2.0) / Math.tan(Math.toRadians(fovLong / 2));
-        // the Sun lock: where the burnt-white Sun is against where the compass says it is
+        // the Sun lock: where the burnt-white Sun is against where the compass says it is. Only the compass's turn about
+        // the vertical is taken from it (as the Sky tab's Sun lock does): gravity has the tilt right, and the shortest
+        // turn from one to the other would tip the sky as well as turn it (a 9° error read as 7° with the Sun 28° up)
         double[] blob = HaloFinder.sunBlob(f.argb, f.w, f.h);
         if (blob != null) {
             SkyWindow.View raw = new SkyWindow.View(f.w, f.h, fp, v0);
             double[] seenDir = raw.enuAt(blob[0], blob[1]);
-            double off = HaloOptics.angle(seenDir, s);
-            if (off < 25) {
-                double[] want = HaloFinder.turnBetween(seenDir, s);
-                fix = locked ? blend(fix, want, 0.35) : want;
+            com.brandon.nightsky.processing.StarLock.Fix sf = com.brandon.nightsky.processing.SunLock.fix(seenDir, s, System.currentTimeMillis());
+            if (sf != null) {
+                fix = locked ? blend(fix, sf.C, 0.35) : sf.C;
                 locked = true;
                 lockedAt = System.currentTimeMillis();
                 // for Venus in daylight: the compass's error about the vertical, as the Sun shows it

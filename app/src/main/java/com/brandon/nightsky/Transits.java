@@ -33,7 +33,8 @@ final class Transits {
         String why = "";
     }
 
-    private static final Kept[] KEPT = {new Kept(), new Kept()};
+    /** The Sun's (3.7); the Moon's are the fields below, which the watch peeks at and the robots set. */
+    private static final Kept SUN_KEPT = new Kept();
     private static List<TransitFinder.Transit> cached;
     private static long cachedAt;
     private static double cachedLat = Double.NaN, cachedLon = Double.NaN;
@@ -48,7 +49,13 @@ final class Transits {
 
     /** The crossings of the Moon or the Sun (3.7) near {@code p} from now on (null, and why, if they can't be worked out). Not on the main thread. */
     static synchronized List<TransitFinder.Transit> find(Context c, Locator.Place p, StringBuilder why, int body) {
-        Kept k = KEPT[body == TransitFinder.SUN ? 1 : 0];
+        if (body != TransitFinder.SUN) return work(c, p, why, body);
+        // the Sun's: swapped in while it's worked out, the Moon's put back after
+        List<TransitFinder.Transit> mList = cached;
+        long mAt = cachedAt;
+        double mLat = cachedLat, mLon = cachedLon;
+        String mWhy = cachedWhy;
+        Kept k = SUN_KEPT;
         cached = k.list;
         cachedAt = k.at;
         cachedLat = k.lat;
@@ -62,13 +69,11 @@ final class Transits {
             k.lat = cachedLat;
             k.lon = cachedLon;
             k.why = cachedWhy;
-            // what the watch peeks at is the Moon's
-            Kept m = KEPT[0];
-            cached = m.list;
-            cachedAt = m.at;
-            cachedLat = m.lat;
-            cachedLon = m.lon;
-            cachedWhy = m.why;
+            cached = mList;
+            cachedAt = mAt;
+            cachedLat = mLat;
+            cachedLon = mLon;
+            cachedWhy = mWhy;
         }
     }
 

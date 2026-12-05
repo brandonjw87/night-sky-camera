@@ -10,8 +10,9 @@ import java.util.Arrays;
  * bright and its whole disk is burnt white even then. So a frame at the shortest exposure with at least
  * {@link #DISK_SHARE} of a Sun's disk at the white level means the bare Sun: the camera is closed at once.
  * <p>
- * The frame is looked at sparsely (a thousand or so samples of one green plane), which is plenty for a disk that
- * covers a thousandth of the frame or more: the Sun on the 5x is about 120 pixels across.
+ * The burnt-white share is counted on a grid of {@link #CLIP_SAMPLES} samples of one green plane, 14 pixels apart on the
+ * 5x's 12-megapixel frame, so the Sun's disk (about 115 pixels across there) covers fifty or so of them and a few
+ * moving across its edge as the hand shakes can't decide it. (The sky's level for Venus by day needs only a sparse look.)
  */
 public final class SunSafety {
     private SunSafety() {}
@@ -20,6 +21,25 @@ public final class SunSafety {
     public static final double DISK_SHARE = 0.4;
     /** How near the white level a sample counts as burnt white (share of the range). */
     static final double WHITE = 0.97;
+    /** The samples the burnt-white share is counted on. */
+    public static final int CLIP_SAMPLES = 65536;
+
+    /** The share of a frame burnt white, on a grid of about {@code samples} samples of one green plane (no sorting: every frame can afford it). */
+    public static double clipped(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, int samples) {
+        int gp = MoonFinder.greenPlane(spec), gx = gp & 1, gy = gp >> 1;
+        float black = spec.black[gp];
+        float t = (float) (black + WHITE * Math.max(1, spec.white - black));
+        int step = Math.max(2, ((int) Math.sqrt((double) w * h / samples)) & ~1);
+        int m = 0, clipped = 0;
+        for (int y = gy; y < h; y += step) {
+            int row = y * rowStride;
+            for (int x = gx; x < w; x += step) {
+                if ((raw.get(row + x) & 0xffff) >= t) clipped++;
+                m++;
+            }
+        }
+        return m == 0 ? 0 : clipped / (double) m;
+    }
 
     /** A sparse look at a RAW frame: {its green median and the share of samples at the white level (shares of the range), the samples' spacing (px)}. */
     public static double[] look(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec) {

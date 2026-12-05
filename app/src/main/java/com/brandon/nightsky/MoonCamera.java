@@ -96,6 +96,14 @@ final class MoonCamera {
     static final String TOO_BRIGHT = "TOO_BRIGHT: ";
     /** Frames in a row at the shortest exposure with the bare Sun in them before the camera stops (a tenth of a second). */
     static final int BARE_FRAMES = 3;
+    /**
+     * Searching for the Sun (3.7): frames shot as asked at each exposure before the next, 4 times longer, is tried. At the
+     * shortest a filtered Sun is too dim to find (a hundredth of the range) but a bare one is burnt white, so the search
+     * starts there, climbs to the full Moon's exposure (the filtered Sun is brighter than that) and starts again.
+     */
+    static final int SUN_SEARCH_FRAMES = 6;
+    /** A Sun this much burnt white above the shortest exposure may have lost its filter: straight back to the shortest. */
+    static final double SUN_BURNT = 0.5;
     /** Venus by day: the sky's level the exposure looks for before Venus is found (share of the range), and its band. */
     static final double VENUS_SKY = 0.22, VENUS_SKY_LO = 0.08, VENUS_SKY_HI = 0.5;
 
@@ -232,6 +240,8 @@ final class MoonCamera {
     double venusR = Double.NaN;
     /** Frames in a row with the bare Sun in them at the shortest exposure (3.7). */
     int bareFrames;
+    /** Frames shot as asked at this step of the Sun's search (3.7). */
+    int searchFrames;
     /** The camera stopped itself: the Sun came through unfiltered (3.7). */
     volatile boolean tooBright;
 
@@ -701,9 +711,9 @@ final class MoonCamera {
         // the bare Sun (3.7): a frame at the shortest exposure with a Sun's disk burnt white stops the camera
         long[] res0 = results.get(tNs);
         if (exposure != null && atShortest() && shotAsAsked(res0) && (target == SUN || frameNo % 2 == 0)) {
-            double[] lk = SunSafety.look(raw, rowStride, w, h, spec);
+            double clip = SunSafety.clipped(raw, rowStride, w, h, spec, SunSafety.CLIP_SAMPLES);
             double sunR = sun != null && !Double.isNaN(arcsecPerPx) ? sun.radius * 3600 / arcsecPerPx : Double.NaN;
-            if (SunSafety.bareSun(lk[1], w, h, sunR)) {
+            if (SunSafety.bareSun(clip, w, h, sunR)) {
                 if (++bareFrames >= BARE_FRAMES) {
                     stopForSun();
                     return;
@@ -756,8 +766,20 @@ final class MoonCamera {
                 endGlow();
                 finishBurst();
             }
+            if (target == SUN && asked && stage == Stage.SEARCHING) sunSearch();
             live(now, null, 0, 0, w, h, target == SUN ? "Point the phone at the Sun (filter on!)" : target == VENUS ? "Looking for Venus: hold the phone where the arrow said"
                     : jupiter ? "Point the phone at Jupiter" : "Point the phone at the Moon");
+            return;
+        }
+        searchFrames = 0;
+        if (target == SUN && asked && spot.clipped > SUN_BURNT && !atShortest() && stage != Stage.SHOOTING && stage != Stage.GLOW) {
+            // burnt white above the shortest exposure: the filter may have come off, and it's at the shortest that a bare
+            // Sun is told (a filtered one is too dim to see there, so the search climbs again)
+            exposure = new MoonMeter.Exposure(limits.minNs, limits.minIso);
+            apply();
+            spot = null;
+            stage = Stage.SEARCHING;
+            levels.clear();
             return;
         }
         int side = jupiter ? PointFinder.side(jupiterR()) : MoonFinder.side(Double.isNaN(rExp) ? spot.r : rExp);
@@ -837,6 +859,18 @@ final class MoonCamera {
             return;
         }
         exposure = JupiterMeter.adjust(exposure, lv, cl, limits);
+        apply();
+    }
+
+    /**
+     * One more frame of the Sun's search with nothing found (3.7): after {@link #SUN_SEARCH_FRAMES} of them, an exposure 4
+     * times longer, and past the full Moon's, the shortest again (where a bare Sun shows).
+     */
+    private void sunSearch() {
+        if (++searchFrames < SUN_SEARCH_FRAMES) return;
+        searchFrames = 0;
+        double light = exposure.light(), most = MoonMeter.start(0, 90, spec.fNumber, limits).light();
+        exposure = light >= most * 0.99 ? new MoonMeter.Exposure(limits.minNs, limits.minIso) : MoonMeter.split(Math.min(most, light * 4), limits);
         apply();
     }
 

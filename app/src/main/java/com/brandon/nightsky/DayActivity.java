@@ -415,6 +415,14 @@ public final class DayActivity extends Activity {
                 prev = low ? new float[]{xy[0], xy[1]} : null;
             }
             c.drawPath(gp, gold);
+            // where the Sun is now (its hour's label is left out under it)
+            float[] sunXy = null;
+            if (day.altNow > -0.8) {
+                double[] now = {day.nowMs, Math.sin(Math.toRadians(day.azNow)) * Math.cos(Math.toRadians(day.altNow)),
+                        Math.cos(Math.toRadians(day.azNow)) * Math.cos(Math.toRadians(day.altNow)), Math.sin(Math.toRadians(day.altNow))};
+                place(now, south, az0, az1, topAlt, padX, w - padX, top, base, xy);
+                sunXy = new float[]{xy[0], xy[1]};
+            }
             // the hours
             if (marks != null) {
                 SimpleDateFormat f = new SimpleDateFormat("h", Locale.US);
@@ -423,7 +431,9 @@ public final class DayActivity extends Activity {
                     place(q, south, az0, az1, topAlt, padX, w - padX, top, base, xy);
                     c.drawCircle(xy[0], xy[1], 3 * d, tick);
                     String s = f.format(new Date((long) q[0]));
-                    c.drawText(s, xy[0] - text.measureText(s) / 2, xy[1] - 7 * d, text);
+                    float tx = xy[0] - text.measureText(s) / 2, ty = xy[1] - 7 * d;
+                    if (sunXy != null && Math.abs(xy[0] - sunXy[0]) < 18 * d && Math.abs(ty - text.getTextSize() / 3 - sunXy[1]) < 20 * d) continue;
+                    c.drawText(s, tx, ty, text);
                 }
             }
             // the ends: sunrise and sunset, and which way
@@ -433,10 +443,9 @@ public final class DayActivity extends Activity {
             String mid = south ? "South" : "North";
             c.drawText(mid, w / 2 - text.measureText(mid) / 2, h - 8 * d, text);
             // the Sun now, if it's up
-            if (day.altNow > -0.8) {
-                double[] now = {day.nowMs, Math.sin(Math.toRadians(day.azNow)) * Math.cos(Math.toRadians(day.altNow)),
-                        Math.cos(Math.toRadians(day.azNow)) * Math.cos(Math.toRadians(day.altNow)), Math.sin(Math.toRadians(day.altNow))};
-                place(now, south, az0, az1, topAlt, padX, w - padX, top, base, xy);
+            if (sunXy != null) {
+                xy[0] = sunXy[0];
+                xy[1] = sunXy[1];
                 for (int k = 0; k < 8; k++) {
                     double a = Math.PI * k / 4;
                     c.drawLine(xy[0] + (float) Math.cos(a) * 9 * d, xy[1] + (float) Math.sin(a) * 9 * d, xy[0] + (float) Math.cos(a) * 13 * d,
