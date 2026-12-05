@@ -4,5 +4,5 @@ package com.brandon.nightsky.watch;
 final class BuildInfo {
     private BuildInfo() {}
 
-    static final String VERSION = "3.8";
+    static final String VERSION = "3.9";
 }

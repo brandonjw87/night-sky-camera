@@ -231,7 +231,7 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
-## The Day tab (3.7, 3.8)
+## The Day tab (3.7 to 3.9)
 
 The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location the first time.
 
@@ -279,9 +279,36 @@ The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location 
 8. **Contrails today** (3.8): whether planes up high leave white trails today, and whether the trails stay and
    spread, from the forecast's temperature and moisture 9 to 12 km up. **The Moon by day** (3.8): whether the Moon is
    in the daytime sky now or later today, how much is lit and where; **Find it** turns you to it in the Sky tab.
-9. **Daytime Sky Hunt:** 34 cards: 12 of the Sun's sky, from the Sun (20 points) to a space station across the Sun
-   (300); 11 planes, from an airliner (20) to a jumbo jet (120); and the ten clouds and a deep blue sky, from cumulus
-   (20) to cumulonimbus (100).
+9. **The Sunset Lab** (3.9), on the 5x. **Never look at the Sun through anything: watch the screen.** Kids only with a
+   grown-up.
+   1. The Lab opens when the Sun is under 8° up (less than a fist above the skyline at arm's length); the card on the
+      Day tab says when. Find a low, far horizon.
+   2. Until the Sun is under 3°, keep the solar filter taped over the whole camera bar (the camera stops by itself if
+      the bare Sun comes through). Under 3° the filter can come off for the true colours. Tap **Got it: open the 5x**.
+   3. **Measure its shape** (60 frames, a few seconds, hold steady): how squashed the Sun is against the textbook for
+      that height, and how far its green image sits above its red one (the green rim). Do it two or three times as it
+      sinks: it gets flatter. Each one goes in **Your sunsets**.
+   4. **Watch for the green flash** from when the Sun touches the skyline, until it has gone: a GIF of the last
+      seconds, four times slower, whether its last light turned green, and how high your skyline is from when it went.
+   5. **Then turn round** (just after sunset): **The Earth's shadow** shows where the dark band of the Earth's shadow
+      and the pink Belt of Venus above it should be on the opposite horizon, and catches them when the camera sees them.
+   - **Sunset colours:** the forecast's chance that tonight's sunset (and tomorrow's sunrise) lights up the clouds, and
+     why (cloud overhead to catch the light, a clear way toward the Sun, haze). It uses the internet: off with the
+     forecast switch in Settings.
+10. **The Snowflake Catcher** (3.9). Catch falling snow on something dark (a dark glove or a black cloth, kept cold so
+    the flakes don't melt) and hold the phone 2 to 3 cm above a flake: the macro camera focuses, measures it (its size
+    in millimetres, its arms, branches, how six-fold it is) and, with where the forecast says it grew, offers the three
+    likeliest of 13 kinds of crystal. Tap the right one to collect it; **Snap** saves the picture with a millimetre
+    scale. The Day tab says when snow is coming and which crystals the cloud is growing.
+11. **Measure the Earth** (3.9), as Eratosthenes did. On a sunny day with the Sun 15° to 35° up (the Day tab says the
+    best times), hold the phone up so the Sun is in the ring, still, until 12 readings are in; then turn the phone
+    upside down and do it again (that cancels the camera sitting a little crooked in the phone). Look at the screen,
+    never at the Sun. It says how big the Earth is, how far off you are, and where on Earth the Sun is straight
+    overhead right now.
+12. **Daytime Sky Hunt:** 56 cards: 12 of the Sun's sky, from the Sun (20 points) to a space station across the Sun
+    (300); 11 planes, from an airliner (20) to a jumbo jet (120); the ten clouds and a deep blue sky, from cumulus (20)
+    to cumulonimbus (100); 7 of the sunset and twilight, from the last of the Sun (30) to the green flash (300); 13
+    snow crystals, from a clump (15) to a triangular crystal (200); and the Earth measured (100) and to 2% (150).
 
 ## Tonight (3.6)
 
@@ -883,7 +910,9 @@ tap **Stop the viewer** on the phone.
   (your place rounded to about 10 km). Both can be turned off under Advanced. Since 3.7, NOAA's sunspot report
   (nothing is sent). Since 3.8, the planes near you from adsb.fi, airplanes.live or adsb.lol (your place rounded to
   about 10 km), and their routes from adsb.lol (asked by the flights' callsigns and positions): off with the
-  forecast. With a watch paired, the watch's
+  forecast. Since 3.9, the sunset colour forecast from Open-Meteo and its haze from Open-Meteo's air-quality service
+  (CAMS), for your place rounded to about 10 km and four points toward the sunset and sunrise: off with the forecast.
+  With a watch paired, the watch's
   messages go through ntfy.sh, locked with your phone's and watch's own key (the relay sees only scrambled text,
   and when they talk); since 2.6 they include the phone's place to about 10 km, for the Sky Pointer. Nothing else
   leaves the phone.
@@ -963,6 +992,16 @@ the Schmidt-Appleman criterion in U. Schumann's form ("On conditions for contrai
 *Meteorologische Zeitschrift* 5, 1996), with vapour pressures from D. M. Murphy and T. Koop (*Quarterly Journal of the
 Royal Meteorological Society* 131, 2005); the forecast's high levels are [Open-Meteo](https://open-meteo.com/)'s.
 
+The Sunset Lab's refraction is G. G. Bennett's ("The calculation of astronomical refraction in marine navigation",
+*Journal of Navigation* 35, 1982, with J. Meeus's correction, *Astronomical Algorithms*, 1998) and T. Sæmundsson's
+(*Sky and Telescope* 72, 1986); the colours' refractivity B. Edlén's (*Metrologia* 2, 1966); the green rim and the
+green flash as A. T. Young explains them. The sunset colour forecast's weather is [Open-Meteo](https://open-meteo.com/)'s
+(CC BY 4.0) and its haze the Copernicus Atmosphere Monitoring Service's (CAMS), through Open-Meteo's air-quality
+service. The Snowflake Catcher's kinds follow K. G. Libbrecht's field guide (*The Snowflake*, 2003) and C. Magono and
+C. W. Lee's classification (1966), its growth diagram U. Nakaya's (*Snow Crystals: Natural and Artificial*, 1954).
+Measure the Earth is Eratosthenes's method as Cleomedes tells it (*Caelestia* I.7); the Sun's place is J. Meeus's,
+and the distances on the WGS84 ellipsoid T. Vincenty's (*Survey Review* 23, 1975).
+
 ## For developers
 
 ### Layout
@@ -1023,6 +1062,12 @@ app/src/main/java/com/brandon/nightsky/
                         right by it, the close-up, Snap, another plane, the Sun shut out
     CloudActivity       the Cloud Collector (3.8): the camera's picture measured, the three guesses, the ten kinds,
                         the cyanometer, the mask, Snap
+    SunsetActivity      the Sunset Lab (3.9): the rules and the gate (8°, 3°), the 5x's sunset mode, the shape and
+                        the green rim measured, the green-flash watch and its GIF, the skyline, the diary, the cards
+    ShadowActivity      the Earth's shadow and the Belt of Venus (3.9): where they should be, found in the picture
+    SunsetForecasts     the sunset colour forecast fetched and kept (3.9): Open-Meteo for nine places, CAMS's haze
+    SnowActivity        the Snowflake Catcher (3.9): the macro camera, the crystal measured, the three guesses, Snap
+    EarthActivity       Measure the Earth (3.9): the Sun in the ring, readings upright and upside down, the answer
     SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
     Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
                         cards, silhouettes and badges drawn
@@ -1078,6 +1123,14 @@ app/src/main/java/com/brandon/nightsky/
         CloudLook       a cloud picture measured (3.8): cover, the elements' size, fibres, shading, edges, the Sun
                         through it, the cyanometer
         Clouds          the ten kinds of cloud (3.8) weighed from the picture and the forecast, the best three offered
+        Refraction      the air's bending (3.9): Bennett, Sæmundsson, each colour's by Edlén; the refracted Sun's
+                        outline, and its squash and rims measured as the picture is; how fast the Sun sinks
+        SunsetLook      the low Sun measured (3.9): its edge on 72 rays, the oval, each colour's edge, the skyline
+        GreenFlash      the last seconds of a sunset (3.9): each frame's light and colour, the last light, the flash
+        SunsetForecast  the sunset colour forecast (3.9): the points toward the Sun, the cloud there, the haze, scored
+        EarthShadow     the Earth's shadow and the Belt of Venus (3.9): where they are, found in a picture
+        SnowLook, Snowflakes  a snow crystal measured, and the 13 kinds weighed with where it grew (3.9)
+        Eratosthenes    Measure the Earth (3.9): where the Sun is overhead, the distances, the readings, the answer
         MeteorReel      the meteor highlights picture (3.6)
         Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks

@@ -1,5 +1,140 @@
 # Night Sky Camera: what's new
 
+## Version 3.9: sunsets, snowflakes and the size of the Earth
+
+> "Measure what is measurable, and make measurable what is not so."
+> Attributed to Galileo Galilei
+
+3.9 keeps going with the Day tab: two big camera features, **the Sunset Lab** (the low Sun measured on the 5x: how
+much the air squashes it, the thin green rim on top, a watch for the green flash, and then the Earth's own shadow
+rising on the other side of the sky) and **the Snowflake Catcher** (snow crystals named on the macro camera, from the
+classic six-armed star to the rare twelve-armed one). Two smaller ones: **the sunset colour forecast** (will tonight's
+sunset light up the clouds?) and **Measure the Earth** (its size, the way Eratosthenes worked it out 2,260 years ago,
+with the phone instead of a stick).
+
+### What's new
+
+- **The Sunset Lab.** The air near the ground bends light more than the air higher up, so the Sun near the horizon
+  is lifted, its bottom more than its top: it looks squashed (with its bottom on the horizon it's only 84% as tall as
+  it is wide). Green light bends a little more than red, so the green Sun sits about 10 arcseconds above the red one:
+  a thin green rim on top, a red one underneath. The rim is too thin for the eye; the 5x can see it.
+  - **Safety first.** The Lab opens only when the Sun is under 8° up (less than a fist above the skyline), and until
+    it's under 3° the solar filter stays taped over the whole camera bar: if the bare Sun comes through, the camera
+    stops by itself. Under 3° the air dims the Sun thousands of times, so the filter can come off for its true
+    colours. Never look at the Sun through anything: watch the screen. Kids only with a grown-up.
+  - **Measure its shape:** 60 frames stacked, each colour kept apart (so the rim isn't smeared away), the edge found on
+    72 rays round the Sun, and an oval fitted: "The air has squashed the Sun to 85% as tall as it is wide; the
+    textbook says 85% at this height: a normal evening." The textbook's Sun is worked out for the same moment and
+    measured exactly the same way, so the two are like for like; rounder than the textbook means warm air near the
+    ground is bending the light less than usual, flatter means a cold layer (the kind that makes green flashes). The
+    green and red Suns are measured too: "the Sun's green image sits 7.1" above its red one (the textbook says 7.2")".
+  - **Watch for the green flash:** the 5x keeps the last five seconds of frames until the Sun has gone, reads each
+    one's colour, and makes **a GIF of the last seconds, four times slower**. When the red Sun has set and its green
+    top is still above the skyline, the last light turns green: that's the green flash. With the zoom it can often be
+    caught over a far, flat horizon on a clear evening; by eye it's seen at only a few sunsets in a hundred.
+  - **The last light** is timed to the second and set against the almanac's sunset, which is for a flat sea: "So your
+    skyline stands 1.12° up, about 1 finger's width at arm's length: the almanac's sunset is for a flat sea, and trees,
+    roofs and hills hide the Sun sooner."
+  - **Sunrise works too:** measure its shape as it clears the horizon (the Lab stays open until it's 8° up).
+  - **Then turn round.** Just after sunset a dark blue-grey band rises along the opposite horizon: the shadow of the
+    whole Earth on its own air. Above it is a pink glow, the Belt of Venus (sunlight still reaching the high air,
+    reddened by the long way through it). **The Earth's shadow** screen draws where both should be and checks the
+    camera's picture for them: "Turn round and face north-east: the dark band along the horizon, 4° high, is the
+    shadow of the whole Earth. The pink above it is the Belt of Venus. Watch it climb as the Sun sinks, until it fades
+    at about 5:04 PM."
+  - **Your sunsets:** a diary of every one measured.
+- **The Snowflake Catcher.** Catch falling snow on a dark glove and hold the phone a few centimetres above it. The
+  widest camera focuses as close as it goes; the app works out the size from how near it focused, and measures the
+  crystal: how big, how many arms, branched or plain, how six-fold, long and thin, frosted with frozen droplets
+  (rime), or a clump. Then it checks **where it grew**: the forecast's temperature and humidity in the cloud overhead,
+  read on Ukichiro Nakaya's diagram of 1954 (thin plates near 0 °C, needles at -5 °C, columns at -8 °C, the big
+  branched stars at -15 °C in soaking cloud, plates again colder). It offers its three best guesses with their
+  reasons; you pick. **13 kinds**, from the stellar dendrite (the classic star) and the fernlike star to capped
+  columns (like a spool), bullet rosettes, graupel (soft hail), twelve-armed stars and the rare triangular crystal.
+  **Snap** saves the picture with a millimetre scale on it. The Day tab says when snow is coming and what kind of
+  crystal the cloud is growing: "Snow tonight from 11 PM. In the cloud where it grows it's about -15 °C, 3 km up:
+  perfect for the classic six-armed stars."
+- **The sunset colour forecast.** A sunset lights up when there's high or middle cloud overhead to catch the light,
+  and the sky toward the Sun is clear for a few hundred kilometres so the light can get under it; low cloud on the
+  horizon blocks it, haze and damp air mute it, and the air just after rain is the cleanest. The app asks the
+  forecast for here and for four places along the sunset's direction (and the sunrise's), and the haze there, and
+  says: "Tonight's sunset at 4:34 PM: a great chance of colour. High cloud overhead (51%) to catch the light, and the
+  sky toward the sunset is clear for 300 km, so the sunlight can get under it." On the Day tab and in the Lab.
+- **Measure the Earth.** At noon on midsummer's day the Sun shone straight down a well at Syene, in Egypt, while at
+  Alexandria, 5,000 stadia north, a stick's shadow showed it 7.2° (a fiftieth of a circle) from overhead. So, said
+  Eratosthenes in about 240 BC, the Earth must be 50 times 5,000 stadia round. Your phone does the same: the almanac
+  knows where on Earth the Sun is straight overhead right now (your Syene), the map says how far away that is, and the
+  camera measures how far the Sun is from straight overhead where you are. Hold the phone up with the Sun in the ring
+  for 12 readings, then **upside down** for 12 more: the camera never sits exactly square in the phone, and averaging
+  the two ways cancels that (surveyors do the same). "So the Earth is 40,180 km round, give or take 130 km. The real
+  answer: about 40,000 km. You're 0.4% off!" The Day tab says the best times today (the lower the Sun, the better the
+  answer, but not under 15°).
+- **22 new Sky Hunt cards:** the flattened Sun (40 points), the green rim (80), the green flash (300), the last of the
+  Sun (30), the first of the Sun (50), the Earth's shadow (40), the Belt of Venus (40); 13 snow crystals, from a
+  clump (15) to a twelve-armed star (150) and a triangular crystal (200); the Earth measured (100) and to 2% (150).
+  Five new badges: **Sunset Scientist**, **Twilight Watcher**, **Eratosthenes**, **Snowflake Bentley** (five kinds
+  of snowflake: Wilson Bentley photographed 5,000) and **Nakaya's Diagram** (a plate, a column and a star).
+
+### Under the hood
+
+- `Refraction`: Bennett's formula (1982, with Meeus's correction) and Sæmundsson's (1986), scaled for the air's
+  pressure and temperature; Edlén's refractivity for each colour, with the extra parting near the horizon a ray trace
+  gives; the refracted Sun's outline, point by point, and the textbook's squash and colour offsets measured on the same
+  72 rays as the picture (`predict`); how fast the Sun sinks.
+- `SunsetLook`: the low Sun's edge on 72 rays (half-way between the disk and the sky, which a blur doesn't move), an
+  oval fitted twice, each colour's own edge against the overall one for the rims (not the colours' centres, which the
+  air's dimming of the Sun's bottom would pull about), the skyline found up each column and its height read against
+  the Sun in the same picture. `MoonStack` can now keep each colour from its own pixels (`keepCam`): mixed, the three
+  share one edge and the rim is erased.
+- `GreenFlash`: each frame's Sun from the RAW crop's 2x2 colour cells against the sky, its green read beside the red
+  (the green pixels in the red's rows: a sliver a pixel thick lights the red rows and the rows between unequally,
+  which the other green would read as colour), a frame called greener only when it surely is (its green share less
+  twice its noise), the last light, and a green flash when it stays green two frames running.
+- `MoonCamera`: a sunset mode for the 5x (red-weighted metering, the bare-Sun stop above 3°, the watch that keeps the
+  last 150 frames until the Sun has been gone 45).
+- `SunsetForecast` and `SunsetForecasts`: Open-Meteo's hourly cloud at low, middle and high levels, visibility,
+  humidity and rain for here and four points 50 to 300 km toward the sunset and the sunrise (nine places in one
+  request), and the aerosol optical depth from CAMS (Copernicus) through Open-Meteo's air-quality service, all for the
+  place rounded to 0.1° (about 10 km); scored for a canvas (high and middle cloud overhead), a clear slot toward the
+  Sun, low cloud overhead, the air's clarity and rain. Kept for two hours. `EarthShadow`: the shadow's and the belt's
+  height from the Sun's depression, and both found in a picture.
+- `SnowLook`: the crystal found against a dark glove, its outline by angle (six-fold symmetry, tips and notches), its
+  skeleton (arms and side branches), solidity, length over width, rime; `Snowflakes`: the 13 kinds, the forecast's
+  profile from 1000 to 500 hPa read for where the crystals grow (the most water vapour over ice, Nakaya's bands, the
+  stars' zone, supercooled droplets for graupel), and the three best guesses. The forecast now also asks for the
+  levels from 1000 to 500 hPa, the snowfall, the weather's code, the freezing level and the pressure at the ground.
+- `Eratosthenes`: the point where the Sun is overhead (Meeus), the distance there on the sphere of the mean radius
+  (so a perfect measurement gives exactly 40,030 km) and on the WGS84 ellipsoid (Vincenty), the great ellipse,
+  refraction taken off, readings both ways up averaged, outliers dropped, the uncertainty, what's under the Sun
+  ("the South Atlantic", "the coast of Africa") and when to try.
+- Tests: four new simulator tests. `SunsetTest` (the bending against the almanacs; drawn pictures of the low Sun,
+  each colour lifted by its own bending, limb-darkened, dimmed toward the bottom, blurred and noisy, measured as the
+  textbook's squash to within 0.0005 and its green rim to within 0.6"; a round Sun drawn at the same height measured
+  round, so it measures and doesn't echo the textbook; the skyline; the green flash in simulated RAW frames: the
+  textbook's 10" rim gives a flash 12 times in 12, no colour split none). `SnowTest` (Nakaya's diagram, the forecast,
+  13 kinds of crystal drawn on a glove: all found, sized within 10%, the right kind among the three guesses 13 times
+  in 13 and first 12). `SkyColourTest` (the sunset forecast and the Earth's shadow, 87 checks) and `EarthTest` (60
+  checks, among them a perfect measurement at 281 places and times within 0.005% of 40,030 km).
+
+### Try it this week (about 40° N on the East Coast: a few minutes different where you are)
+
+1. **Any clear evening: the Sunset Lab.** These are the earliest sunsets of the year: 4:34 PM, in the south-west.
+   The Lab opens at about 3:40 PM; the filter can come off at about 4:13 PM. Find a spot with a low, far horizon
+   (a field, a hill, a beach) and measure the shape two or three times as it sinks: it gets flatter. Then **Watch for
+   the green flash** from when the Sun touches the skyline.
+2. **Right after sunset (4:35 to 5:05 PM):** turn round and face north-east for the Earth's shadow and the pink Belt
+   of Venus. It's easiest on a clear, dry evening.
+3. **Any sunny day, 9 AM to 2:45 PM: Measure the Earth.** The Sun never gets higher than 27° this month, which is
+   good: a low Sun gives a big angle. Right now its Syene is in the South Pacific off Peru, about 7,000 km away.
+4. **The first snow:** keep a dark glove (or a black cloth) in the freezer so the flakes don't melt, and check the
+   Day tab for which crystals the cloud is growing.
+
+### Tested
+
+All off the device: nothing in 3.9 has run on a Pixel yet.
+
+TESTED_PLACEHOLDER
+
 ## Version 3.8: planes and clouds
 
 > "I am the daughter of Earth and Water, / And the nursling of the Sky; / ... / I change, but I cannot die."

@@ -1102,8 +1102,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
     static String skylineWords(double deg) {
         if (deg > 0.05) {
             return String.format(Locale.US, "So your skyline stands %.2f° up, about %s: the almanac's sunset is for a flat sea, and trees, roofs "
-                    + "and hills hide the Sun sooner.", deg, deg >= 1 ? String.format(Locale.US, "%.0f finger%s' width at arm's length", deg,
-                    deg >= 1.5 ? "s" : "") : String.format(Locale.US, "%.0f%% of the Moon's width", deg / 0.52 * 100));
+                    + "and hills hide the Sun sooner.", deg, deg >= 1 ? String.format(Locale.US, "%.0f finger%s width at arm's length", deg,
+                    deg >= 1.5 ? "s'" : "'s") : String.format(Locale.US, "%.0f%% of the Moon's width", deg / 0.52 * 100));
         }
         if (deg >= -0.05) return "So your skyline is as flat and low as the sea's: the almanac's own horizon.";
         return String.format(Locale.US, "So your horizon is %.2f° below the level: you're up high, looking down to a far horizon, and the Sun "
