@@ -484,15 +484,17 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     @Override
     public void onBurst(final MoonCamera.Burst b) {
         clicks.play(MediaActionSound.STOP_VIDEO_RECORDING);
+        TransitFinder.Transit shotFor = null;
         if (transitShot && armed != null) {
             catchIt.setText("Caught " + armed.name + "'s crossing: stacking");
+            shotFor = armed;
             armed = null;
         }
         if (b.frames.size() < 12) {
             say("The Moon slipped out of the picture: only " + b.frames.size() + " frames. Try again, braced against something.");
             return;
         }
-        stack(b);
+        stack(b, shotFor);
     }
 
     /** The Moon ringed on the telephoto's picture (the frame turned as the screen shows it). */
@@ -526,7 +528,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     // ------------------------------------------------------------------------------------------------
     // the stack
 
-    private void stack(final MoonCamera.Burst b) {
+    /** Stacks a burst; {@code due} is the crossing it was shot for (null: an ordinary shot). */
+    private void stack(final MoonCamera.Burst b, final TransitFinder.Transit due) {
         if (job != null) return;
         shutter.setEnabled(false);
         bar.setVisibility(View.VISIBLE);
@@ -552,6 +555,11 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
                     o.expectedRadius = b.rExp;
                     // always looked for: a crossing nobody waited for (a plane, a bird, a satellite) is a catch too
                     o.transit = true;
+                    // the crossing this burst was shot for (3.4): a short one is looked for too, near its time and speed
+                    if (due != null) {
+                        o.crossDueS = (Transits.when(due) - t) / 1000.0;
+                        if (due.durationS > 0) o.crossSpeed = 2 / due.durationS;
+                    }
                     o.brightLimbPa = v.chi;
                     // the sky's up at the top where it is known; else north up, as astronomers have it
                     o.outUpPa = pl != null ? v.q : 0;

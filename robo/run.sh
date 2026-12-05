@@ -14,6 +14,10 @@
 #                                    bursts stacked, the moons named and saved, Galileo's notebook, the stories, the watch's Shoot
 #   robo/run.sh Window               the Sky Window (3.3) held up to a simulated sky with the compass off: the star lock from the
 #                                    camera's frames, a card, Find and the 5x's hand-off, time travel, X-ray, red, through the Earth
+#   robo/run.sh Day                  the Day tab (3.7) on a sunny morning: the hub, a Sunshot through a simulated filter (spots
+#                                    counted and numbered as NOAA does), the bare-Sun stop, a halo caught, Venus found on the 5x,
+#                                    the Sky tab's Sun lock; since 3.8 a plane found on the 5x as it flies, altocumulus and a
+#                                    deep blue sky in the Cloud Collector, the planes in the Sky tab
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
@@ -23,7 +27,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window [only]}
+TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window|Day [only]}
 ONLY=${2:-}
 ROBO_HOME=${ROBO_HOME:-$HOME/.cache/nightsky-robo17}
 ANDROID_JAR=${ANDROID_JAR:-/opt/android-jars/android-37.jar}
@@ -55,7 +59,7 @@ EOF
 echo "== tests"
 CP="$B/test:$B/cfg:$B/app:$(ls "$ROBO_HOME"/deps/*.jar | tr '\n' ':')$ROBO_HOME/androidx-test-stubs.jar:$ROBO_HOME/sdk/android-all-$SDK_VERSION.jar"
 # the watch app (2.5) too, with the relay's stand-in: Night's wrist scenario pairs it with the phone
-javac -source 8 -target 8 -Xlint:-options -nowarn -encoding UTF-8 -cp "$CP" -d "$B/test" robo/src/com/brandon/nightsky/*.java \
+javac -source 8 -target 8 -Xlint:-options -nowarn -encoding UTF-8 -cp "$CP" -sourcepath sim/src -d "$B/test" robo/src/com/brandon/nightsky/*.java \
     sim/src/com/brandon/nightsky/sim/SkySim.java sim/src/com/brandon/nightsky/sim/MockNtfy.java sim/src/com/brandon/nightsky/sim/MoonSim.java \
     sim/src/com/brandon/nightsky/sim/JupiterSim.java \
     $(find watch/src/main/java robo/src/com/brandon/nightsky/watch -name '*.java') 2>&1 | grep -v "^Note:" || true

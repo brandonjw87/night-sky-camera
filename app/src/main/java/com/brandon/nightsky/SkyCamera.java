@@ -25,6 +25,7 @@ import android.util.Range;
 import android.util.Size;
 import android.view.Surface;
 
+import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.CameraModel;
 import com.brandon.nightsky.processing.FocusModel;
@@ -34,6 +35,7 @@ import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.StarDetector;
 import com.brandon.nightsky.processing.StarList;
 import com.brandon.nightsky.processing.StarLock;
+import com.brandon.nightsky.processing.SunLock;
 import com.brandon.nightsky.processing.Stats;
 
 import java.nio.ByteOrder;
@@ -149,6 +151,9 @@ final class SkyCamera {
     static final double STEADY_DEG = 0.3;
     /** Between lock tries (ms): after one that worked, and after one that didn't. */
     static final long LOCK_EVERY_MS = 1500, RETRY_MS = 600;
+    /** By day (3.7): day enough to look for the Sun, still enough (degrees in the exposure), and how often (ms). */
+    static final double SUN_DAY = 0.3, SUN_STEADY_DEG = 0.6;
+    static final long SUN_EVERY_MS = 1200;
     /** Frames a second the camera runs at most. */
     static final int FPS = 30;
 
@@ -570,6 +575,24 @@ final class SkyCamera {
                 });
             }
         }
+        // by day (3.7): the Sun, burnt white at a photo's exposure, locks the compass as the stars do by night
+        if (!lockBusy && night < SUN_DAY && f.camToEnu != null && f.model != null && !Double.isNaN(latDeg) && since >= SUN_EVERY_MS
+                && lh != null) {
+            double shake = pose.turnDeg(start, end);
+            if (!(shake >= SUN_STEADY_DEG)) {
+                lockBuf = copy(rawBuf, rowStride, w, hh, lockBuf);
+                lockBusy = true;
+                final Frame lf = f.copy();
+                lf.shakeDeg = shake;
+                final short[] buf = lockBuf;
+                lh.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        sunLock(buf, lf);
+                    }
+                });
+            }
+        }
         // the picture by night (when the last one is done); by day only the meter's words, five times a second
         if (pictureOn) {
             if (!picBusy && ph != null) {
@@ -658,6 +681,42 @@ final class SkyCamera {
             lastLockMs = SystemClock.elapsedRealtime();
             lockBusy = false;
         }
+        final StarLock.Fix got = fix;
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!closed) listener.onLock(got, f);
+            }
+        });
+    }
+
+    /** Looks for the Sun in a daytime frame and locks on it (lock thread, 3.7). Nothing is said when it isn't there. */
+    private void sunLock(short[] buf, final Frame f) {
+        StarLock.Fix fix = null;
+        try {
+            if (closed) return;
+            long t0 = SystemClock.elapsedRealtime();
+            double[] sun = SunLock.find(ShortBuffer.wrap(buf), f.rawW, f.rawW, f.rawH, spec);
+            if (sun != null) {
+                double[] b = new double[3], seen = new double[3];
+                f.model.unproject(sun[0], sun[1], b);
+                com.brandon.nightsky.processing.Rot.apply(f.camToEnu, b[0], b[1], b[2], seen);
+                double[] truth = Astro.sunEnu(f.utcMs, latDeg * Astro.DEG, lonDeg * Astro.DEG);
+                fix = SunLock.fix(seen, truth, f.utcMs);
+                f.lockMs = SystemClock.elapsedRealtime() - t0;
+                android.util.Log.i("NightSky", String.format(Locale.US, "sky window sun lock: the Sun at (%.0f, %.0f) r %.0f px, %.1f° from where the "
+                        + "compass put it: %s (%d ms)", sun[0], sun[1], sun[2], Astro.sep(seen, truth) / Astro.DEG,
+                        fix != null ? String.format(Locale.US, "compass %+.1f°", fix.headingDeg) : "not taken", f.lockMs));
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("NightSky", "sky window sun lock", e);
+        } finally {
+            lastLockOk = fix != null;
+            lastLockMs = SystemClock.elapsedRealtime();
+            lockBusy = false;
+        }
+        if (fix == null) return;
+        locks++;
         final StarLock.Fix got = fix;
         main.post(new Runnable() {
             @Override

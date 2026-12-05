@@ -10,8 +10,8 @@ android {
         applicationId 'com.brandon.nightsky'
         minSdk 37
         targetSdk 37
-        versionCode 22
-        versionName '3.3'
+        versionCode 28
+        versionName '3.9'
     }
 
     buildTypes {

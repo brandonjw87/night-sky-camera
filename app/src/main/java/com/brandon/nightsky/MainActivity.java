@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -65,6 +66,7 @@ import com.brandon.nightsky.processing.FramePreview;
 import com.brandon.nightsky.processing.FrameStore;
 import com.brandon.nightsky.processing.Master;
 import com.brandon.nightsky.processing.MergeProcessor;
+import com.brandon.nightsky.processing.NightGuide;
 import com.brandon.nightsky.processing.NightPlan;
 import com.brandon.nightsky.processing.Preflight;
 import com.brandon.nightsky.processing.Preset;
@@ -165,7 +167,7 @@ public final class MainActivity extends Activity {
     private int libraryToken;
     /** Asking for a settings file to load, for the location on the sites page, and for the camera to calibrate or check. */
     private static final int REQ_IMPORT = 7, REQ_SITES_LOCATION = 8, REQ_FOCUS_CAMERA = 9, REQ_CHECK_CAMERA = 10, REQ_WATCH_BT = 11,
-            REQ_LOCAL_NET = 12;
+            REQ_LOCAL_NET = 12, REQ_NOTIFY = 13;
     /** The daylight focus calibration's camera while its page shows (null otherwise); the camera sessions use. */
     private FocusCalibrator calibrator;
     /** The camera check while it runs on its page (null otherwise). */
@@ -188,6 +190,12 @@ public final class MainActivity extends Activity {
     private long shownForecastMs, shownPlanErrorMs;
     /** Arm once the permissions asked for are answered; re-arm once the app is on screen. */
     private boolean pendingArm, pendingRearm;
+    /** The meteor shower night's notification was tapped (3.6): plan tonight as a meteor night once the screen is up. */
+    private boolean pendingMeteorNight;
+    /** The Tonight card's space station line (3.6), worked out off the main thread: the last one, and when. */
+    private String stationLine;
+    private long stationLineMs;
+    private int stationToken;
     /** What the tile, widget or shortcut asked for, done once the screen is up (null: nothing). */
     private String pendingLaunch;
     /** The settings the session waiting on a permission starts with (null: the saved ones). */
@@ -346,16 +354,29 @@ public final class MainActivity extends Activity {
             summaryPlan = null;
         }
         if (i.getBooleanExtra(Plans.EXTRA_REARM, false)) pendingRearm = true;
+        if (i.getBooleanExtra(MeteorNights.EXTRA_PLAN, false)) pendingMeteorNight = true;
         i.removeExtra(Plans.EXTRA_SCREEN);
         i.removeExtra(Plans.EXTRA_REARM);
+        i.removeExtra(MeteorNights.EXTRA_PLAN);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         visible = true;
+        // the next space station alert, from the orbits as they are now (3.6)
+        PassAlerts.planSoon(this);
         main.post(poll);
         if (shownPhase == null || shownPhase == SessionController.Phase.IDLE) showHome();
+        if (pendingMeteorNight) {
+            pendingMeteorNight = false;
+            main.post(new Runnable() {
+                @Override
+                public void run() {
+                    planMeteorNight();
+                }
+            });
+        }
         if (pendingRearm) {
             pendingRearm = false;
             // the app is on screen now, so the camera service may start
@@ -579,8 +600,9 @@ public final class MainActivity extends Activity {
 
     /** The Sky Window card's line (3.3): what it does, and the planets up now. */
     private String skyWindowLine() {
-        String what = "Hold the phone up to the sky: every star, planet, constellation, galaxy, black hole and space station named on the "
-                + "camera's picture. At night it locks onto the stars themselves, so the names sit right on them.";
+        String what = "The Sky tab: hold the phone up to the sky and every star, planet, constellation, galaxy, black hole and space "
+                + "station is named on the camera's picture, placed by GPS. At night it locks onto the stars themselves, circles each one the "
+                + "camera sees and names it, and lists everything in view.";
         Locator.Place pl = Locator.best(this, prefs);
         if (pl == null) return what;
         long now = System.currentTimeMillis();
@@ -603,6 +625,21 @@ public final class MainActivity extends Activity {
         return what + "\nUp now: " + b + ".";
     }
 
+    /** The Sky Hunt card's line (3.4): what it is, and the collection so far with tonight's missions. */
+    private String skyHuntLine() {
+        String what = "A collecting game in the Sky Window: hold its middle on a planet, a star, a constellation or the space station "
+                + "to catch it as a card. Points, ranks and badges, and three new missions every night.";
+        com.brandon.nightsky.processing.SkyHunt h = Hunt.load(this);
+        if (h.caught.isEmpty()) return what;
+        String you = String.format(java.util.Locale.US, "%s · %d points · %d cards", com.brandon.nightsky.processing.SkyHunt.RANKS[
+                com.brandon.nightsky.processing.SkyHunt.rank(h.points)], h.points, h.caught.size());
+        String night = com.brandon.nightsky.processing.SkyHunt.nightOf(System.currentTimeMillis(), java.util.TimeZone.getDefault());
+        if (night.equals(h.night) && !h.missions.isEmpty()) {
+            you += String.format(java.util.Locale.US, " · tonight's missions: %d of %d", h.missionsDone(), h.missions.size());
+        }
+        return what + "\nYou: " + you + ".";
+    }
+
     /** The Moonshot card's line: what it does, and the Moon tonight. */
     private String moonshotLine() {
         String what = "The Moon from the 5x telephoto, sharper than any single photo, with every landing site labelled, and the "
@@ -611,8 +648,29 @@ public final class MainActivity extends Activity {
         MoonGeo.View v = MoonGeo.view(System.currentTimeMillis(), pl != null ? pl.latDeg : 0, pl != null ? pl.lonDeg : 0);
         String now = MoonLook.phaseName(v) + String.format(java.util.Locale.US, ", %.0f%% lit", v.illum * 100);
         if (pl != null) now += v.alt > 0 ? String.format(java.util.Locale.US, ", %.0f° up in the %s", v.alt, MoonActivity.compass(v.az)) : ", below the horizon";
-        return what + "\nNow: " + now + ".";
+        // tonight's places at their best, where the Sun is low and the shadows long (3.6)
+        String best = "";
+        try {
+            Tonight t = homeTonight(pl);
+            if (t != null) best = NightGuide.moon(t).line;
+        } catch (RuntimeException e) {
+            best = "";
+        }
+        return what + "\nNow: " + now + "." + (best.isEmpty() ? "" : "\n" + best);
     }
+
+    /** Tonight for the home screen's cards, worked out once a minute at most (3.6). */
+    private Tonight homeTonight(Locator.Place pl) {
+        long now = System.currentTimeMillis();
+        if (pl == null) return null;
+        if (homeTonight != null && now - homeTonightMs < 60_000L && homeTonight.latDeg == pl.latDeg && homeTonight.lonDeg == pl.lonDeg) return homeTonight;
+        homeTonight = tonight(pl);
+        homeTonightMs = now;
+        return homeTonight;
+    }
+
+    private Tonight homeTonight;
+    private long homeTonightMs;
 
     /** The Jupiter card's line (3.2): what it does, and where Jupiter is now. */
     private String jupiterLine() {
@@ -621,10 +679,18 @@ public final class MainActivity extends Activity {
         if (pl == null) return what;
         long now = System.currentTimeMillis();
         com.brandon.nightsky.processing.JupiterGeo.View v = com.brandon.nightsky.processing.JupiterGeo.view(now, pl.latDeg, pl.lonDeg);
-        if (v.alt > 0) return what + "\nNow: " + com.brandon.nightsky.processing.JupiterGeo.where(v) + ".";
+        // what its moons do tonight while it's up in the dark (3.6)
+        String tonightWords = "";
+        try {
+            List<String> ev = NightGuide.jupiter(homeTonight(pl), 2);
+            for (String e : ev) tonightWords += "\nTonight: " + e;
+        } catch (RuntimeException e) {
+            tonightWords = "";
+        }
+        if (v.alt > 0) return what + "\nNow: " + com.brandon.nightsky.processing.JupiterGeo.where(v) + "." + tonightWords;
         long rise = com.brandon.nightsky.processing.JupiterGeo.next(now, pl.latDeg, pl.lonDeg, true);
         return what + "\nNow: below the horizon" + (rise > 0 ? ", rising at " + com.brandon.nightsky.processing.JupiterGeo.clock(rise,
-                java.util.TimeZone.getDefault()) : "") + ".";
+                java.util.TimeZone.getDefault()) : "") + "." + tonightWords;
     }
 
     private void showHomePage() {
@@ -634,12 +700,24 @@ public final class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = column();
         sv.addView(col);
-        root.addView(sv, match());
+        // the tabs along the bottom (3.5): Photos (this), Sky, Hunt
+        FrameLayout.LayoutParams svlp = match();
+        svlp.bottomMargin = dp(Tabs.HEIGHT_DP);
+        root.addView(sv, svlp);
         homeScroll = sv;
+        root.addView(Tabs.bar(this, Tabs.PHOTOS, RED, RED_DIM, BG, false), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         TextView title = text("Night Sky", 30, RED, true);
         col.addView(title);
         col.addView(text("Long exposures of the stars from your Pixel's main camera", 14, RED_DIM, false), gap(4));
+
+        // tonight (3.6: first): the armed plan, a plan to re-arm, last night's summary, or the sky with its planets, the
+        // space station's next pass, the next meteor shower, and a way to plan the night
+        nightBox = new LinearLayout(this);
+        nightBox.setOrientation(LinearLayout.VERTICAL);
+        col.addView(nightBox, gap(16));
+        fillNightBox();
 
         // the Sky Window (3.3): hold the phone up, everything on the camera's picture named, locked onto the stars
         LinearLayout win = card();
@@ -649,11 +727,25 @@ public final class MainActivity extends Activity {
         look.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SkyWindowActivity.class));
+                Tabs.open(MainActivity.this, Tabs.SKY);
             }
         });
         win.addView(look, gap(10));
-        col.addView(win, gap(16));
+        col.addView(win, gap(12));
+
+        // Sky Hunt (3.4): the collecting game in the Sky Window
+        LinearLayout huntCard = card();
+        huntCard.addView(text("Sky Hunt", 20, RED, true));
+        huntCard.addView(text(skyHuntLine(), 14, RED_DIM, false), gap(2));
+        Button play = button("Open Sky Hunt", true);
+        play.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Tabs.open(MainActivity.this, Tabs.HUNT);
+            }
+        });
+        huntCard.addView(play, gap(10));
+        col.addView(huntCard, gap(12));
 
         // the Moonshot (3.0): the Moon from the telephoto, its landing sites, the space stations crossing it
         LinearLayout moon = card();
@@ -683,11 +775,6 @@ public final class MainActivity extends Activity {
         jup.addView(shootJ, gap(10));
         col.addView(jup, gap(12));
 
-        // tonight: the armed plan, a plan to re-arm, last night's summary, or the sky and a way to plan it
-        nightBox = new LinearLayout(this);
-        nightBox.setOrientation(LinearLayout.VERTICAL);
-        col.addView(nightBox, gap(16));
-        fillNightBox();
 
         // why the app last stopped, when nobody chose to stop it (2.1): shown until put away, with the details to share
         if (!stopChecked) {
@@ -1860,6 +1947,16 @@ public final class MainActivity extends Activity {
             }
             return;
         }
+        if (code == REQ_NOTIFY) {
+            // the space station alerts or a meteor night's reminder (3.6)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                // refused at once, with no question shown: Android won't ask again, so the settings page instead
+                if (android.os.SystemClock.elapsedRealtime() - notifyAskedAt < 400) openNotificationSettings();
+                else toastish("Notifications are off for the app, so the alerts can't show: allow them in Settings > Apps > Night Sky");
+            }
+            if (page == PAGE_HOME) fillNightBox();
+            return;
+        }
         if (code == 5) {
             // location for tonight's sky
             if (screenOf(shownPhase) == 0 || shownPhase == null) showHome();
@@ -2065,9 +2162,16 @@ public final class MainActivity extends Activity {
             shownForecastMs = t.hasForecast ? now - t.forecastAgeMs : 0;
             c.addView(text(t.headline, 17, RED, true));
             for (String l : skyLines(t, 0, 3)) c.addView(text(l, 14, RED_DIM, false), gap(3));
+            // the next big meteor shower (3.6), shown below with its plan: tonight's line for it isn't repeated here
+            final NightGuide.ShowerAhead ahead = NightGuide.nextShower(now, place.latDeg, place.lonDeg, TimeZone.getDefault(), 21, siteSky(place));
+            int others = 0;
             // a meteor shower worth going out for, and the preset for it
-            for (Tonight.ShowerNight sn : t.showers) c.addView(text(sn.line, 14, RED_DIM, false), gap(3));
-            if (!t.showers.isEmpty() && !Preset.METEORS.equals(prefs.preset())) {
+            for (Tonight.ShowerNight sn : t.showers) {
+                if (ahead != null && ahead.nights == 0 && sn.shower == ahead.shower) continue;
+                c.addView(text(sn.line, 14, RED_DIM, false), gap(3));
+                others++;
+            }
+            if (others > 0 && !Preset.METEORS.equals(prefs.preset())) {
                 Button mp = button("Use the Meteors preset", false);
                 mp.setOnClickListener(new View.OnClickListener() {
                     @Override
@@ -2081,6 +2185,9 @@ public final class MainActivity extends Activity {
                 });
                 c.addView(mp, gap(8));
             }
+            planetsSection(c, t);
+            stationSection(c);
+            if (ahead != null) showerSection(c, ahead);
         }
         String night = Plans.planningNight(now, t, TimeZone.getDefault());
         int planned = 0;
@@ -2101,6 +2208,210 @@ public final class MainActivity extends Activity {
         c.addView(plan, gap(10));
         box.addView(c, last != null ? gap(12) : gap(0));
         refreshForecast(place);
+    }
+
+    /** The sky's brightness measured at a saved site here (V mag per square arcsecond), NaN if none. */
+    private double siteSky(Locator.Place place) {
+        Site site = place != null ? Sites.at(Sites.load(prefs), place) : null;
+        return site != null ? site.skyMedian() : Double.NaN;
+    }
+
+    /** The Tonight card's planets (3.6): where each is tonight; a tap finds it in the Sky tab. */
+    private void planetsSection(LinearLayout c, Tonight t) {
+        List<NightGuide.PlanetNight> planets = NightGuide.planets(t);
+        if (planets.isEmpty()) return;
+        c.addView(text("Planets tonight", 15, RED, true), gap(12));
+        for (final NightGuide.PlanetNight pn : planets) {
+            TextView pl = text(pn.line + " \u203a", 14, RED_DIM, false);
+            pl.setContentDescription(pn.line + " Tap to find it in the Sky tab.");
+            pl.setPadding(0, dp(2), 0, dp(2));
+            pl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(Tabs.intent(MainActivity.this, Tabs.SKY).putExtra(SkyWindowActivity.EXTRA_FIND, pn.name)
+                            .putExtra(SkyWindowActivity.EXTRA_FROM, "tonight"));
+                }
+            });
+            c.addView(pl, gap(2));
+        }
+    }
+
+    /**
+     * The Tonight card's space station (3.6): its next bright pass (worked out off the main thread, kept 10 minutes), and
+     * the switch for the alerts on the phone and the watch.
+     */
+    private void stationSection(LinearLayout c) {
+        c.addView(text("Space station", 15, RED, true), gap(12));
+        final TextView line = text(stationLine != null ? stationLine : "Working out the space station's next bright pass\u2026", 14, RED_DIM, false);
+        c.addView(line, gap(3));
+        boolean on = prefs.stationAlerts();
+        // on, but Android drops every notification until they're allowed: say so, and one tap asks
+        final boolean blocked = on && !notificationsAllowed();
+        Button sw = chip(blocked ? "Alerts on, but notifications are off: tap to allow them"
+                : on ? "\u2713 Alerts on: phone and watch buzz 5 minutes before" : "Alerts off: tap to turn them on", on && !blocked);
+        sw.setTextSize(14);
+        sw.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (blocked) {
+                    askNotifications();
+                    return;
+                }
+                boolean now = !prefs.stationAlerts();
+                prefs.setStationAlerts(now);
+                PassAlerts.planSoon(MainActivity.this, true);
+                if (now) askNotifications();
+                else {
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null) nm.cancel(PassAlerts.NOTIF);
+                }
+                toastish(now ? "Space station alerts on: a buzz 5 minutes before each bright pass" : "Space station alerts off");
+                fillNightBox();
+            }
+        });
+        c.addView(sw, gap(8));
+        long nowMs = System.currentTimeMillis();
+        if (stationLine != null && nowMs - stationLineMs < 10 * 60_000L) return;
+        final int tk = ++stationToken;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String l;
+                try {
+                    l = PassAlerts.cardLine(app);
+                } catch (RuntimeException e) {
+                    l = "The space station's passes couldn't be worked out just now.";
+                }
+                final String done = l;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (tk != stationToken) return;
+                        stationLine = done;
+                        stationLineMs = System.currentTimeMillis();
+                        line.setText(done);
+                    }
+                });
+            }
+        }, "station-line").start();
+    }
+
+    /** Whether the app's notifications can show: allowed, and not turned off in the app's settings. */
+    private boolean notificationsAllowed() {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    /** When the notifications permission was last asked for (3.6): an answer within moments means no question was shown. */
+    private long notifyAskedAt;
+
+    /**
+     * Asks for the notifications permission, for the alerts (3.6). If Android won't ask again (refused before, or turned
+     * off in Settings), opens the app's notification settings instead.
+     */
+    private void askNotifications() {
+        if (notificationsAllowed()) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            openNotificationSettings();
+            return;
+        }
+        notifyAskedAt = android.os.SystemClock.elapsedRealtime();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            toastish("Turn on Allow notifications, then come back");
+        } catch (RuntimeException e) {
+            toastish("Allow the app's notifications in Settings > Apps > Night Sky > Notifications");
+        }
+    }
+
+    /**
+     * The Tonight card's next big meteor shower (3.6): its best night, the Moon then, how many; on the night itself the
+     * whole night planned in one tap, before it a reminder that afternoon.
+     */
+    private void showerSection(LinearLayout c, final NightGuide.ShowerAhead a) {
+        c.addView(text(a.title, 15, RED, true), gap(12));
+        c.addView(text(a.line, 14, RED_DIM, false), gap(3));
+        if (a.nights == 0) {
+            Button plan = button("Plan the meteor night", true);
+            plan.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    planMeteorNight();
+                }
+            });
+            c.addView(plan, gap(8));
+            return;
+        }
+        final boolean set = MeteorNights.reminding(prefs, a);
+        String day = NightGuide.nightWords(a.night, TimeZone.getDefault());
+        day = day.substring(0, day.indexOf(" night"));
+        Button rm = button(set ? "\u2713 Reminder set for " + day + " afternoon (tap to cancel)" : "Remind me on " + day + " afternoon", false);
+        rm.setTextSize(15);
+        rm.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (set) {
+                    MeteorNights.cancel(MainActivity.this);
+                    toastish("Reminder cancelled");
+                } else {
+                    MeteorNights.remind(MainActivity.this, a);
+                    askNotifications();
+                    toastish("You'll get a reminder that afternoon, on the phone and the watch");
+                }
+                fillNightBox();
+            }
+        });
+        c.addView(rm, gap(8));
+    }
+
+    /**
+     * Tonight as a meteor night (3.6): sessions with the Meteors preset one after another from full darkness (or moonset)
+     * until dawn, in place of the sessions planned and not started yet; then the plan, for arming.
+     */
+    private void planMeteorNight() {
+        long now = System.currentTimeMillis();
+        Locator.Place place = Locator.best(this, prefs);
+        Tonight t = tonight(place);
+        if (t == null) {
+            toastish("Allow location first: the night's times come from where you are");
+            return;
+        }
+        String night = Plans.planningNight(now, t, TimeZone.getDefault());
+        NightPlan p = Plans.forNight(this, night, place, now);
+        if (p.armed) {
+            toastish("Tonight's plan is armed already");
+            editPlan = null;
+            openPage(PAGE_PLAN);
+            return;
+        }
+        List<NightPlan.Item> items = NightGuide.meteorNight(t, now);
+        if (items.isEmpty()) {
+            toastish("There's not enough darkness left tonight for a meteor night");
+            return;
+        }
+        int dropped = 0;
+        for (int k = p.items.size() - 1; k >= 0; k--) {
+            if (p.items.get(k).state == NightPlan.State.PLANNED) {
+                p.items.remove(k);
+                dropped++;
+            }
+        }
+        for (NightPlan.Item it : items) p.add(it);
+        p.note(now, String.format(Locale.US, "the meteor night planned: %d %s with the Meteors preset until dawn%s", items.size(),
+                items.size() == 1 ? "session" : "sessions", dropped > 0 ? ", in place of the " + dropped + " planned before" : ""));
+        p.resolve(t, now);
+        savePlan(p, t);
+        editPlan = null;
+        openPage(PAGE_PLAN);
+        toastish("Meteor night planned: " + items.size() + (items.size() == 1 ? " session" : " sessions")
+                + " until dawn. Phone screen-down and plugged in, then arm it.");
     }
 
     private void openPage(int p) {
@@ -3229,6 +3540,7 @@ public final class MainActivity extends Activity {
         row2.addView(open, weight());
         row2.addView(again, weight());
         col.addView(row2, gap(6));
+        if (r != null && r.meteors != null) addMeteors(col, r);
         if (r != null && r.replay != null) addReplay(col, r);
         if (r != null && (!r.zooms.isEmpty() || !r.zoomWords.isEmpty())) addDeepZoom(col, r);
         if (r != null && r.songFrom != null && !r.trails) addXRay(col, r);
@@ -7317,6 +7629,19 @@ public final class MainActivity extends Activity {
                 b.postDelayed(this, 150);
             }
         });
+    }
+
+    /** The result's meteor highlights (3.6): each meteor kept in the photo, cut out and enlarged, with when and what it was. */
+    private void addMeteors(LinearLayout col, final SessionController.Result r) {
+        LinearLayout card = card();
+        card.addView(text("Meteor highlights", 17, RED, true));
+        card.addView(text((r.meteorsWords.isEmpty() ? "The meteors caught in your photo" : r.meteorsWords)
+                + " Each one cut out of the photo and enlarged, with the moment it flew." + (r.meteorsUri != null ? " Tap to see it full size." : ""),
+                13, RED_DIM, false), gap(6));
+        extraPicture(card, r.meteors, r.meteorsUri, "Meteor highlights: " + r.meteorsWords);
+        LinearLayout row = extraShare(card, r.meteorsUri, "Share the meteors", "Share the meteor highlights");
+        if (row.getChildCount() > 0) card.addView(row, gap(8));
+        col.addView(card, gap(12));
     }
 
     /** The result's Postcard from Another World (2.6): the night's sky from a planet round another star, and its message home. */

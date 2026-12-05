@@ -566,6 +566,95 @@ final class Prefs {
         return sp.getBoolean("forecast", true);
     }
 
+    /** Space station alerts (3.6): a buzz a few minutes before each bright pass. */
+    boolean stationAlerts() {
+        return sp.getBoolean("stationAlerts", true);
+    }
+
+    void setStationAlerts(boolean v) {
+        sp.edit().putBoolean("stationAlerts", v).apply();
+    }
+
+    /** The pass last alerted ({@link com.brandon.nightsky.processing.PassAlert#key}), so it isn't alerted twice. */
+    String alertedPass() {
+        return sp.getString("alertedPass", "");
+    }
+
+    void setAlertedPass(String key) {
+        sp.edit().putString("alertedPass", key).apply();
+    }
+
+    /** The pass the next alert is for: its station and when it starts (0 if none is set). */
+    int nextAlertNorad() {
+        return sp.getInt("nextAlertNorad", 0);
+    }
+
+    long nextAlertMs() {
+        return sp.getLong("nextAlertMs", 0);
+    }
+
+    void setNextAlert(int norad, long startMs) {
+        sp.edit().putInt("nextAlertNorad", norad).putLong("nextAlertMs", startMs).apply();
+    }
+
+    /** The meteor shower night's reminder (3.6): "GEM@2026-12-13" ("" if none), and when it goes off (Unix ms). */
+    String showerReminder() {
+        return sp.getString("showerReminder", "");
+    }
+
+    long showerReminderAt() {
+        return sp.getLong("showerReminderAt", 0);
+    }
+
+    void setShowerReminder(String key, long atMs) {
+        sp.edit().putString("showerReminder", key).putLong("showerReminderAt", atMs).apply();
+    }
+
+    /** The sunspot diary (3.7): {@link com.brandon.nightsky.processing.SunDiary}'s JSON ("" if none yet). */
+    String sunDiary() {
+        return sp.getString("sunDiary", "");
+    }
+
+    void setSunDiary(String json) {
+        sp.edit().putString("sunDiary", json == null ? "" : json).apply();
+    }
+
+    /** How many times the Sunshot's safety rules have been read and agreed to (3.7: the long version the first three times). */
+    int sunSafetyAgreed() {
+        return sp.getInt("sunSafetyAgreed", 0);
+    }
+
+    void agreeSunSafety() {
+        sp.edit().putInt("sunSafetyAgreed", sunSafetyAgreed() + 1).apply();
+    }
+
+    /** How many times the Sunset Lab's safety rules have been read and agreed to (3.9: the long version the first three times). */
+    int sunsetAgreed() {
+        return sp.getInt("sunsetAgreed", 0);
+    }
+
+    void agreeSunset() {
+        sp.edit().putInt("sunsetAgreed", sunsetAgreed() + 1).apply();
+    }
+
+    /** The Sunset Lab's diary (3.9): a JSON array of {ms, kind, what}, newest first ("" if none yet). */
+    String sunsetLog() {
+        return sp.getString("sunsetLog", "");
+    }
+
+    void setSunsetLog(String json) {
+        sp.edit().putString("sunsetLog", json == null ? "" : json).apply();
+    }
+
+    /** Sky Hunt's sounds (3.6): a chime for each catch, a fanfare for a new rank or badge. */
+    boolean huntSounds() {
+        return sp.getBoolean("huntSounds", true);
+    }
+
+    void setHuntSounds(boolean v) {
+        sp.edit().putBoolean("huntSounds", v).apply();
+    }
+
     void setForecast(boolean v) {
         sp.edit().putBoolean("forecast", v).apply();
     }

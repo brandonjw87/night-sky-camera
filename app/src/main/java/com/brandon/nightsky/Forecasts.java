@@ -21,6 +21,17 @@ import java.util.zip.GZIPInputStream;
  * Kept in the app's files and asked for again after an hour; the screen works without it.
  */
 final class Forecasts {
+    /** The pressure levels asked for (hPa): the snow's ({@link com.brandon.nightsky.processing.Snowflakes#LEVELS}) and the contrails'. */
+    static final int[] LEVELS = levels();
+
+    private static int[] levels() {
+        int[] a = com.brandon.nightsky.processing.Snowflakes.LEVELS, b = com.brandon.nightsky.processing.Contrails.LEVELS;
+        int[] out = new int[a.length + b.length];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
     /** Asked for again after this long. */
     static final long FRESH_MS = 3600_000L;
     /** Used for tonight's score up to this old. */
@@ -63,17 +74,64 @@ final class Forecasts {
         return Math.abs(fc.latDeg - lat) < 0.2 && dLon * Math.cos(Math.toRadians(lat)) < 0.2;
     }
 
-    /** Whether it is time to ask again (nothing cached for here, or older than an hour). */
+    /**
+     * Whether it is time to ask again (nothing cached for here, or older than an hour, or kept by a version from before
+     * 3.8 and so without the levels the contrails and the clouds need, or from before 3.9 and so without the snow's).
+     */
     static boolean due(Context c, double latDeg, double lonDeg) {
         Tonight.Forecast f = cached(c, latDeg, lonDeg);
-        return f == null || System.currentTimeMillis() - f.fetchedMs > FRESH_MS;
+        if (f == null || System.currentTimeMillis() - f.fetchedMs > FRESH_MS) return true;
+        if (levelsRefused) return false;
+        String j = json(c, latDeg, lonDeg);
+        return j == null || !j.contains("temperature_250hPa") || !j.contains("temperature_850hPa");
     }
 
+    /** The forecast service refused the 3.8 address (its new variables) once: the older one is used from then on. */
+    static volatile boolean levelsRefused;
+
+    /** The cached forecast's own text (Open-Meteo's JSON), if it is for about this place and not too old; else null. */
+    static String json(Context c, double latDeg, double lonDeg) {
+        synchronized (LOCK) {
+            File f = file(c);
+            if (!f.exists()) return null;
+            try {
+                String j = Plans.readText(f);
+                Tonight.Forecast fc = Tonight.Forecast.fromOpenMeteo(j, f.lastModified());
+                if (System.currentTimeMillis() - fc.fetchedMs > MAX_AGE_MS || !near(fc, latDeg, lonDeg)) return null;
+                return j;
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * The forecast's address: the cloud cover by height, humidity, temperature, wind and visibility for tonight's score;
+     * since 3.8 also the rain and the air's instability (for naming clouds), and the temperature, humidity and height of
+     * the 300, 250 and 200 hPa levels, where the airliners fly (for contrails); since 3.9 the snowfall, the weather's code,
+     * the freezing level, the pressure at the ground (the Sunset Lab's refraction) and the levels from 1000 to 500 hPa
+     * (where a snowflake grew: the Snowflake Catcher).
+     */
     static String url(double latDeg, double lonDeg) {
+        return url(latDeg, lonDeg, !levelsRefused);
+    }
+
+    static String url(double latDeg, double lonDeg, boolean withLevels) {
+        if (!withLevels) {
+            return String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f"
+                    + "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dew_point_2m,"
+                    + "temperature_2m,wind_speed_10m,visibility&forecast_days=3&past_days=1&timezone=GMT&timeformat=unixtime",
+                    latDeg, lonDeg);
+        }
+        StringBuilder levels = new StringBuilder();
+        // 3.9: the snow's levels (where a snowflake grew) under the airliners' (where contrails form)
+        for (int hp : LEVELS) {
+            levels.append(",temperature_").append(hp).append("hPa,relative_humidity_").append(hp).append("hPa,geopotential_height_").append(hp).append("hPa");
+        }
         return String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f"
                 + "&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dew_point_2m,"
-                + "temperature_2m,wind_speed_10m,visibility&forecast_days=3&past_days=1&timezone=GMT&timeformat=unixtime",
-                latDeg, lonDeg);
+                + "temperature_2m,wind_speed_10m,visibility,precipitation,cape,snowfall,weather_code,freezing_level_height,surface_pressure%s"
+                + "&forecast_days=3&past_days=1&timezone=GMT&timeformat=unixtime", latDeg, lonDeg, levels);
     }
 
     /** Asks for a new forecast on a background thread if one is due (or {@code force}); {@code cb} may be null. */
@@ -117,15 +175,37 @@ final class Forecasts {
         }, "forecast").start();
     }
 
-    /** Downloads and saves the forecast (on this thread, not the main one). */
+    /**
+     * Downloads and saves the forecast (on this thread, not the main one). If the service turns the 3.8 address down (a
+     * 400: something it no longer offers), the older one is asked instead, so tonight's score never goes without.
+     */
     static void fetch(Context c, double latDeg, double lonDeg) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) java.net.URI.create(url(latDeg, lonDeg)).toURL().openConnection();
+        try {
+            fetch(c, url(latDeg, lonDeg));
+        } catch (Refused e) {
+            if (levelsRefused) throw e;
+            levelsRefused = true;
+            android.util.Log.w("NightSky", "forecast: the levels were refused (" + e.getMessage() + "); asking without them");
+            fetch(c, url(latDeg, lonDeg, false));
+        }
+    }
+
+    /** The service said no to the address itself (4xx). */
+    static final class Refused extends IOException {
+        Refused(String m) {
+            super(m);
+        }
+    }
+
+    private static void fetch(Context c, String url) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) java.net.URI.create(url).toURL().openConnection();
         h.setConnectTimeout(15000);
         h.setReadTimeout(20000);
         h.setRequestProperty("User-Agent", "NightSkyCamera/" + BuildInfo.VERSION + " (personal astrophotography app)");
         h.setRequestProperty("Accept-Encoding", "gzip");
         try {
             int code = h.getResponseCode();
+            if (code >= 400 && code < 500 && code != 429) throw new Refused("the forecast service answered " + code);
             if (code != 200) throw new IOException("the forecast service answered " + code);
             InputStream in = h.getInputStream();
             if ("gzip".equalsIgnoreCase(h.getContentEncoding())) in = new GZIPInputStream(in);

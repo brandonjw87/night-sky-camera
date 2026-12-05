@@ -48,6 +48,8 @@ final class SimTele {
     /** Where the hand has the Moon (sensor px), and the frame's turn (degrees). */
     double X = 2830.4, Y = 1210.6, rot;
     private double prevFocus = Double.NaN;
+    /** The frame the hand was last steadied at (its tremor starts again there). */
+    private int n0;
     /** Frames given to the camera; the last frame's blur (px), gain, and the Moon's place. */
     int n;
     double lastBlur, lastGain, lastMx, lastMy;
@@ -97,7 +99,7 @@ final class SimTele {
         double ns = s[0], iso = s[1], focus = s[2];
         double gain = gainPerLight * ns * 1e-9 * iso * (1 + 0.01 * rnd.nextGaussian());
         // the hand: pointing (towards the middle), trembling, turning a little
-        double t = n / 30.0;
+        double t = (n - n0) / 30.0;
         X += (W / 2.0 - X) * 0.004 + 0.12 * rnd.nextGaussian();
         Y += (H / 2.0 - Y) * 0.004 + 0.12 * rnd.nextGaussian();
         double mx = X + 0.35 * Math.sin(2 * Math.PI * 9.1 * t + 0.4) + 0.2 * Math.sin(2 * Math.PI * 11.3 * t + 1.3);
@@ -159,6 +161,20 @@ final class SimTele {
         lastMy = my;
         lastNs = tNs;
         return true;
+    }
+
+    /**
+     * The hand the same from here on, every run (3.4): its random numbers seeded afresh, the Moon where the hand has it
+     * by now (within a pixel or two of the middle), not turned, its tremor from the start. The robot steadies it where
+     * what follows comes after a wait on the real clock (the transit's countdown), so that the frames after it, and
+     * what is judged from them, don't change from run to run with how many frames the wait took.
+     */
+    void steady(long seed) {
+        rnd.setSeed(seed);
+        X = W / 2.0 + 0.4;
+        Y = H / 2.0 + 0.6;
+        rot = 0;
+        n0 = n;
     }
 
     /** Waits until the camera's thread has done everything posted to it so far. */

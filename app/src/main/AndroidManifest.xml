@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.brandon.nightsky"
-    android:versionCode="22"
-    android:versionName="3.3">
+    android:versionCode="28"
+    android:versionName="3.9">
 
     <!-- 3.0, the Moonshot: Android 17 or newer -->
     <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
@@ -82,6 +82,83 @@
         <!-- the Sky Window (3.3): hold the phone up, the sky named on the camera's picture, locked onto the stars -->
         <activity
             android:name=".SkyWindowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Sky Hunt (3.4): the collection of what the Sky Window caught, tonight's missions, the badges -->
+        <activity
+            android:name=".SkyHuntActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Day tab (3.7): today's Sun, the Sunshot, the Halo & Rainbow Hunter, Venus by day -->
+        <activity
+            android:name=".DayActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Sunshot (3.7): sunspots on the 5x through a solar filter, counted and numbered as NOAA numbers them -->
+        <activity
+            android:name=".SunActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Halo & Rainbow Hunter (3.7): where the ice-crystal halos and the rainbows are, on the wide camera's picture -->
+        <activity
+            android:name=".HaloActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Venus by day (3.7): the 5x finds the planet in the blue sky -->
+        <activity
+            android:name=".VenusActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Plane Spotter (3.8): the 5x finds a plane overhead, named from its own radio broadcasts -->
+        <activity
+            android:name=".PlaneActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Cloud Collector (3.8): the main camera names the ten kinds of cloud -->
+        <activity
+            android:name=".CloudActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Sunset Lab (3.9): the low Sun measured on the 5x, the green flash watched for, the twilight's bands -->
+        <activity
+            android:name=".SunsetActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Snowflake Catcher (3.9): snow crystals on a glove, measured close up and named -->
+        <activity
+            android:name=".SnowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Measure the Earth (3.9): the Sun's height, as Eratosthenes measured it -->
+        <activity
+            android:name=".EarthActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Earth's shadow and the Belt of Venus (3.9): the wide camera opposite the sunset -->
+        <activity
+            android:name=".ShadowActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
