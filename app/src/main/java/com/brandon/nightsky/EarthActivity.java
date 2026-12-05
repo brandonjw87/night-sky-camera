@@ -166,6 +166,11 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
         TextView title = ui.text("MEASURE THE EARTH", 20, DayUi.ORANGE, true);
         title.setLetterSpacing(0.08f);
         below.addView(title);
+        // the Sun is the target, so the safety comes first (3.9)
+        TextView safety = ui.text("Look only at the screen, never at the Sun itself, not even for a moment, and not through sunglasses. "
+                + "Kids with a grown-up.", 14, DayUi.RED, true);
+        safety.setTag("earth:safety");
+        below.addView(safety, ui.gap(4));
         progress = ui.text("", 15, DayUi.INK, true);
         below.addView(progress, ui.gap(4));
         resultBox = ui.card(DayUi.ORANGE);
