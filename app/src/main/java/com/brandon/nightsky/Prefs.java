@@ -610,6 +610,24 @@ final class Prefs {
         sp.edit().putString("showerReminder", key).putLong("showerReminderAt", atMs).apply();
     }
 
+    /** The sunspot diary (3.7): {@link com.brandon.nightsky.processing.SunDiary}'s JSON ("" if none yet). */
+    String sunDiary() {
+        return sp.getString("sunDiary", "");
+    }
+
+    void setSunDiary(String json) {
+        sp.edit().putString("sunDiary", json == null ? "" : json).apply();
+    }
+
+    /** How many times the Sunshot's safety rules have been read and agreed to (3.7: the long version the first three times). */
+    int sunSafetyAgreed() {
+        return sp.getInt("sunSafetyAgreed", 0);
+    }
+
+    void agreeSunSafety() {
+        sp.edit().putInt("sunSafetyAgreed", sunSafetyAgreed() + 1).apply();
+    }
+
     /** Sky Hunt's sounds (3.6): a chime for each catch, a fanfare for a new rank or badge. */
     boolean huntSounds() {
         return sp.getBoolean("huntSounds", true);

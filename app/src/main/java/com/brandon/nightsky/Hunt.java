@@ -94,6 +94,31 @@ final class Hunt {
         return SkyHunt.missions(d, hours, tonight, night, p.latDeg, p.lonDeg);
     }
 
+    /**
+     * A daytime catch (3.7: the Sunshot, the Halo & Rainbow Hunter, Venus by day): card {@code id} caught now, kept with
+     * its snapshot (a new card's, or one caught before without one). Off the main thread: the deck is made once, slowly.
+     * Null if there's no such card or the stars can't be read.
+     */
+    static SkyHunt.Outcome catchDay(Context c, String id, Bitmap snap) {
+        SkyHunt.Deck d = deck(c);
+        if (d == null) return null;
+        SkyHunt.Card card = d.get(id);
+        if (card == null) return null;
+        synchronized (Hunt.class) {
+            SkyHunt h = load(c);
+            SkyHunt.Outcome o = h.caught(d, card, System.currentTimeMillis(), false, TimeZone.getDefault(), null);
+            if (snap != null) {
+                SkyHunt.Caught k = h.caught.get(card.id);
+                if (k != null && (o.fresh || k.snap.isEmpty())) {
+                    String name = keepSnap(c, k.id, snap);
+                    if (!name.isEmpty()) k.snap = name;
+                }
+            }
+            save(c, h);
+            return o;
+        }
+    }
+
     /** Where a card's snapshot is kept. */
     static File snapFile(Context c, String name) {
         return new File(new File(c.getFilesDir(), "hunt"), name);

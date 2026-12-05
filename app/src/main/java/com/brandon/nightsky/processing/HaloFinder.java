@@ -341,4 +341,45 @@ public final class HaloFinder {
         boolean ordered = !Double.isNaN(s.colour) && s.colour > BOW_COLOUR;
         s.seen = band > BOW && ordered || band > 2.5 * BOW;
     }
+
+    // ------------------------------------------------------------------------------------------------
+    // the Sun lock (3.7): the burnt-white Sun in the picture puts the compass right
+
+    /**
+     * The Sun in a frame: the middle of its burnt-white blob {x, y, pixels}, or null if there's no blob or it isn't small
+     * and round enough to be the Sun (a white cloud, the sky burnt out).
+     */
+    public static double[] sunBlob(int[] argb, int w, int h) {
+        long n = 0;
+        double sx = 0, sy = 0, sxx = 0, syy = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int c = argb[y * w + x];
+                if (((c >> 16) & 255) < 250 || ((c >> 8) & 255) < 250 || (c & 255) < 245) continue;
+                n++;
+                sx += x;
+                sy += y;
+                sxx += (double) x * x;
+                syy += (double) y * y;
+            }
+        }
+        if (n < 6 || n > 0.03 * w * h) return null;
+        double mx = sx / n, my = sy / n;
+        double rms = Math.sqrt(Math.max(0, sxx / n - mx * mx + syy / n - my * my));
+        // a disk of n pixels has an rms radius of sqrt(n / (2 pi)); a blob much more spread out than that isn't the Sun
+        if (rms > 2.5 * Math.sqrt(n / (2 * Math.PI)) + 2 || rms > 0.08 * Math.min(w, h)) return null;
+        return new double[]{mx, my, n};
+    }
+
+    /** The turn (row-major 3 x 3) that takes unit direction {@code a} onto {@code b} about the axis square to both. */
+    public static double[] turnBetween(double[] a, double[] b) {
+        double cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = a[0] * b[1] - a[1] * b[0];
+        double s = Math.sqrt(cx * cx + cy * cy + cz * cz), c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        if (s < 1e-12) return new double[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
+        double kx = cx / s, ky = cy / s, kz = cz / s, t = 1 - c;
+        return new double[]{
+                c + kx * kx * t, kx * ky * t - kz * s, kx * kz * t + ky * s,
+                ky * kx * t + kz * s, c + ky * ky * t, ky * kz * t - kx * s,
+                kz * kx * t - ky * s, kz * ky * t + kx * s, c + kz * kz * t};
+    }
 }

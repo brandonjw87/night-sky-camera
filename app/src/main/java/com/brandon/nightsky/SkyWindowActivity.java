@@ -1282,8 +1282,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (first) {
                 hideTip();
                 window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-                toast(String.format(Locale.US, "Locked onto %d stars: the compass was %.0f° off. The labels are on the stars now.", got.stars,
-                        Math.abs(got.headingDeg)));
+                toast(got.sun ? String.format(Locale.US, "Locked onto the Sun: the compass was %.0f° off. Everything's where it truly is now.",
+                        Math.abs(got.headingDeg)) : String.format(Locale.US, "Locked onto %d stars: the compass was %.0f° off. The labels are on "
+                        + "the stars now.", got.stars, Math.abs(got.headingDeg)));
             }
         } else {
             lockFails++;
@@ -1322,6 +1323,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             c = GOLD;
         } else if (readings.size() == 0) {
             s = "Finding which way the phone points…";
+        } else if (fix != null && fix.sun) {
+            // 3.7: by day, the Sun
+            long age = (System.currentTimeMillis() - fixMs) / 60000L;
+            s = String.format(Locale.US, "☀ Sun lock · the compass was %.0f° off%s", Math.abs(fix.headingDeg), age >= 2 ? " · " + age + " min ago" : "");
+            c = GREEN;
         } else if (fix != null) {
             long age = (System.currentTimeMillis() - fixMs) / 60000L;
             int circled = window != null ? window.rings : 0;
@@ -1337,6 +1343,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             s = "No star lock yet: too few stars (cloud, city glow?). By the compass for now.";
         } else if (night) {
             s = "Hold still a moment to lock onto the stars…";
+        } else if (sky != null && sky.sunAltDeg > 2) {
+            s = "By the compass: labels may be a few degrees off. Sweep the Sun into the picture (don't look at it!) to lock on.";
         } else {
             s = "By the compass: labels may be a few degrees off. After dark the stars fix that.";
         }
@@ -1430,7 +1438,26 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         } else if ("jupiter".equals(t.shoot)) {
             if ("jupiter".equals(from)) finish();
             else startActivity(new Intent(this, JupiterActivity.class));
+        } else if ("venus".equals(t.shoot)) {
+            // 3.7: the 5x points by the rotation sensor alone, so the lock's correction goes with it
+            double h = compassError();
+            if (!Double.isNaN(h)) CompassFix.set(h, fix != null && fix.sun ? "the Sun" : "the stars");
+            startActivity(new Intent(this, VenusActivity.class));
         }
+    }
+
+    /**
+     * How far the rotation sensor's own compass is off now (degrees added to its azimuths), when a lock says: the window's
+     * corrected pose against the rotation sensor's, turned about the vertical. NaN with no lock or no reading.
+     */
+    double compassError() {
+        if (!locked() || !haveRv) return Double.NaN;
+        double[] g = readings.latest();
+        double y = yawDeg;
+        if (g == null || Double.isNaN(y)) return Double.NaN;
+        double[] truth = Rot.mul(C, world(g, y));
+        double[] rv = Rot.mul(SkyWindow.trueNorth(decl), toD(rvM));
+        return StarLock.headingOf(StarLock.orthonormal(Rot.mul(truth, Rot.transpose(rv))));
     }
 
     /** Find's list: the stations up now and their passes, then the sky's best. */
@@ -1544,6 +1571,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         cardRise.setText(it.kind == SkyWindow.Kind.SAT ? satRise(it) : "Working out when it rises and sets…");
         cardFind.setVisibility(View.VISIBLE);
         cardShoot.setVisibility(!it.shoot.isEmpty() && alt > 0 ? View.VISIBLE : View.GONE);
+        cardShoot.setText("venus".equals(it.shoot) ? "Spot it with the 5x" : "Shoot it with the 5x");
         cardBox.setVisibility(View.VISIBLE);
         window.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         if (it.kind != SkyWindow.Kind.SAT) {
@@ -2160,7 +2188,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         infoRow(String.format(Locale.US, "The screen: %.0f° across, %.0f° high%s", 2 * Math.toDegrees(Math.atan(v.width / 2.0 / v.f)),
                 2 * Math.toDegrees(Math.atan(v.height / 2.0 / v.f)), Math.abs(zoom - 1) > 0.05 ? String.format(Locale.US, " (zoomed %.1fx)", zoom) : ""));
         StarLock.Fix fx = fix;
-        if (fx != null && locked()) {
+        if (fx != null && fx.sun && locked()) {
+            infoRow(String.format(Locale.US, "The names: set by the Sun, where the camera saw it (the compass was %.1f° off)", Math.abs(fx.headingDeg)));
+        } else if (fx != null && locked()) {
             String within = "";
             if (fx.solution != null && fx.solution.model != null && fx.solution.model.fx > 0) {
                 within = String.format(Locale.US, ", each within about %.2f° of its star", Math.max(0.01, Math.toDegrees(fx.rmsPx / fx.solution.model.fx)));
@@ -2698,6 +2728,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (cat != null) stars(c, v, M, toEnu, cat, picShown);
             if (s != null) items(c, v, M, toEnu, s, utc, nowMs, lat, lon);
             placeLabels(c, w, h);
+            if (s != null) sunPath(c, v, s, p, utc);
             horizon(c, v);
             frame5x(c, v);
             guide(c, v, nowMs);
@@ -2783,6 +2814,79 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         }
 
         /** The horizon's line and its compass points. */
+        /** Today's path of the Sun (3.7), worked out every ten minutes of the shown time: sunrise to sunset, the hours, the golden hours. */
+        private com.brandon.nightsky.processing.DayGuide.Day pathDay;
+        private List<double[]> pathPts, pathHours;
+        private long pathFor = Long.MIN_VALUE;
+        private double pathLat = Double.NaN, pathLon = Double.NaN;
+
+        /** The Sun's path across today's sky, drawn by day and in twilight: dotted gold, its hours marked, sunrise and sunset named. */
+        void sunPath(Canvas c, SkyWindow.View v, SkyWindow.Sky s, Locator.Place p, long utc) {
+            if (s.sunAltDeg < -8) return;
+            TimeZone tz = TimeZone.getDefault();
+            if (pathPts == null || Math.abs(utc - pathFor) > 10 * 60_000L || pathLat != p.latDeg || pathLon != p.lonDeg) {
+                pathDay = com.brandon.nightsky.processing.DayGuide.day(p.latDeg, p.lonDeg, utc, tz);
+                pathPts = com.brandon.nightsky.processing.DayGuide.sunPath(pathDay, p.latDeg, p.lonDeg, 8);
+                pathHours = com.brandon.nightsky.processing.DayGuide.hourMarks(pathDay, p.latDeg, p.lonDeg, tz);
+                pathFor = utc;
+                pathLat = p.latDeg;
+                pathLon = p.lonDeg;
+            }
+            com.brandon.nightsky.processing.DayGuide.Day d = pathDay;
+            if (d == null || d.sunrise == 0 || d.sunset == 0) return;
+            stroke.setStrokeWidth(dp(2f));
+            float px = Float.NaN, py = Float.NaN;
+            double[] e = new double[3];
+            for (double[] q : pathPts) {
+                e[0] = q[1];
+                e[1] = q[2];
+                e[2] = q[3];
+                long t = (long) q[0];
+                boolean golden = t <= d.goldenAmEnd || t >= d.goldenPm;
+                if (v.project(e, p2)) {
+                    float x = (float) p2[0], yy = (float) p2[1];
+                    if (!Float.isNaN(px) && Math.abs(x - px) + Math.abs(yy - py) < 2 * (v.width + v.height)) {
+                        stroke.setColor(golden ? 0xD0FF8F00 : 0xB0FFD54F);
+                        // dotted: every other piece
+                        float mx = (px + x) / 2, my = (py + yy) / 2;
+                        c.drawLine(px, py, mx, my, stroke);
+                    }
+                    px = x;
+                    py = yy;
+                } else {
+                    px = Float.NaN;
+                }
+            }
+            textP.setTextSize(dp(12));
+            for (double[] q : pathHours) {
+                e[0] = q[1];
+                e[1] = q[2];
+                e[2] = q[3];
+                if (!v.project(e, p2) || !v.onScreen(p2[0], p2[1], -dp(6))) continue;
+                float x = (float) p2[0], yy = (float) p2[1];
+                fill.setColor(0xE0FFD54F);
+                c.drawCircle(x, yy, dp(3), fill);
+                textP.setColor(0xE0FFE082);
+                String hr = SkyWindow.clock((long) q[0], tz).replace(":00", "");
+                c.drawText(hr, x + dp(5), yy - dp(5), textP);
+            }
+            // sunrise and sunset where they meet the horizon
+            String[] words = {"Sunrise " + SkyWindow.clock(d.sunrise, tz), "Sunset " + SkyWindow.clock(d.sunset, tz)};
+            double[] azs = {d.sunriseAz, d.sunsetAz};
+            for (int k = 0; k < 2; k++) {
+                double a = Math.toRadians(azs[k]);
+                if (!v.project(new double[]{Math.sin(a), Math.cos(a), 0}, p2) || !v.onScreen(p2[0], p2[1], -dp(6))) continue;
+                float x = (float) p2[0], yy = (float) p2[1];
+                fill.setColor(0xFFFF8F00);
+                c.drawCircle(x, yy, dp(5), fill);
+                textP.setColor(0xFFFFCC80);
+                float tw = textP.measureText(words[k]);
+                c.drawText(words[k], x - tw / 2, yy + dp(18), textP);
+            }
+            textP.setColor(WHITE);
+            textP.setTextSize(dp(13));
+        }
+
         void horizon(Canvas c, SkyWindow.View v) {
             String[] names = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
             stroke.setStrokeWidth(dp(1.5f));
@@ -3206,7 +3310,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             boolean want = show && inFrame && offsetMs == 0;
             if (want != (bShoot.getVisibility() == View.VISIBLE)) {
                 bShoot.setVisibility(want ? View.VISIBLE : View.GONE);
-                if (want) bShoot.setText("moon".equals(t.shoot) ? "Shoot the Moon with the 5x" : "Shoot Jupiter's moons with the 5x");
+                if (want) bShoot.setText("moon".equals(t.shoot) ? "Shoot the Moon with the 5x" : "venus".equals(t.shoot) ? "Spot Venus with the 5x"
+                        : "Shoot Jupiter's moons with the 5x");
             }
         }
 

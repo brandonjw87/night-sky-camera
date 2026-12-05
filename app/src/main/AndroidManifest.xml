@@ -93,6 +93,34 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- the Day tab (3.7): today's Sun, the Sunshot, the Halo & Rainbow Hunter, Venus by day -->
+        <activity
+            android:name=".DayActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Sunshot (3.7): sunspots on the 5x through a solar filter, counted and numbered as NOAA numbers them -->
+        <activity
+            android:name=".SunActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Halo & Rainbow Hunter (3.7): where the ice-crystal halos and the rainbows are, on the wide camera's picture -->
+        <activity
+            android:name=".HaloActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- Venus by day (3.7): the 5x finds the planet in the blue sky -->
+        <activity
+            android:name=".VenusActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the "Night sky" Quick Settings tile: opens the app, over the lock screen if the phone is locked -->
         <service
             android:name=".NightTileService"

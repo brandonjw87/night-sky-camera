@@ -16,14 +16,15 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The app's tabs (3.5), along the bottom of its three main screens: Photos (the long exposures: the home screen), Sky
- * (the Sky tab: the Sky Window, everything the camera sees named) and Hunt (Sky Hunt's collection). A tab already open
+ * The app's tabs (3.5), along the bottom of its main screens: Photos (the long exposures: the home screen), Sky (the Sky
+ * tab: the Sky Window, everything the camera sees named), Day (3.7: the daytime sky: the Sunshot, the Halo & Rainbow
+ * Hunter, Venus in daylight, today's Sun) and Hunt (Sky Hunt's collection). A tab already open
  * further down is brought back, with the screens above it closed, rather than opened again: going from tab to tab never
  * piles screens up, and Back from any of them goes where it always did.
  */
 final class Tabs {
-    static final int PHOTOS = 0, SKY = 1, HUNT = 2;
-    static final String[] NAMES = {"Photos", "Sky", "Hunt"};
+    static final int PHOTOS = 0, SKY = 1, DAY = 2, HUNT = 3;
+    static final String[] NAMES = {"Photos", "Sky", "Day", "Hunt"};
     /** The bar's height without the gesture bar's room under it (dp). */
     static final int HEIGHT_DP = 58;
 
@@ -31,7 +32,7 @@ final class Tabs {
 
     /** The screen each tab is. */
     static Class<? extends Activity> screen(int tab) {
-        return tab == PHOTOS ? MainActivity.class : tab == SKY ? SkyWindowActivity.class : SkyHuntActivity.class;
+        return tab == PHOTOS ? MainActivity.class : tab == SKY ? SkyWindowActivity.class : tab == DAY ? DayActivity.class : SkyHuntActivity.class;
     }
 
     /** How a tab is opened: the one already open brought back (the screens above it closed), else a new one; no slide. */
@@ -112,7 +113,7 @@ final class Tabs {
         return bar == null ? null : bar.findViewWithTag("tab:" + NAMES[tab]);
     }
 
-    /** A tab's picture: a camera for Photos, a constellation in the window's ring for Sky, two cards for Hunt. */
+    /** A tab's picture: a camera for Photos, a constellation in the window's ring for Sky, the Sun for Day, two cards for Hunt. */
     static final class Icon extends View {
         final int tab, colour;
         final boolean on;
@@ -160,6 +161,18 @@ final class Tabs {
                     Paint ring = new Paint(stroke);
                     ring.setAlpha(on ? 255 : 170);
                     c.drawCircle(s * 0.5f, s * 0.5f, s * 0.44f, ring);
+                    break;
+                }
+                case DAY: {
+                    // the Sun: a disk (filled when lit) and eight rays
+                    float cx = s * 0.5f, cy = s * 0.5f;
+                    if (on) c.drawCircle(cx, cy, s * 0.19f, fill);
+                    else c.drawCircle(cx, cy, s * 0.19f, stroke);
+                    for (int k = 0; k < 8; k++) {
+                        double a = Math.PI * k / 4;
+                        float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                        c.drawLine(cx + ca * s * 0.31f, cy + sa * s * 0.31f, cx + ca * s * 0.44f, cy + sa * s * 0.44f, stroke);
+                    }
                     break;
                 }
                 default: {

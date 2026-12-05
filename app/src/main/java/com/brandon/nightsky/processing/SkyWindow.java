@@ -473,8 +473,8 @@ public final class SkyWindow {
             case SUN:
                 it.colour = SUN_COLOUR;
                 it.km = Astro.AU_KM;
-                it.story = "Never look at it, and never point the 5x at it: it can hurt your eyes and the camera. Its light takes 8 "
-                        + "minutes 20 seconds to get here.";
+                it.story = "Never look at it, and never point the 5x at it without a solar filter: it can hurt your eyes and the camera. "
+                        + "With one taped on, the Day tab's Sunshot counts its spots. Its light takes 8 minutes 20 seconds to get here.";
                 break;
             case PLANET: {
                 for (int p = 0; p < Planets.NAMES.length; p++) if (Planets.NAMES[p].equals(t.name)) it.planet = p;
@@ -485,6 +485,11 @@ public final class SkyWindow {
                     double lightMin = ps.distAu * Astro.AU_KM / 299792.458 / 60;
                     it.story = String.format(Locale.US, "Tonight it's %s km away: its light left it %s ago.", Probes.bigNumber(it.km),
                             lightMin < 90 ? Math.round(lightMin) + " minutes" : String.format(Locale.US, "%.1f hours", lightMin / 60));
+                    if (it.planet == 1) {
+                        // 3.7: by day too
+                        it.shoot = "venus";
+                        it.story += " It's bright enough to find in the blue sky by day: Find it, then Spot it with the 5x.";
+                    }
                     if (it.planet == 3) {
                         it.shoot = "jupiter";
                         it.story += " Its four big moons, the ones Galileo found in 1610, show in the 5x telephoto: Shoot it to name them.";

@@ -1,0 +1,337 @@
+package com.brandon.nightsky;
+
+import android.content.Context;
+import android.graphics.ImageFormat;
+import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Range;
+import android.util.Rational;
+import android.util.Size;
+import android.util.SizeF;
+import android.view.Surface;
+
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Executor;
+
+/**
+ * The Halo &amp; Rainbow Hunter's camera (3.7): the back camera zoomed out as far as it goes (0.5x on the Pixel: the
+ * ultrawide, through the main camera so the phone picks the lens), its lens's bend taken out so straight lines stay
+ * straight and the picture is a pinhole's ({@link #fovLongDeg} across its long side), on auto exposure a stop darker
+ * than usual so the bright sky round the Sun isn't burnt white. Its picture shows on the screen; twice a second a small
+ * copy of it (ARGB, upright as the phone is held) goes to the listener for {@link
+ * com.brandon.nightsky.processing.HaloFinder}, with when it was taken. The robots replace {@link #open} and feed
+ * {@link #frame} themselves.
+ */
+final class HaloCamera {
+    interface Listener {
+        /** A small upright copy of a frame (the camera's thread: do the work there or hand it on). */
+        void onFrame(Frame f);
+
+        /** It can't go on (main thread). */
+        void onProblem(String why);
+    }
+
+    /** A frame for the checker: ARGB, w x h, upright in portrait, and when it was taken (the realtime clock). */
+    static final class Frame {
+        int[] argb;
+        int w, h;
+        long realtimeNs;
+    }
+
+    /** The analysis frames' size (the long side), and the most a second. */
+    static final int LONG = 320;
+    static final long EVERY_MS = 450;
+
+    private final Context ctx;
+    private final Listener listener;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    HandlerThread thread;
+    Handler h;
+    volatile boolean closed;
+    CameraDevice device;
+    CameraCaptureSession session;
+    ImageReader reader;
+    Surface preview;
+    String cameraId;
+    int sensorOrientation = 90;
+    /** The zoom asked for, and the picture's angle across its long side (degrees) there. */
+    float zoom = 1f;
+    double fovLongDeg = 70;
+    boolean straightened;
+    long lastMs;
+
+    HaloCamera(Context c, Listener l) {
+        ctx = c.getApplicationContext();
+        listener = l;
+    }
+
+    /** The widest back camera: the main (logical) one, which zooms out onto the ultrawide; its zoom and angle of view. */
+    void choose(CameraManager cm) throws CameraAccessException {
+        String best = null;
+        float bestZoom = 99;
+        for (String id : cm.getCameraIdList()) {
+            CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+            Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+            if (facing == null || facing != CameraCharacteristics.LENS_FACING_BACK) continue;
+            Range<Float> zr = cc.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            float z = zr != null ? Math.max(zr.getLower(), 0.5f) : 1f;
+            if (best == null || z < bestZoom) {
+                best = id;
+                bestZoom = z;
+            }
+        }
+        if (best == null) return;
+        cameraId = best;
+        zoom = bestZoom;
+        setUp(cm.getCameraCharacteristics(best));
+    }
+
+    /** The angle of view at the zoom, from the lens's focal length and the sensor's size. */
+    void setUp(CameraCharacteristics cc) {
+        Integer so = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        if (so != null) sensorOrientation = so;
+        float[] fl = cc.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        if (fl != null && fl.length > 0 && phys != null && fl[0] > 0) {
+            double longMm = Math.max(phys.getWidth(), phys.getHeight());
+            // the 4:3 picture uses the sensor's whole width
+            fovLongDeg = Math.toDegrees(2 * Math.atan(longMm / (2 * fl[0] * zoom)));
+        }
+        int[] dc = cc.get(CameraCharacteristics.DISTORTION_CORRECTION_AVAILABLE_MODES);
+        straightened = CameraRig.has(dc, CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY)
+                || CameraRig.has(dc, CaptureRequest.DISTORTION_CORRECTION_MODE_FAST);
+    }
+
+    /** Opens the camera and shows its picture on {@code st}. Null if it is opening, else why it can't. */
+    String open(SurfaceTexture st) {
+        final CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            choose(cm);
+            if (cameraId == null) return "This phone has no back camera.";
+            final CameraCharacteristics cc = cm.getCameraCharacteristics(cameraId);
+            StreamConfigurationMap map = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            Size ps = new Size(1440, 1080), ys = new Size(640, 480);
+            if (map != null) {
+                ps = pick(map.getOutputSizes(SurfaceTexture.class), 1920, ps);
+                ys = pick(map.getOutputSizes(ImageFormat.YUV_420_888), 800, ys);
+            }
+            st.setDefaultBufferSize(ps.getWidth(), ps.getHeight());
+            preview = new Surface(st);
+            startThread();
+            reader = ImageReader.newInstance(ys.getWidth(), ys.getHeight(), ImageFormat.YUV_420_888, 3);
+            reader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
+                @Override
+                public void onImageAvailable(ImageReader r) {
+                    Image img;
+                    try {
+                        img = r.acquireLatestImage();
+                    } catch (IllegalStateException e) {
+                        return;
+                    }
+                    if (img == null) return;
+                    try {
+                        long now = SystemClock.elapsedRealtime();
+                        if (!closed && now - lastMs >= EVERY_MS) {
+                            lastMs = now;
+                            Image.Plane[] p = img.getPlanes();
+                            frame(p[0].getBuffer(), p[0].getRowStride(), p[1].getBuffer(), p[2].getBuffer(), p[1].getRowStride(), p[1].getPixelStride(),
+                                    img.getWidth(), img.getHeight(), img.getTimestamp());
+                        }
+                    } catch (RuntimeException e) {
+                        android.util.Log.w("NightSky", "halo frame", e);
+                    } finally {
+                        img.close();
+                    }
+                }
+            }, h);
+            cm.openCamera(cameraId, new CameraDevice.StateCallback() {
+                @Override
+                public void onOpened(CameraDevice d) {
+                    if (closed) {
+                        d.close();
+                        return;
+                    }
+                    device = d;
+                    session(cc);
+                }
+
+                @Override
+                public void onDisconnected(CameraDevice d) {
+                    d.close();
+                    if (device == d) device = null;
+                    problem("The camera was taken by another app.");
+                }
+
+                @Override
+                public void onError(CameraDevice d, int e) {
+                    d.close();
+                    if (device == d) device = null;
+                    problem("The camera stopped (error " + e + ").");
+                }
+            }, h);
+            return null;
+        } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
+            close();
+            return "Could not open the camera: " + e.getMessage();
+        }
+    }
+
+    /** The largest 4:3 size no wider than {@code maxW}. */
+    static Size pick(Size[] sizes, int maxW, Size def) {
+        if (sizes == null) return def;
+        Size b = null;
+        for (Size s : sizes) {
+            if (Math.abs(s.getWidth() * 3 - s.getHeight() * 4) > s.getHeight() / 20 || s.getWidth() > maxW) continue;
+            if (b == null || s.getWidth() > b.getWidth()) b = s;
+        }
+        return b != null ? b : def;
+    }
+
+    void startThread() {
+        if (thread != null) return;
+        thread = new HandlerThread("halo-camera");
+        thread.start();
+        h = new Handler(thread.getLooper());
+    }
+
+    private void session(final CameraCharacteristics cc) {
+        if (closed || device == null) return;
+        try {
+            List<OutputConfiguration> outs = Arrays.asList(new OutputConfiguration(preview), new OutputConfiguration(reader.getSurface()));
+            Executor ex = new Executor() {
+                @Override
+                public void execute(Runnable r) {
+                    h.post(r);
+                }
+            };
+            device.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outs, ex, new CameraCaptureSession.StateCallback() {
+                @Override
+                public void onConfigured(CameraCaptureSession s) {
+                    if (closed) {
+                        s.close();
+                        return;
+                    }
+                    session = s;
+                    try {
+                        CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                        b.addTarget(preview);
+                        b.addTarget(reader.getSurface());
+                        b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                        b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+                        b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+                        b.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT);
+                        b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
+                        if (straightened) b.set(CaptureRequest.DISTORTION_CORRECTION_MODE, CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY);
+                        // a stop darker than auto: the sky round the Sun stays below white, where the halos are
+                        Range<Integer> cr = cc.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+                        Rational step = cc.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
+                        if (cr != null && step != null && step.floatValue() > 0) {
+                            int k = Math.round(-1f / step.floatValue());
+                            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Math.max(cr.getLower(), Math.min(cr.getUpper(), k)));
+                        }
+                        s.setRepeatingRequest(b.build(), null, h);
+                    } catch (CameraAccessException | RuntimeException e) {
+                        problem("Could not start the camera's picture: " + e.getMessage());
+                    }
+                }
+
+                @Override
+                public void onConfigureFailed(CameraCaptureSession s) {
+                    problem("The camera refused the picture streams.");
+                }
+            }));
+        } catch (CameraAccessException | RuntimeException e) {
+            problem("Could not start the camera: " + e.getMessage());
+        }
+    }
+
+    /**
+     * A YUV frame made into the small upright ARGB copy: every {@code k}th pixel, turned as the sensor sits in the phone
+     * (camera thread).
+     */
+    void frame(ByteBuffer y, int yRow, ByteBuffer u, ByteBuffer v, int uvRow, int uvPix, int w, int hh, long tNs) {
+        int k = Math.max(1, Math.max(w, hh) / LONG);
+        int sw = w / k, sh = hh / k;
+        boolean side = sensorOrientation == 90 || sensorOrientation == 270;
+        int ow = side ? sh : sw, oh = side ? sw : sh;
+        int[] out = new int[ow * oh];
+        for (int j = 0; j < sh; j++) {
+            int sy = j * k;
+            for (int i = 0; i < sw; i++) {
+                int sx = i * k;
+                int Y = y.get(sy * yRow + sx) & 0xff;
+                int ci = (sy / 2) * uvRow + (sx / 2) * uvPix;
+                int U = (u.get(ci) & 0xff) - 128, V = (v.get(ci) & 0xff) - 128;
+                int r = clamp(Y + (int) (1.402f * V)), g = clamp(Y - (int) (0.344f * U + 0.714f * V)), b = clamp(Y + (int) (1.772f * U));
+                int ox, oy;
+                switch (sensorOrientation) {
+                    case 90: ox = sh - 1 - j; oy = i; break;
+                    case 180: ox = sw - 1 - i; oy = sh - 1 - j; break;
+                    case 270: ox = j; oy = sw - 1 - i; break;
+                    default: ox = i; oy = j; break;
+                }
+                out[oy * ow + ox] = 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
+        }
+        Frame f = new Frame();
+        f.argb = out;
+        f.w = ow;
+        f.h = oh;
+        f.realtimeNs = tNs;
+        listener.onFrame(f);
+    }
+
+    static int clamp(int v) {
+        return v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+
+    void close() {
+        closed = true;
+        final HandlerThread t = thread;
+        Runnable shut = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (session != null) session.close();
+                } catch (RuntimeException ignored) {
+                    // closing anyway
+                }
+                session = null;
+                if (device != null) device.close();
+                device = null;
+                if (reader != null) reader.close();
+                reader = null;
+                if (preview != null) preview.release();
+                preview = null;
+                if (t != null) t.quitSafely();
+            }
+        };
+        if (h != null) h.post(shut);
+        else shut.run();
+    }
+
+    private void problem(final String why) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!closed) listener.onProblem(why);
+            }
+        });
+    }
+}

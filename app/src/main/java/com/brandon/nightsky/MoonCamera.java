@@ -40,6 +40,8 @@ import com.brandon.nightsky.processing.MoonMeter;
 import com.brandon.nightsky.processing.MoonStack;
 import com.brandon.nightsky.processing.PointFinder;
 import com.brandon.nightsky.processing.SensorSpec;
+import com.brandon.nightsky.processing.SunGeo;
+import com.brandon.nightsky.processing.SunSafety;
 
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
@@ -68,6 +70,11 @@ import java.util.concurrent.Executor;
  * exposure from the brightest of a few frames ({@link JupiterMeter}: a shaken frame reads low), focused on how
  * gathered its light is, then two bursts: Jupiter's own ({@link #JUPITER_BURST} frames) and the moons', 16 times the
  * light ({@link #MOONS} frames), taken as the Moon's glow frames are, in the {@link Stage#GLOW} stage.
+ * <p>
+ * By day (3.7): the Sun through a solar filter ({@link #SUN}: found, metered and focused as the Moon is, from the
+ * shortest exposure up), and Venus in a blue sky ({@link #VENUS}: found as Jupiter is, once the sky's own exposure puts
+ * it at a fifth of the range). In every mode a frame at the shortest exposure with a Sun's disk burnt white in it
+ * ({@link SunSafety}) stops the camera at once: no filter, or the Sun where the Moon was meant to be.
  */
 final class MoonCamera {
     interface Listener {
@@ -82,6 +89,15 @@ final class MoonCamera {
     }
 
     enum Stage { OPENING, SEARCHING, METERING, FOCUSING, READY, SHOOTING, GLOW }
+
+    /** What the 5x is pointed at: the Moon, Jupiter, the Sun through a filter (3.7) or Venus by day (3.7). */
+    static final int MOON = 0, JUPITER = 1, SUN = 2, VENUS = 3;
+    /** The start of the problem said when the Sun came through unfiltered: the camera has stopped. */
+    static final String TOO_BRIGHT = "TOO_BRIGHT: ";
+    /** Frames in a row at the shortest exposure with the bare Sun in them before the camera stops (a tenth of a second). */
+    static final int BARE_FRAMES = 3;
+    /** Venus by day: the sky's level the exposure looks for before Venus is found (share of the range), and its band. */
+    static final double VENUS_SKY = 0.22, VENUS_SKY_LO = 0.08, VENUS_SKY_HI = 0.5;
 
     /** What the camera sees now. */
     static final class Live {
@@ -155,7 +171,9 @@ final class MoonCamera {
 
     private final Context ctx;
     private final Listener listener;
-    /** Jupiter's moons (3.2) rather than the Moon. */
+    /** What it is pointed at ({@link #MOON}, {@link #JUPITER}, {@link #SUN}, {@link #VENUS}). */
+    final int target;
+    /** A point of light (Jupiter, 3.2; Venus, 3.7) rather than a disk: found, metered and focused as Jupiter is. */
     final boolean jupiter;
     private final Handler main = new Handler(Looper.getMainLooper());
     HandlerThread thread;
@@ -208,6 +226,14 @@ final class MoonCamera {
     JupiterGeo.View planet;
     /** Jupiter's meter (3.2): {level, clipped} of the frames taken as asked since the exposure last changed. */
     final List<double[]> levels = new ArrayList<double[]>();
+    /** The Sun as seen from here now (3.7; null: unknown): its size and the sky's up. */
+    SunGeo.View sun;
+    /** Venus's radius on the sensor (3.7, px; NaN: unknown). */
+    double venusR = Double.NaN;
+    /** Frames in a row with the bare Sun in them at the shortest exposure (3.7). */
+    int bareFrames;
+    /** The camera stopped itself: the Sun came through unfiltered (3.7). */
+    volatile boolean tooBright;
 
     // the phone's tilt
     private SensorManager sensors;
@@ -231,9 +257,24 @@ final class MoonCamera {
     }
 
     MoonCamera(Context c, Listener l, boolean jupiter) {
+        this(c, l, jupiter ? JUPITER : MOON);
+    }
+
+    MoonCamera(Context c, Listener l, int target) {
         ctx = c.getApplicationContext();
         listener = l;
-        this.jupiter = jupiter;
+        this.target = target;
+        jupiter = target == JUPITER || target == VENUS;
+    }
+
+    /** The Sun as seen from here now (3.7; null: nowhere known), for its size and the picture's up. */
+    void setSun(SunGeo.View v) {
+        sun = v;
+    }
+
+    /** Venus's size (3.7: arcseconds across), for finding and focusing on it. */
+    void setVenus(double sizeArcsec) {
+        venusR = sizeArcsec / 2;
     }
 
     /** Jupiter as seen from here now (3.2; null: nowhere known), for the exposure's first guess, its size and the picture's up. */
@@ -241,9 +282,9 @@ final class MoonCamera {
         planet = v;
     }
 
-    /** Jupiter's equatorial radius (sensor px). */
+    /** Jupiter's equatorial radius (sensor px); Venus's by day (3.7). */
     double jupiterR() {
-        return Double.isNaN(rExp) || rExp <= 0 ? JUPITER_R : rExp;
+        return Double.isNaN(rExp) || rExp <= 0 ? JUPITER_R : Math.max(rExp, JUPITER_R);
     }
 
     /** The Moon as seen from here now (null: nowhere known), for the exposure's first guess and the picture's up. */
@@ -435,7 +476,16 @@ final class MoonCamera {
             focusLens.max = Math.min(focusLens.max, focusLens.calibrated ? 0.4 : 20 * focusLens.fine);
         }
         if (spec.pixelPitchUm > 0 && spec.focalLengthMm > 0) arcsecPerPx = 206264.8 * spec.pixelPitchUm * 1e-3 / spec.focalLengthMm;
-        if (jupiter) {
+        if (target == SUN) {
+            // through the filter the Sun is about the full Moon's brightness: from the shortest exposure up, so a
+            // missing filter shows at once (and the sensor gets the least of it)
+            if (sun != null && !Double.isNaN(arcsecPerPx)) rExp = sun.radius * 3600 / arcsecPerPx;
+            exposure = new MoonMeter.Exposure(limits.minNs, limits.minIso);
+        } else if (target == VENUS) {
+            if (!Double.isNaN(venusR) && !Double.isNaN(arcsecPerPx)) rExp = venusR / arcsecPerPx;
+            // a blue sky at ISO 50: a few thousandths of a second; the sky's level sets it from there
+            exposure = new MoonMeter.Exposure(Math.max(limits.minNs, Math.min(limits.maxNs, 400_000L)), limits.minIso);
+        } else if (jupiter) {
             if (planet != null && !Double.isNaN(arcsecPerPx)) rExp = planet.radiusArcsec / arcsecPerPx;
             exposure = JupiterMeter.start(planet != null ? planet.mag : -2.5, planet != null ? planet.alt : 45, spec.fNumber, arcsecPerPx, limits);
         } else {
@@ -638,7 +688,7 @@ final class MoonCamera {
 
     /** A RAW frame: {@code rowStride} in samples. */
     void frame(ShortBuffer raw, int rowStride, int w, int h, long tNs) {
-        if (closed) return;
+        if (closed || tooBright) return;
         frameNo++;
         long now = SystemClock.elapsedRealtime();
         if (fpsT0 == 0) fpsT0 = now;
@@ -648,12 +698,42 @@ final class MoonCamera {
             fpsT0 = now;
             fpsN = 0;
         }
+        // the bare Sun (3.7): a frame at the shortest exposure with a Sun's disk burnt white stops the camera
+        long[] res0 = results.get(tNs);
+        if (exposure != null && atShortest() && shotAsAsked(res0) && (target == SUN || frameNo % 2 == 0)) {
+            double[] lk = SunSafety.look(raw, rowStride, w, h, spec);
+            double sunR = sun != null && !Double.isNaN(arcsecPerPx) ? sun.radius * 3600 / arcsecPerPx : Double.NaN;
+            if (SunSafety.bareSun(lk[1], w, h, sunR)) {
+                if (++bareFrames >= BARE_FRAMES) {
+                    stopForSun();
+                    return;
+                }
+            } else {
+                bareFrames = 0;
+            }
+        }
+        // Venus by day (3.7): until it is found, the exposure puts the sky at a fifth of the range so it can show
+        if (target == VENUS && (spot == null || lost >= 5) && frameNo % 2 == 0 && shotAsAsked(res0)) {
+            double sky = SunSafety.look(raw, rowStride, w, h, spec)[0];
+            if (sky > VENUS_SKY_HI || sky < VENUS_SKY_LO) {
+                double k = Math.max(0.125, Math.min(8, VENUS_SKY / Math.max(0.005, sky)));
+                double light = exposure.light() * k;
+                long ns = Math.max(limits.minNs, Math.min(Math.min(limits.maxNs, 33_000_000L), Math.round(light / limits.minIso * 1e9)));
+                int iso = (int) Math.max(limits.minIso, Math.min(limits.maxIso, Math.round(light / (ns * 1e-9))));
+                if (ns != exposure.ns || iso != exposure.iso) {
+                    exposure = new MoonMeter.Exposure(ns, iso);
+                    apply();
+                }
+            }
+        }
         // where the Moon (or Jupiter) is: the whole frame while it is lost, else around where it was
         boolean look = frameNo % 3 == 0 || stage == Stage.SEARCHING && frameNo < 3;
         MoonFinder.Spot s;
         if (jupiter) {
-            s = spot != null && lost < 5 ? PointFinder.find(raw, rowStride, w, h, spec, spot, POINT_REACH)
-                    : look ? PointFinder.find(raw, rowStride, w, h, spec, null, 0) : null;
+            // Venus by day (3.7): measured over its own patch of a bright, uneven sky
+            boolean day = target == VENUS;
+            s = spot != null && lost < 5 ? PointFinder.find(raw, rowStride, w, h, spec, spot, POINT_REACH, day)
+                    : look ? PointFinder.find(raw, rowStride, w, h, spec, null, 0, day) : null;
         } else {
             s = spot != null && lost < 5
                     ? MoonFinder.find(raw, rowStride, w, h, spec, rExp, spot, (int) Math.max(60, 3 * (Double.isNaN(rExp) ? spot.r : rExp)))
@@ -676,7 +756,8 @@ final class MoonCamera {
                 endGlow();
                 finishBurst();
             }
-            live(now, null, 0, 0, w, h, jupiter ? "Point the phone at Jupiter" : "Point the phone at the Moon");
+            live(now, null, 0, 0, w, h, target == SUN ? "Point the phone at the Sun (filter on!)" : target == VENUS ? "Looking for Venus: hold the phone where the arrow said"
+                    : jupiter ? "Point the phone at Jupiter" : "Point the phone at the Moon");
             return;
         }
         int side = jupiter ? PointFinder.side(jupiterR()) : MoonFinder.side(Double.isNaN(rExp) ? spot.r : rExp);
@@ -759,6 +840,27 @@ final class MoonCamera {
         apply();
     }
 
+    /** The exposure is the camera's shortest at its lowest ISO (3.7: where the bare Sun is told from a filtered one). */
+    boolean atShortest() {
+        return exposure.ns <= limits.minNs * 1.1 + 1000 && exposure.iso <= limits.minIso * 1.1 + 1;
+    }
+
+    /** The bare Sun in the picture (3.7): the camera's stream stopped at once, then the screen told (it closes the camera). */
+    private void stopForSun() {
+        tooBright = true;
+        stage = Stage.OPENING;
+        try {
+            if (session != null) session.stopRepeating();
+        } catch (CameraAccessException | RuntimeException ignored) {
+            // closing anyway
+        }
+        burst = null;
+        String why = target == SUN ? "The Sun came through without a filter, so the camera stopped to keep it safe. Put the solar filter over the "
+                + "whole camera bar and try again." : "That's the Sun! The camera stopped to keep it safe: never point the 5x at the Sun without a "
+                + "solar filter. The Day tab's Sunshot shows how.";
+        problem(TOO_BRIGHT + why);
+    }
+
     /**
      * Whether this frame was taken with the exposure last asked for: its capture result says so (to the camera's own
      * rounding: a few percent), or, with no result for it, enough frames have passed since (the camera's pipeline is a
@@ -774,12 +876,12 @@ final class MoonCamera {
 
     /** The picture's up as a position angle, from the phone's tilt now (NaN looking straight up, or the Moon or Jupiter unknown). */
     double upPa() {
-        if (jupiter ? planet == null : moon == null) return Double.NaN;
+        if (target == SUN ? sun == null : target == VENUS ? true : jupiter ? planet == null : moon == null) return Double.NaN;
         double[] g;
         synchronized (gravity) {
             g = new double[]{gravity[0], gravity[1], gravity[2]};
         }
-        return MoonGeo.upAngle(jupiter ? planet.q : moon.q, g, MoonGeo.sensorUp(spec.sensorOrientation));
+        return MoonGeo.upAngle(target == SUN ? sun.q : jupiter ? planet.q : moon.q, g, MoonGeo.sensorUp(spec.sensorOrientation));
     }
 
     /**
@@ -861,7 +963,7 @@ final class MoonCamera {
     }
 
     private void startFocus() {
-        sweep = FocusSweep.full(focusLens, FocusSweep.Kind.DAYLIGHT, jupiter ? "Jupiter" : "the Moon");
+        sweep = FocusSweep.full(focusLens, FocusSweep.Kind.DAYLIGHT, target == SUN ? "the Sun" : target == VENUS ? "Venus" : jupiter ? "Jupiter" : "the Moon");
         focusScores.clear();
         stage = Stage.FOCUSING;
         double f = sweep.next();
@@ -914,6 +1016,32 @@ final class MoonCamera {
     }
 
     private String words() {
+        if (target == SUN) {
+            switch (stage) {
+                case METERING:
+                    return "Found the Sun: setting the exposure";
+                case FOCUSING:
+                    return "Focusing on the Sun's edge (hold steady)";
+                case READY:
+                    return "Ready: hold steady and shoot";
+                case SHOOTING:
+                    return "Shooting the Sun: hold steady";
+                default:
+                    return "Looking for the Sun";
+            }
+        }
+        if (target == VENUS) {
+            switch (stage) {
+                case METERING:
+                    return "Found it: setting the exposure";
+                case FOCUSING:
+                    return "Focusing on Venus (hold steady)";
+                case READY:
+                    return "There it is: Venus, in the daytime sky!";
+                default:
+                    return "Looking for Venus";
+            }
+        }
         if (jupiter) {
             switch (stage) {
                 case METERING:

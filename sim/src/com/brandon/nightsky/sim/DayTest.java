@@ -5,6 +5,8 @@ import com.brandon.nightsky.processing.DayGuide;
 import com.brandon.nightsky.processing.HaloFinder;
 import com.brandon.nightsky.processing.HaloOptics;
 import com.brandon.nightsky.processing.MoonGeo;
+import com.brandon.nightsky.processing.MoonFinder;
+import com.brandon.nightsky.processing.PointFinder;
 import com.brandon.nightsky.processing.MoonStack;
 import com.brandon.nightsky.processing.Progress;
 import com.brandon.nightsky.processing.SatSky;
@@ -15,11 +17,15 @@ import com.brandon.nightsky.processing.SolarRegions;
 import com.brandon.nightsky.processing.SunGeo;
 import com.brandon.nightsky.processing.SunSpots;
 import com.brandon.nightsky.processing.SunLook;
+import com.brandon.nightsky.processing.SunLock;
+import com.brandon.nightsky.processing.StarLock;
+import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SunDiary;
 import com.brandon.nightsky.processing.MoonLook;
 import com.brandon.nightsky.processing.TransitFinder;
 
 import java.io.File;
+import java.nio.ShortBuffer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -55,6 +61,8 @@ public final class DayTest {
         optics();
         halos(out);
         today();
+        sunLock();
+        venusDay();
         transits();
         hunt();
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
@@ -517,6 +525,131 @@ public final class DayTest {
         }
         HaloFinder.Report rn = HaloFinder.check(noBow, back.w, back.h, back, HaloOptics.enu(20, 250));
         check("a grey rainy sky: no rainbow", !rn.get("rainbow").seen, rn.get("rainbow").words());
+    }
+
+    // ------------------------------------------------------------------------------------------------
+
+    /** The Sky tab's Sun lock (3.7): the Sun found in a daytime RAW frame, a white cloud not taken for it, the compass's error read off. */
+    static void sunLock() {
+        System.out.println("The Sun lock");
+        SensorSpec spec = new SensorSpec();
+        int w = 2040, h = 1536;
+        spec.width = w;
+        spec.height = h;
+        Random rnd = new Random(7);
+        double sx = 1312.4, sy = 501.7;
+        double[] got = SunLock.find(ShortBuffer.wrap(daySky(w, h, spec, rnd, sx, sy, true, false)), w, w, h, spec);
+        check("the Sun found in a daytime frame (its glare and a lens flare's streak burnt white), its middle within 3 px",
+                got != null && Math.hypot(got[0] - sx, got[1] - sy) < 3, got == null ? "none" : String.format(Locale.US, "(%.1f, %.1f) r %.0f", got[0], got[1], got[2]));
+        got = SunLock.find(ShortBuffer.wrap(daySky(w, h, spec, rnd, sx, sy, true, true)), w, w, h, spec);
+        check("the Sun found with a sunlit cloud burnt white across the frame", got != null && Math.hypot(got[0] - sx, got[1] - sy) < 3,
+                got == null ? "none" : String.format(Locale.US, "(%.1f, %.1f)", got[0], got[1]));
+        got = SunLock.find(ShortBuffer.wrap(daySky(w, h, spec, rnd, sx, sy, false, true)), w, w, h, spec);
+        check("the white cloud alone isn't taken for the Sun", got == null, got == null ? "" : String.format(Locale.US, "took (%.0f, %.0f)", got[0], got[1]));
+        got = SunLock.find(ShortBuffer.wrap(daySky(w, h, spec, rnd, 30, 700, true, false)), w, w, h, spec);
+        check("a Sun cut by the frame's edge isn't used", got == null, "");
+        got = SunLock.find(ShortBuffer.wrap(daySky(w, h, spec, rnd, sx, sy, false, false)), w, w, h, spec);
+        check("a clear sky with no Sun: nothing", got == null, "");
+
+        long t = MoonshotTest.utc(2026, 12, 5, 17, 0);
+        double[] truth = Astro.sunEnu(t, LAT * Astro.DEG, LON * Astro.DEG);
+        double alt = Astro.altitude(truth), az = Astro.azimuth(truth);
+        double[] seen = enu(az - 7.5 * Astro.DEG, alt + 0.3 * Astro.DEG);
+        StarLock.Fix f = SunLock.fix(seen, truth, t);
+        boolean ok = f != null && Math.abs(f.headingDeg - 7.5) < 0.05 && Math.abs(StarLock.headingOf(f.C) - 7.5) < 0.01;
+        double[] put = f != null ? Rot.mulVec(f.C, seen) : null;
+        ok &= put != null && Math.abs(MoonGeo.norm180((Astro.azimuth(put) - az) / Astro.DEG)) < 0.01;
+        check("the compass 7.5° off: read off from the Sun, and the correction puts the Sun's azimuth right", ok,
+                f == null ? "no fix" : String.format(Locale.US, "heading %+.2f°, tilt %.2f°", f.headingDeg, f.tiltDeg));
+        check("a 'Sun' 40° from where the compass says is refused", SunLock.fix(enu(az - 40 * Astro.DEG, alt), truth, t) == null, "");
+        check("a 'Sun' 6° higher than the Sun (gravity is never that wrong) is refused", SunLock.fix(enu(az, alt + 6 * Astro.DEG), truth, t) == null, "");
+    }
+
+    /**
+     * Venus by day on the 5x (3.7): a point a little brighter than a bright blue sky that darkens toward the corners (the
+     * lens's vignetting) and brightens toward the Sun, found where it is; and nothing found in the same sky without it.
+     */
+    static void venusDay() {
+        System.out.println("Venus in a daytime sky, on the 5x");
+        SensorSpec spec = new SensorSpec();
+        int w = 1360, h = 1024;
+        spec.width = w;
+        spec.height = h;
+        Random rnd = new Random(11);
+        // the Pixel's 5x: about 18" a pixel; the sky 4 or 3 magnitudes a square arcsecond; Venus -4.5, its light in a 2.5-pixel blur
+        double[][] cases = {{4.0, 812.3, 377.8}, {3.0, 402.6, 690.2}};
+        for (double[] cs : cases) {
+            double skyMag = cs[0], vx = cs[1], vy = cs[2];
+            double perPx = Math.pow(10, -0.4 * (-4.5 - skyMag)) / (18.4 * 18.4);
+            short[] a = daySky5x(w, h, rnd, vx, vy, perPx);
+            MoonFinder.Spot day = PointFinder.find(ShortBuffer.wrap(a), w, w, h, spec, null, 0, true);
+            MoonFinder.Spot old = PointFinder.find(ShortBuffer.wrap(a), w, w, h, spec, null, 0, false);
+            check(String.format(Locale.US, "Venus found in a sky of %.0f mag/arcsec² (its light %.1f pixels' worth of sky), within half a pixel", skyMag, perPx),
+                    day != null && day.ok && Math.hypot(day.x - vx, day.y - vy) < 0.5,
+                    (day != null && day.ok ? String.format(Locale.US, "(%.2f, %.2f)", day.x, day.y) : "none")
+                            + "; the night's whole-frame sky " + (old != null && old.ok ? String.format(Locale.US, "finds (%.0f, %.0f)", old.x, old.y) : "misses it"));
+        }
+        MoonFinder.Spot none = PointFinder.find(ShortBuffer.wrap(daySky5x(w, h, rnd, -100, -100, 0)), w, w, h, spec, null, 0, true);
+        check("the same sky without Venus: nothing found", none == null || !none.ok, none != null && none.ok ? String.format(Locale.US, "took (%.0f, %.0f)", none.x, none.y) : "");
+    }
+
+    /**
+     * The 5x's RAW frame by day (RGGB, 10 bits): the sky at a fifth of the range in the middle, a third darker in the
+     * corners and brighter toward one side; shot noise as a sensor's at its lowest gain; Venus ({@code flux} pixels' worth of sky) as a blur.
+     */
+    static short[] daySky5x(int w, int h, Random rnd, double vx, double vy, double flux) {
+        short[] a = new short[w * h];
+        double black = 64, range = 1023 - 64, sig = 2.5 / 2.355;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                double rx = (x - w / 2.0) / (w / 2.0), ry = (y - h / 2.0) / (w / 2.0);
+                double vig = 1 - 0.35 * (rx * rx + ry * ry) / 1.56;
+                double sky = 0.2 * range * vig * (1 + 0.25 * x / w);
+                double v = sky;
+                if (flux > 0) {
+                    double d2 = (x - vx) * (x - vx) + (y - vy) * (y - vy);
+                    v += flux * sky * Math.exp(-d2 / (2 * sig * sig)) / (2 * Math.PI * sig * sig);
+                }
+                // shot noise: about 3 electrons a level
+                v += rnd.nextGaussian() * Math.sqrt(Math.max(1, v) / 3);
+                a[y * w + x] = (short) Math.max(0, Math.min(1023, Math.round(black + v)));
+            }
+        }
+        return a;
+    }
+
+    static double[] enu(double az, double alt) {
+        return new double[]{Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)};
+    }
+
+    /**
+     * A daytime RAW frame at a photo's exposure (RGGB, 10 bits): the sky a fifth of the range with a gradient and noise;
+     * the Sun ({@code sun}) at (sx, sy), burnt white to its glare's edge with a lens flare's streak; and a sunlit cloud
+     * burnt white in a long lumpy band ({@code cloud}).
+     */
+    static short[] daySky(int w, int h, SensorSpec spec, Random rnd, double sx, double sy, boolean sun, boolean cloud) {
+        short[] a = new short[w * h];
+        double black = 64, white = 1023, range = white - black;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                double v = 0.2 * range * (1 + 0.3 * (y / (double) h) + 0.1 * x / w);
+                if (sun) {
+                    double r = Math.hypot(x - sx, y - sy);
+                    v += r < 13 ? 1e6 : 30000 * Math.exp(-(r - 13) / 18);
+                    // the flare's streak: two pixels wide, 120 long, down and right
+                    double u = ((x - sx) + (y - sy)) / Math.sqrt(2), q = ((x - sx) - (y - sy)) / Math.sqrt(2);
+                    if (u > 0 && u < 120 && Math.abs(q) < 1) v += 2000;
+                }
+                if (cloud) {
+                    double cx = 420 + 30 * Math.sin(y / 23.0), cy = 1150;
+                    double dx = (x - cx) / 230, dy = (y - cy) / (60 + 15 * Math.sin(x / 31.0));
+                    if (dx * dx + dy * dy < 1) v += range;
+                }
+                v += rnd.nextGaussian() * 3;
+                a[y * w + x] = (short) Math.max(0, Math.min(white, Math.round(black + v)));
+            }
+        }
+        return a;
     }
 
     static void writePng(File f, int[] argb, int w, int h) throws Exception {
