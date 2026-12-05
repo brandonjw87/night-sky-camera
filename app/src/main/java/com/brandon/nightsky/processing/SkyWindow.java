@@ -215,7 +215,7 @@ public final class SkyWindow {
     public enum Kind {
         MOON("the Moon"), SUN("the Sun"), PLANET("planet"), DWARF("dwarf planet"), STAR("star"), DEEP("deep sky"),
         BLACK_HOLE("black hole"), XRAY("unseen"), PROBE("spacecraft"), POINT("point in space"), SAT("satellite"),
-        SHOWER("meteor shower");
+        SHOWER("meteor shower"), PLANE("plane");
 
         public final String word;
 
@@ -237,8 +237,13 @@ public final class SkyWindow {
         /** Where it is in the sky at the sky's moment: east, north, up, its height and compass direction (degrees). */
         public double[] enu;
         public double altDeg, azDeg;
-        /** For a satellite: where it will be a second later (east-north-up), to draw it moving between placings. */
+        /** For a satellite or a plane: where it will be a second later (east-north-up), to draw it moving between placings. */
         public double[] enuNext;
+        /** For a satellite or a plane (3.8): when it was placed (UTC ms; 0: the list's own time). */
+        public long placedMs;
+        /** A plane's (3.8): its ICAO address, and the Sky Hunt cards it is worth, best first. */
+        public String hex = "";
+        public String[] cards;
         /** Distance in light years, or in km (NaN: unknown). */
         public double lightYears = Double.NaN, km = Double.NaN;
         /** A satellite's height above the ground (km) and speed (km/s), NaN for anything else (3.5). */
@@ -259,6 +264,20 @@ public final class SkyWindow {
 
         public boolean up() {
             return altDeg > 0;
+        }
+
+        /** A satellite or a plane: placed every second, not from a fixed direction. */
+        public boolean moving() {
+            return kind == Kind.SAT || kind == Kind.PLANE;
+        }
+
+        /** The same satellite or plane as {@code o} (placed again since), or the same item. */
+        public boolean same(Item o) {
+            if (o == this) return true;
+            if (o == null || o.kind != kind) return false;
+            if (kind == Kind.SAT) return norad == o.norad;
+            if (kind == Kind.PLANE) return !hex.isEmpty() && hex.equals(o.hex);
+            return false;
         }
 
         /** Seen with eyes or the phone's camera (a star, a planet, the Moon, a bright cluster or galaxy, a lit satellite). */
@@ -358,6 +377,8 @@ public final class SkyWindow {
     static final int[] PLANET_COLOURS = {0xFFCFC8C0, 0xFFFFF4C8, 0xFFFF8A5C, 0xFFFFE0B0, 0xFFF4D58A, 0xFF9EE6F0, 0xFF7FA8FF};
     static final int MOON_COLOUR = 0xFFFFF8E1, SUN_COLOUR = 0xFFFFD54F, DEEP_COLOUR = 0xFFB39DDB, PROBE_COLOUR = 0xFF4DD0E1,
             HOLE_COLOUR = 0xFFE040FB, XRAY_COLOUR = 0xFF80CBC4, SAT_COLOUR = 0xFFFFFFFF, SHOWER_COLOUR = 0xFFFF8A65;
+    /** The planes' amber (3.8): seen against a blue sky as well as a dark one. */
+    public static final int PLANE_COLOUR = 0xFFFFCA28;
 
     /**
      * The sky at {@code utcMs} from latitude and longitude (degrees): the Moon, the Sun, the planets, Pluto, the five
@@ -672,6 +693,7 @@ public final class SkyWindow {
             if (!SatSky.look(s.orbit, s.stdMag, m1, b)) continue;
             Item it = new Item(s.displayName(), Kind.SAT);
             it.norad = s.norad;
+            it.placedMs = utcMs;
             it.enu = a.enu.clone();
             it.enuNext = b.enu.clone();
             it.mag = a.mag;
@@ -704,6 +726,70 @@ public final class SkyWindow {
         return "You see it because the Sun still shines on it, high up, after dark down here. It moves; stars don't.";
     }
 
+    /** Planes farther than this aren't placed (km): past it they're specks low over the horizon. */
+    public static final double PLANE_KM = 90;
+    /** The most planes placed at once (the nearest). */
+    public static final int MAX_PLANES = 60;
+
+    /**
+     * The planes heard (3.8, the Plane Spotter) placed in the sky from a place {@code hM} metres over the ellipsoid at
+     * {@code utcMs}, each with where it'll be a second later (carried on along its track) and the Sky Hunt cards it's
+     * worth: up over the horizon, in the air, within {@link #PLANE_KM}, the nearest first. {@code routes} (by callsign)
+     * may be null.
+     */
+    public static List<Item> planes(List<Planes.Plane> heard, java.util.Map<String, Planes.Route> routes, double latDeg, double lonDeg,
+                                    double hM, long utcMs) {
+        List<Item> out = new ArrayList<Item>();
+        if (heard == null || heard.isEmpty()) return out;
+        for (Planes.Plane p : heard) {
+            if (p.onGround) continue;
+            double[] a = Planes.look(p, latDeg, lonDeg, hM, utcMs);
+            if (a == null || a[2] <= 0 || a[3] > PLANE_KM * 1000) continue;
+            double[] b = Planes.look(p, latDeg, lonDeg, hM, utcMs + 1000);
+            Planes.Route r = routes != null ? routes.get(p.callsign.toUpperCase(Locale.US)) : null;
+            Item it = new Item(p.name(), Kind.PLANE);
+            it.hex = p.hex;
+            it.placedMs = utcMs;
+            it.enu = new double[]{a[0], a[1], a[2]};
+            it.enuNext = b != null ? new double[]{b[0], b[1], b[2]} : it.enu.clone();
+            it.km = a[3] / 1000;
+            double h = p.altM();
+            it.heightKm = Double.isNaN(h) ? Double.NaN : h / 1000;
+            it.speedKmS = Double.isNaN(p.gsKt) ? Double.NaN : p.gsKt * Planes.KT / 1000;
+            it.colour = PLANE_COLOUR;
+            it.altDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, a[2]))));
+            it.azDeg = (Math.toDegrees(Math.atan2(a[0], a[1])) + 360) % 360;
+            it.about = planeAbout(p, r, it.km);
+            StringBuilder sb = new StringBuilder();
+            for (String s : Planes.story(p, a, r, utcMs, TimeZone.getTimeZone("UTC"))) sb.append(sb.length() > 0 ? "\n" : "").append(s);
+            it.story = sb.toString();
+            List<String> c = Planes.cards(p, r, latDeg, lonDeg);
+            it.cards = c.toArray(new String[0]);
+            it.shoot = "plane";
+            out.add(it);
+        }
+        Collections.sort(out, new Comparator<Item>() {
+            @Override
+            public int compare(Item x, Item y) {
+                return Double.compare(x.km, y.km);
+            }
+        });
+        while (out.size() > MAX_PLANES) out.remove(out.size() - 1);
+        return out;
+    }
+
+    /** "an Airbus A321, 34,000 ft up, Atlanta to Boston". */
+    static String planeAbout(Planes.Plane p, Planes.Route r, double km) {
+        String what = p.what();
+        String a = (what.matches("^[AEIOU].*") ? "an " : "a ") + what;
+        if (what.startsWith("a ") || what.startsWith("an ")) a = what;
+        StringBuilder sb = new StringBuilder(a);
+        sb.append(", ").append(Planes.feetWords(p)).append(" up");
+        if (r != null && r.ok()) sb.append(", ").append(r.fromCode.isEmpty() ? r.from : r.fromCode).append(" to ").append(r.toCode.isEmpty() ? r.to : r.toCode);
+        sb.append(String.format(Locale.US, ", %.0f miles away", km / 1.609344));
+        return sb.toString();
+    }
+
     /**
      * How long until a satellite lit by the Sun flies into the Earth's shadow, seen from a place ({@code hKm} up) at
      * {@code utcMs}: seconds (a second at a time, up to {@code maxS}); 0 if it's in the shadow already, -1 if it stays lit.
@@ -731,7 +817,8 @@ public final class SkyWindow {
             case SUN:
                 return Astro.sunEnu(utcMs, latRad, lonRad);
             case SAT:
-                return satAt(it, placedMs, nowMs);
+            case PLANE:
+                return satAt(it, it.placedMs > 0 ? it.placedMs : placedMs, nowMs);
             default:
                 if (it.dir != null) {
                     double[] e = new double[3];
@@ -842,7 +929,7 @@ public final class SkyWindow {
     /** The day after {@code fromMs}: when {@code it} rises, is highest and sets, to about half a minute. */
     public static RiseSet riseSet(Item it, long fromMs, double latDeg, double lonDeg) {
         RiseSet r = new RiseSet();
-        if (it.kind == Kind.SAT) return r;
+        if (it.moving()) return r;
         final double h0 = it.kind == Kind.MOON || it.kind == Kind.SUN ? -0.83 : -0.57;
         long step = 10 * 60_000L;
         int n = 24 * 6;

@@ -43,6 +43,10 @@ final class HuntArt {
                 return "station";
             case DAY:
                 return "sun";
+            case PLANES:
+                return "plane";
+            case CLOUDS:
+                return "cloud";
             default:
                 return "meteor";
         }
@@ -177,6 +181,37 @@ final class HuntArt {
         }
         s.close();
         return s;
+    }
+
+    /** A plane seen from below, nose up, about {@code r} from its middle to its nose and wingtips (3.8: Sky Hunt, the Sky tab). */
+    static Path plane(float cx, float cy, float r) {
+        Path pl = new Path();
+        float bw = r * 0.11f;
+        // the fuselage, nose to tail
+        pl.addRoundRect(new RectF(cx - bw, cy - r, cx + bw, cy + r * 0.85f), bw, bw, Path.Direction.CW);
+        // the wings, swept back
+        Path wing = new Path();
+        wing.moveTo(cx - bw, cy - r * 0.18f);
+        wing.lineTo(cx - r * 0.95f, cy + r * 0.22f);
+        wing.lineTo(cx - r * 0.95f, cy + r * 0.36f);
+        wing.lineTo(cx - bw, cy + r * 0.12f);
+        wing.lineTo(cx + bw, cy + r * 0.12f);
+        wing.lineTo(cx + r * 0.95f, cy + r * 0.36f);
+        wing.lineTo(cx + r * 0.95f, cy + r * 0.22f);
+        wing.lineTo(cx + bw, cy - r * 0.18f);
+        wing.close();
+        pl.op(wing, Path.Op.UNION);
+        // the tail
+        Path tail = new Path();
+        tail.moveTo(cx - bw, cy + r * 0.62f);
+        tail.lineTo(cx - r * 0.38f, cy + r * 0.85f);
+        tail.lineTo(cx - r * 0.38f, cy + r * 0.95f);
+        tail.lineTo(cx + r * 0.38f, cy + r * 0.95f);
+        tail.lineTo(cx + r * 0.38f, cy + r * 0.85f);
+        tail.lineTo(cx + bw, cy + r * 0.62f);
+        tail.close();
+        pl.op(tail, Path.Op.UNION);
+        return pl;
     }
 
     /** An emblem round (cx, cy), about {@code r} out, in {@code col} ({@code bg} behind it, for the cut-outs). */
@@ -324,6 +359,17 @@ final class HuntArt {
                 float rr = r * (1f - k * 0.26f);
                 cv.drawArc(new RectF(cx - rr, cy - rr * 0.8f, cx + rr, cy + rr * 1.2f), 180, 180, false, p);
             }
+        } else if ("plane".equals(shape)) {
+            // a plane seen from below (3.8), flying up the card
+            cv.drawPath(plane(cx, cy, r), p);
+        } else if ("cloud".equals(shape)) {
+            // a cumulus (3.8): three heaps on a flat base
+            Path cl = new Path();
+            cl.addCircle(cx - r * 0.45f, cy + r * 0.12f, r * 0.38f, Path.Direction.CW);
+            cl.addCircle(cx + r * 0.05f, cy - r * 0.18f, r * 0.52f, Path.Direction.CW);
+            cl.addCircle(cx + r * 0.55f, cy + r * 0.15f, r * 0.35f, Path.Direction.CW);
+            cl.addRect(cx - r * 0.82f, cy + r * 0.12f, cx + r * 0.9f, cy + r * 0.5f, Path.Direction.CW);
+            cv.drawPath(cl, p);
         } else if ("flame".equals(shape)) {
             Path f = new Path();
             f.moveTo(cx, cy - r);

@@ -31,7 +31,8 @@ public final class SkyHunt {
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
-        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky");
+        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
+        CLOUDS("Clouds");
 
         public final String title;
 
@@ -180,6 +181,8 @@ public final class SkyHunt {
             case SHOWER:
                 for (MeteorShowers.Shower s : MeteorShowers.ALL) if (s.name.equals(it.name)) return "shower:" + s.code;
                 return null;
+            case PLANE:
+                return it.cards != null && it.cards.length > 0 ? it.cards[0] : null;
             default:
                 return null;
         }
@@ -295,7 +298,57 @@ public final class SkyHunt {
             c.about = dc[2];
             d.add(c);
         }
+        for (String[] pc : PLANE_CARDS) {
+            Card c = new Card(pc[0], pc[1], Set.PLANES, Integer.parseInt(pc[3]));
+            c.about = pc[2];
+            d.add(c);
+        }
+        for (String[] cc : CLOUD_CARDS) {
+            Card c = new Card(cc[0], cc[1], Set.CLOUDS, Integer.parseInt(cc[3]));
+            c.about = cc[2];
+            d.add(c);
+        }
         return d;
+    }
+
+    /**
+     * The Plane Spotter's cards (3.8): caught by holding the Sky tab's middle on a plane, or snapping it with the 5x:
+     * {id, name, about, points}. Which a plane earns is {@link Planes#cards}.
+     */
+    public static final String[][] PLANE_CARDS = {
+            {"plane:airliner", "An airliner", "a passenger jet on its way somewhere", "20"},
+            {"plane:widebody", "A wide-body jet", "two aisles inside: the big long-haul planes", "40"},
+            {"plane:dreamliner", "A Dreamliner", "Boeing's 787, made mostly of carbon fibre", "60"},
+            {"plane:jumbo", "A jumbo jet", "a Boeing 747 or an Airbus A380, the giants", "120"},
+            {"plane:cargo", "A cargo plane", "parcels, not people", "50"},
+            {"plane:bizjet", "A business jet", "a small private jet", "40"},
+            {"plane:small", "A small plane", "a light plane with a propeller", "40"},
+            {"plane:heli", "A helicopter", "rotor blades, not wings", "60"},
+            {"plane:military", "A military plane", "an air force's, navy's or coast guard's", "100"},
+            {"plane:high", "Above 40,000 feet", "a plane flying higher than 12 km", "80"},
+            {"plane:far", "From another continent", "a flight from or to somewhere more than 4,000 km away", "80"},
+    };
+
+    /** The Cloud Collector's cards (3.8): the ten kinds of cloud, and a deep blue sky on the cyanometer. {id, name, about, points}. */
+    public static final String[][] CLOUD_CARDS = {
+            {"cloud:cu", "Cumulus", "the puffy fair-weather heaps", "20"},
+            {"cloud:sc", "Stratocumulus", "grey lumps and rolls, the commonest cloud on Earth", "20"},
+            {"cloud:st", "Stratus", "a grey layer, like fog that lifted", "30"},
+            {"cloud:ns", "Nimbostratus", "the dark rain layer", "40"},
+            {"cloud:ac", "Altocumulus", "rows of middle-height puffs", "30"},
+            {"cloud:as", "Altostratus", "a grey sheet with the Sun a blur", "30"},
+            {"cloud:ci", "Cirrus", "mares' tails of ice, 8 km up", "30"},
+            {"cloud:cc", "Cirrocumulus", "the mackerel sky's tiny ripples", "60"},
+            {"cloud:cs", "Cirrostratus", "the milky veil that makes halos", "50"},
+            {"cloud:cb", "Cumulonimbus", "the thunderstorm tower", "100"},
+            {"sky:blue", "A deep blue sky", "25 or more on de Saussure's cyanometer", "40"},
+    };
+
+    /** The plane card a plane is caught as now: the first of its cards that's one of tonight's missions or not caught yet, else its first. */
+    Card planeCard(Deck d, SkyWindow.Item it) {
+        if (it.cards == null || it.cards.length == 0) return null;
+        for (String id : it.cards) if (missionOpen(id) || !has(id)) return d.get(id);
+        return d.get(it.cards[0]);
     }
 
     /**
@@ -386,11 +439,12 @@ public final class SkyHunt {
         if (sats != null) all.addAll(sats);
         for (SkyWindow.Item it : all) {
             if (it.enu == null || !(it.altDeg > 0)) continue;
-            if (day && it.kind != SkyWindow.Kind.MOON) continue;
-            Card c = d.get(idOf(it));
+            // by day only the Moon, and the planes (3.8)
+            if (day && it.kind != SkyWindow.Kind.MOON && it.kind != SkyWindow.Kind.PLANE) continue;
+            Card c = it.kind == SkyWindow.Kind.PLANE ? planeCard(d, it) : d.get(idOf(it));
             if (c == null) continue;
             double off = Astro.sep(axisEnu, it.enu) / Astro.DEG;
-            if (off > (it.kind == SkyWindow.Kind.SAT ? SAT_REACH_DEG : REACH_DEG)) continue;
+            if (off > (it.moving() ? SAT_REACH_DEG : REACH_DEG)) continue;
             boolean mission = missionOpen(c.id), fresh = !has(c.id), upgrade = locked && !fresh && !caught.get(c.id).locked;
             String phase = it.kind == SkyWindow.Kind.MOON ? moonPhase(s) : null;
             if (phase != null && d.get(phase) != null) {
@@ -540,6 +594,10 @@ public final class SkyHunt {
             new Badge("streak7", "Week of Wonders", "Do all three missions seven nights running.", 0xFFFF5722, "flame"),
             new Badge("daytime", "Daytime Astronomer", "Catch five cards of the daytime sky.", 0xFFFFB300, "sun"),
             new Badge("optics", "Sky Optics", "Catch a halo, a sundog and a rainbow.", 0xFF4FC3F7, "bow"),
+            new Badge("planes", "Plane Spotter", "Catch five kinds of plane.", 0xFFFFCA28, "plane"),
+            new Badge("giants", "Giants of the Sky", "Catch a jumbo jet and a plane flying above 40,000 feet.", 0xFFFF8F00, "plane"),
+            new Badge("atlas", "Cloud Atlas", "Collect all ten kinds of cloud.", 0xFFB0BEC5, "cloud"),
+            new Badge("layers", "Three Layers", "Collect a high, a middle and a low cloud.", 0xFF90A4AE, "cloud"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -743,6 +801,14 @@ public final class SkyHunt {
         if ("streak7".equals(id)) return bestStreak >= 7;
         if ("daytime".equals(id)) return count(d, Set.DAY) >= 5;
         if ("optics".equals(id)) return has("day:sundog") && has("day:rainbow") && (has("day:halo22") || has("day:halo46"));
+        if ("planes".equals(id)) return count(d, Set.PLANES) >= 5;
+        if ("giants".equals(id)) return has("plane:jumbo") && has("plane:high");
+        if ("atlas".equals(id)) {
+            for (String[] c : CLOUD_CARDS) if (c[0].startsWith("cloud:") && !has(c[0])) return false;
+            return true;
+        }
+        if ("layers".equals(id)) return (has("cloud:ci") || has("cloud:cc") || has("cloud:cs")) && (has("cloud:ac") || has("cloud:as") || has("cloud:ns"))
+                && (has("cloud:cu") || has("cloud:sc") || has("cloud:st") || has("cloud:cb"));
         return false;
     }
 

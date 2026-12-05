@@ -18,9 +18,12 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import com.brandon.nightsky.processing.Astro;
+import com.brandon.nightsky.processing.Clouds;
 import com.brandon.nightsky.processing.DayGuide;
 import com.brandon.nightsky.processing.HaloFinder;
 import com.brandon.nightsky.processing.MoonStack;
+import com.brandon.nightsky.processing.PlaneFinder;
+import com.brandon.nightsky.processing.Planes;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
@@ -28,8 +31,10 @@ import com.brandon.nightsky.processing.StarLock;
 import com.brandon.nightsky.processing.SunGeo;
 import com.brandon.nightsky.processing.SunSpots;
 import com.brandon.nightsky.processing.TransitFinder;
+import com.brandon.nightsky.sim.CloudTest;
 import com.brandon.nightsky.sim.DayTest;
 import com.brandon.nightsky.sim.MoonSim;
+import com.brandon.nightsky.sim.PlaneTest;
 import com.brandon.nightsky.sim.SunSim;
 
 import org.junit.Test;
@@ -71,6 +76,12 @@ import java.util.concurrent.TimeUnit;
  * Venus by day: a bright blue sky with Venus in it on the 5x; the arrow, the dot found where Venus should be, the card;
  * the camera shut when the phone points near the Sun. The Sky tab by day: the Sun in the main camera's frame locks the
  * compass ("☀ Sun lock"), and Venus's Spot takes the correction to the 5x. The screens are drawn to PNG.
+ * <p>
+ * 3.8: the Plane Spotter (three planes "heard" as the open ADS-B networks answer, flying on as the robot runs; the 5x
+ * finds the airliner's speck on a blue sky with the compass 9° off, the plane puts the compass right, Snap saves it and
+ * catches its cards, another plane is picked, the camera shuts toward the Sun), the Cloud Collector (altocumulus named
+ * first of three and caught when picked, the overlay, the ten kinds, a deep blue sky caught by the cyanometer), the Day
+ * tab's new cards, and the planes in the Sky tab. The forecast is a saved one (the high levels for the contrails too).
  * <p>
  * Usage: robo/run.sh Day
  */
@@ -167,12 +178,18 @@ public class Day {
         app.getSharedPreferences(SolarReport.PREFS, Context.MODE_PRIVATE).edit().putString("text", DayTest.srsFor(now, valid))
                 .putLong("at", System.currentTimeMillis() - 60_000L).commit();
         sunTransits(new ArrayList<TransitFinder.Transit>());
+        // 3.8: a forecast as if fetched a minute ago (the cloud by height, and the airliners' levels for the contrails), and
+        // the planes overhead as the open networks would answer
+        forecastFixture();
+        planeSetup();
 
         hub();
         sunshot(sv);
         bareSun(sv);
         halo();
         venus();
+        planes();
+        clouds();
         skyTab();
 
         say(String.format(Locale.US, "==== %d problems (%.0f s)", failed, (System.currentTimeMillis() - started) / 1000.0));
@@ -186,12 +203,28 @@ public class Day {
     void hub() throws Exception {
         say("== the Day tab");
         ActivityController<DayActivity> ctrl = Robolectric.buildActivity(DayActivity.class).setup();
-        DayActivity d = ctrl.get();
+        final DayActivity d = ctrl.get();
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
         String all = texts(d.findViewById(android.R.id.content));
         check("its cards: today's Sun, the Sunshot, the Halo & Rainbow Hunter, Venus in daylight, the daytime Sky Hunt",
                 all.contains("TODAY'S SUN") && all.contains("SUNSHOT") && all.contains("HALO & RAINBOW HUNTER") && all.contains("VENUS IN DAYLIGHT")
                         && all.contains("DAYTIME SKY HUNT"), "");
+        check("3.8's cards: the Plane Spotter, the Cloud Collector, the Moon by day", all.contains("PLANE SPOTTER") && all.contains("CLOUD COLLECTOR")
+                && all.contains("THE MOON BY DAY"), "");
+        final TextView planeLine = (TextView) Moon.field(d, "planeLine");
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return planeLine.getText().toString().contains("Delta 1234");
+            }
+        }, 10_000);
+        String pl = planeLine.getText().toString(), ct = ((TextView) Moon.field(d, "contrailLine")).getText().toString();
+        String cl = ((TextView) Moon.field(d, "cloudLine")).getText().toString(), ml = ((TextView) Moon.field(d, "moonLine")).getText().toString();
+        say("  " + pl + "\n  " + ct + "\n  " + cl + "\n  " + ml);
+        check("the nearest plane named, with its route, and how many are up", pl.contains("Delta 1234") && pl.contains("ATL to BOS") && pl.contains("3 planes"), pl);
+        check("today's contrails from the forecast's high levels", ct.startsWith("Contrails today"), ct);
+        check("the cloud card: the forecast's cloud by height, none collected yet", cl.contains("middle 70%") && cl.contains("None of the ten"), cl);
+        check("the Moon by day in words", ml.length() > 20, ml);
         check("sunrise, sunset and the golden hours in words", all.contains("Sunrise") || all.contains("sunrise"), "");
         check("the tabs along the bottom, Day lit, four of them", d.tabs != null && Tabs.cell(d.tabs, Tabs.DAY) != null && Tabs.cell(d.tabs, Tabs.HUNT) != null, "");
         View path = d.findViewById(android.R.id.content).findViewWithTag("day:path");
@@ -200,11 +233,17 @@ public class Day {
         whole(d, "1_hub_whole");
         String[][] goes = {{"day:sunshot", SunActivity.class.getName()}, {"day:halo", HaloActivity.class.getName()},
                 {"day:venus5x", VenusActivity.class.getName()}, {"day:venusfind", SkyWindowActivity.class.getName()},
-                {"day:hunt", SkyHuntActivity.class.getName()}};
+                {"day:hunt", SkyHuntActivity.class.getName()}, {"day:plane", PlaneActivity.class.getName()},
+                {"day:planesky", SkyWindowActivity.class.getName()}, {"day:cloud", CloudActivity.class.getName()},
+                {"day:moonfind", SkyWindowActivity.class.getName()}};
         for (String[] g : goes) {
             View b = d.findViewById(android.R.id.content).findViewWithTag(g[0]);
             if (b == null) {
                 check(g[0] + " is there", false, "");
+                continue;
+            }
+            if (g[0].equals("day:moonfind") && b.getVisibility() != View.VISIBLE) {
+                say("  (day:moonfind hidden: the Moon is down here now)");
                 continue;
             }
             b.performClick();
@@ -212,6 +251,7 @@ public class Day {
             Intent i = Shadows.shadowOf(d).getNextStartedActivity();
             boolean ok = i != null && i.getComponent() != null && g[1].equals(i.getComponent().getClassName());
             if (ok && g[0].equals("day:venusfind")) ok = "Venus".equals(i.getStringExtra(SkyWindowActivity.EXTRA_FIND)) && "day".equals(i.getStringExtra(SkyWindowActivity.EXTRA_FROM));
+            if (ok && g[0].equals("day:moonfind")) ok = "the Moon".equals(i.getStringExtra(SkyWindowActivity.EXTRA_FIND));
             check(g[0] + " opens " + g[1].substring(g[1].lastIndexOf('.') + 1), ok, i == null ? "nothing" : String.valueOf(i.getComponent()));
         }
         Tabs.cell(d.tabs, Tabs.SKY).performClick();
@@ -360,7 +400,7 @@ public class Day {
 
     void halo() throws Exception {
         say("== the Halo & Rainbow Hunter");
-        CompassFix.set(Double.NaN, "");
+        clearFix();
         ActivityController<HaloActivity> ctrl = Robolectric.buildActivity(HaloActivity.class).setup();
         final HaloActivity a = ctrl.get();
         layout(a);
@@ -427,7 +467,7 @@ public class Day {
             say(String.format(Locale.US, "  (skipped: Venus %.0f° up, the Sun %.0f° up here now)", v.alt, v.sunAlt));
             return;
         }
-        CompassFix.set(Double.NaN, "");
+        clearFix();
         ActivityController<VenusActivity> ctrl = Robolectric.buildActivity(VenusActivity.class).setup();
         final VenusActivity a = ctrl.get();
         layout(a);
@@ -587,11 +627,353 @@ public class Day {
     }
 
     // ------------------------------------------------------------------------------------------------
+    // the Plane Spotter (3.8)
+
+    /** The planes flying near here, each as it was at {@link #planesT0}; they fly on, straight and level, as the robot runs. */
+    final List<Planes.Plane> fleet = new ArrayList<Planes.Plane>();
+    long planesT0;
+
+    /** adsb.lol's routes for two of them, as its route service answers. */
+    static final String ROUTES = "[{\"callsign\":\"DAL1234\",\"number\":\"1234\",\"airline_code\":\"DAL\",\"airport_codes\":\"KATL-KBOS\","
+            + "\"_airport_codes_iata\":\"ATL-BOS\",\"_airports\":[{\"name\":\"Hartsfield-Jackson Atlanta International Airport\",\"iata\":\"ATL\","
+            + "\"icao\":\"KATL\",\"location\":\"Atlanta\",\"lat\":33.6367,\"lon\":-84.4281},{\"name\":\"General Edward Lawrence Logan International "
+            + "Airport\",\"iata\":\"BOS\",\"icao\":\"KBOS\",\"location\":\"Boston\",\"lat\":42.3643,\"lon\":-71.0052}],\"plausible\":1},"
+            + "{\"callsign\":\"UAL9\",\"_airport_codes_iata\":\"SFO-LHR\",\"_airports\":[{\"iata\":\"SFO\",\"location\":\"San Francisco\","
+            + "\"lat\":37.6188,\"lon\":-122.375},{\"iata\":\"LHR\",\"location\":\"London\",\"lat\":51.47,\"lon\":-0.4543}],\"plausible\":1}]";
+
+    /**
+     * Three planes round the place, away from the Sun: an airliner 45° up (the nearest), a Dreamliner 22° up further off,
+     * and a Cessna low over the horizon.
+     */
+    void planeSetup() {
+        planesT0 = System.currentTimeMillis();
+        double[] sun = Astro.sunEnu(planesT0, place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
+        double sunAz = Astro.azimuth(sun) / Astro.DEG;
+        fleet.clear();
+        fleet.add(plane("a1b2c3", "DAL1234", "N123DN", "A321", "A3", 36000, 452, sunAz + 160, 45, sunAz + 250));
+        fleet.add(plane("a8f00d", "UAL9", "N29978", "B789", "A5", 38000, 480, sunAz + 120, 22, sunAz + 30));
+        fleet.add(plane("a0c172", "N451RX", "N451RX", "C172", "A1", 3500, 105, sunAz + 200, 3, sunAz + 90));
+        PlaneData.fakeRoutes = ROUTES;
+        PlaneData.fakePlanes = planesJson(System.currentTimeMillis());
+    }
+
+    /** A plane {@code altFt} up, seen {@code elDeg} up at azimuth {@code azDeg} from the place at {@link #planesT0}, flying along {@code trackDeg}. */
+    Planes.Plane plane(String hex, String callsign, String reg, String type, String cat, double altFt, double gsKt, double azDeg, double elDeg,
+                       double trackDeg) {
+        Planes.Plane p = new Planes.Plane();
+        p.hex = hex;
+        p.callsign = callsign;
+        p.reg = reg;
+        p.type = type;
+        p.category = cat;
+        p.altBaroFt = altFt;
+        p.altGeomFt = altFt + 400;
+        p.gsKt = gsKt;
+        p.trackDeg = ((trackDeg % 360) + 360) % 360;
+        double h = p.altGeomFt * Planes.FT - place.altM, d = h / Math.tan(Math.toRadians(elDeg)), az = Math.toRadians(azDeg);
+        p.lat = place.latDeg + Math.toDegrees(d * Math.cos(az) / 6371000);
+        p.lon = place.lonDeg + Math.toDegrees(d * Math.sin(az) / (6371000 * Math.cos(Math.toRadians(place.latDeg))));
+        p.atMs = planesT0;
+        return p;
+    }
+
+    /** Where a plane of the fleet is at {@code ms}: flown on along its track from where it was (the app's own sum, uncapped). */
+    static Planes.Plane flown(Planes.Plane p0, long ms) {
+        Planes.Plane p = new Planes.Plane();
+        p.hex = p0.hex;
+        p.callsign = p0.callsign;
+        p.reg = p0.reg;
+        p.type = p0.type;
+        p.category = p0.category;
+        p.altBaroFt = p0.altBaroFt;
+        p.altGeomFt = p0.altGeomFt;
+        p.gsKt = p0.gsKt;
+        p.trackDeg = p0.trackDeg;
+        double d = p0.gsKt * Planes.KT * (ms - p0.atMs) / 1000.0, t = Math.toRadians(p0.trackDeg);
+        p.lat = p0.lat + Math.toDegrees(d * Math.cos(t) / 6371000);
+        p.lon = p0.lon + Math.toDegrees(d * Math.sin(t) / (6371000 * Math.cos(Math.toRadians(p0.lat))));
+        p.atMs = ms;
+        return p;
+    }
+
+    /** The fleet as adsb.fi would answer at {@code ms} (readsb's JSON), each position just heard. */
+    String planesJson(long ms) {
+        StringBuilder sb = new StringBuilder("{\"ac\":[");
+        for (int k = 0; k < fleet.size(); k++) {
+            Planes.Plane p = flown(fleet.get(k), ms);
+            if (k > 0) sb.append(',');
+            sb.append(String.format(Locale.US, "{\"hex\":\"%s\",\"type\":\"adsb_icao\",\"flight\":\"%-8s\",\"r\":\"%s\",\"t\":\"%s\",\"alt_baro\":%.0f,"
+                            + "\"alt_geom\":%.0f,\"gs\":%.1f,\"track\":%.1f,\"baro_rate\":0,\"category\":\"%s\",\"lat\":%.6f,\"lon\":%.6f,\"seen_pos\":0.0,"
+                            + "\"seen\":0.0}", p.hex, p.callsign, p.reg, p.type, p.altBaroFt, p.altGeomFt, p.gsKt, p.trackDeg, p.category, p.lat, p.lon));
+        }
+        return sb.append("],\"msg\":\"No error\",\"now\":").append(ms).append(",\"total\":").append(fleet.size()).append('}').toString();
+    }
+
+    void planes() throws Exception {
+        say("== the Plane Spotter on the 5x");
+        clearFix();
+        PlaneData.fakePlanes = planesJson(System.currentTimeMillis());
+        ActivityController<PlaneActivity> ctrl = Robolectric.buildActivity(PlaneActivity.class).setup();
+        final PlaneActivity a = ctrl.get();
+        layout(a);
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.target() != null;
+            }
+        }, 10_000);
+        SkyWindow.Item t = a.target();
+        check("the planes heard and placed, the nearest well up chosen", t != null && "a1b2c3".equals(t.hex), t == null ? "none" : t.name);
+        if (t == null) throw new AssertionError("no plane to look for");
+        String where = a.whereLine.getText().toString(), trail = a.contrailLine.getText().toString();
+        say("  " + where + "\n  " + trail);
+        check("named: who, what, how high, from where to where", where.startsWith("Delta 1234") && where.contains("A321") && where.contains("36,000 ft")
+                && where.contains("ATL to BOS"), where);
+        check("its contrail, by the forecast's high levels", a.contrailLine.getVisibility() == View.VISIBLE && !trail.isEmpty(), trail);
+        // the phone held up the way the arrow says, the plane a little left of the middle, following it as it flies; the
+        // compass 9° off and nothing has put it right yet
+        final Random rnd = new Random(38);
+        final int w = PlaneTest.W, h = PlaneTest.H;
+        double fp = (h / 2.0) / Math.tan(Math.toRadians(a.fovLong / 2)), pxPerDeg = fp * Math.tan(Math.toRadians(1));
+        double drawnX = Double.NaN, drawnY = Double.NaN, len = 0;
+        double[] trueDev = null;
+        int n = 0;
+        String firstWords = "";
+        for (; n < 40 && !a.found; n++) {
+            long ms = System.currentTimeMillis();
+            double[] look = Planes.look(flown(fleet.get(0), ms), place.latDeg, place.lonDeg, place.altM, ms);
+            double[] look2 = Planes.look(flown(fleet.get(0), ms + 1000), place.latDeg, place.lonDeg, place.altM, ms + 1000);
+            if (look == null || look2 == null) throw new AssertionError("the airliner is out of sight");
+            double[] e = {look[0], look[1], look[2]};
+            trueDev = Window.hold(Astro.azimuth(e) / Astro.DEG + 2.5, Astro.altitude(e) / Astro.DEG - 1, 0);
+            PlaneData.fakePlanes = planesJson(ms);
+            rotation(trueDev, 2);
+            if (n == 0) firstWords = a.arrowWords();
+            SkyWindow.View truth = new SkyWindow.View(w, h, fp, SkyWindow.viewToEnu(trueDev));
+            double[] q = new double[2], q2 = new double[2];
+            int[] px = PlaneTest.sky(rnd, false);
+            if (truth.project(e, q)) {
+                double ang = truth.project(new double[]{look2[0], look2[1], look2[2]}, q2) ? Math.toDegrees(Math.atan2(q2[1] - q[1], q2[0] - q[0])) : 0;
+                // an A321 is 44.5 m long
+                len = Math.max(3, Math.toDegrees(44.5 / look[3]) * pxPerDeg);
+                PlaneTest.plane(px, q[0], q[1], len, ang, 0xFFF0F0F0);
+                drawnX = q[0];
+                drawnY = q[1];
+            }
+            HaloCamera.Frame fr = new HaloCamera.Frame();
+            fr.argb = px;
+            fr.w = w;
+            fr.h = h;
+            fr.realtimeNs = SystemClock.elapsedRealtimeNanos();
+            a.last = null;
+            a.onFrame(fr);
+            waitFor(new Until() {
+                @Override
+                public boolean done() {
+                    return a.last != null;
+                }
+            }, 10_000);
+            Thread.sleep(10);
+            ShadowLooper.idleMainLooper(250, TimeUnit.MILLISECONDS);
+            PlaneFinder.Result r = a.last;
+            if (n % 3 == 0 || a.found) {
+                say(String.format(Locale.US, "  frame %2d: drawn at %.0f,%.0f (%.1f px long); %s · %s", n, drawnX, drawnY, len,
+                        r != null && r.ok ? String.format(Locale.US, "a speck at %.0f,%.0f, %d px", r.x, r.y, r.area) : "nothing", a.status.getText()));
+            }
+        }
+        say("  first: " + firstWords + " · " + a.lockLine.getText());
+        String status = a.status.getText().toString();
+        PlaneFinder.Result r = a.last;
+        check("found: the speck held where the plane should be, three checks running", a.found && status.startsWith("There it is: Delta 1234"), n + " frames: " + status);
+        check("the speck is the plane drawn", r != null && r.ok && Math.hypot(r.x - drawnX, r.y - drawnY) < 3,
+                r == null ? "" : String.format(Locale.US, "%.1f px off", Math.hypot(r.x - drawnX, r.y - drawnY)));
+        check("the plane put the compass right: 9°", Math.abs(CompassFix.get() - COMPASS) < 1.5 && CompassFix.by().startsWith("a plane"),
+                String.format(Locale.US, "%+.1f° by %s", CompassFix.get(), CompassFix.by()));
+        check("and says so", a.lockLine.getText().toString().contains("set by a plane"), a.lockLine.getText().toString());
+        check("its close-up shown", a.closeUp.getVisibility() == View.VISIBLE, "");
+        Window.screenOf(a, "10_plane_found");
+        // Snap (the camera's own picture stood in for by a blank one: the robot phone has no preview)
+        int saved0 = FakeMediaStore.rows.size();
+        Object st = available(a.texture);
+        try {
+            a.snap();
+            waitFor(new Until() {
+                @Override
+                public boolean done() {
+                    return Hunt.load(app).caught.containsKey("plane:airliner");
+                }
+            }, 10_000);
+        } finally {
+            unavailable(a.texture, st);
+        }
+        SkyHunt hp = Hunt.load(app);
+        check("Snap saves it", FakeMediaStore.rows.size() > saved0, (FakeMediaStore.rows.size() - saved0) + " saved");
+        check("and catches its card: an airliner", hp.caught.containsKey("plane:airliner"), hp.caught.keySet().toString());
+        // another plane: the list, a tap, the arrow to it
+        a.another.performClick();
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        View pick = a.list.findViewWithTag("plane:pick:a8f00d");
+        check("Another plane lists them", a.list.getVisibility() == View.VISIBLE && pick != null && a.list.getChildCount() == 3, a.list.getChildCount() + " in the list");
+        if (pick != null) {
+            pick.performClick();
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            String aw = a.arrowWords();
+            check("a tap: that one looked for, the arrow to it", "a8f00d".equals(a.hex) && !a.found && aw.startsWith("United 9"), aw);
+        }
+        // toward the Sun: the camera shuts
+        double[] sun = Astro.sunEnu(System.currentTimeMillis(), place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
+        rotation(Window.hold(Astro.azimuth(sun) / Astro.DEG + 8, Astro.altitude(sun) / Astro.DEG + 4, 0), 4);
+        check("pointed near the Sun: the camera shut", a.sunShut && a.status.getText().toString().startsWith("That's toward the Sun"), a.status.getText().toString());
+        if (trueDev != null) {
+            rotation(trueDev, 4);
+            ShadowLooper.idleMainLooper(1600, TimeUnit.MILLISECONDS);
+            rotation(trueDev, 4);
+        }
+        check("turned away: it opens again", !a.sunShut, a.status.getText().toString());
+        ctrl.pause().stop().destroy();
+    }
+
+    /** A TextureView made to say its picture is there (a SurfaceTexture never set up: only checked for null); the old one back with {@link #unavailable}. */
+    static Object available(TextureView tv) throws Exception {
+        java.lang.reflect.Field f = TextureView.class.getDeclaredField("mSurface");
+        f.setAccessible(true);
+        Object old = f.get(tv);
+        java.lang.reflect.Field u = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        u.setAccessible(true);
+        Object unsafe = u.get(null);
+        f.set(tv, unsafe.getClass().getMethod("allocateInstance", Class.class).invoke(unsafe, android.graphics.SurfaceTexture.class));
+        return old;
+    }
+
+    static void unavailable(TextureView tv, Object old) throws Exception {
+        java.lang.reflect.Field f = TextureView.class.getDeclaredField("mSurface");
+        f.setAccessible(true);
+        f.set(tv, old);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // the Cloud Collector (3.8)
+
+    void clouds() throws Exception {
+        say("== the Cloud Collector");
+        clearFix();
+        ActivityController<CloudActivity> ctrl = Robolectric.buildActivity(CloudActivity.class).setup();
+        final CloudActivity a = ctrl.get();
+        layout(a);
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.weather != null && a.forecastLine.getText().length() > 0;
+            }
+        }, 10_000);
+        String fc = a.forecastLine.getText().toString();
+        check("the forecast's cloud by height for here now", a.weather != null && fc.contains("middle 70%"), fc);
+        // the main camera as the simulated skies' (68° tall), held up 60° away from the Sun
+        a.fovLong = 2 * Math.toDegrees(Math.atan(CloudTest.H / 2.0 / CloudTest.F));
+        double[] sun = Astro.sunEnu(System.currentTimeMillis(), place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
+        double[] trueDev = Window.hold(Astro.azimuth(sun) / Astro.DEG + 180, 60, 0);
+        rotation(trueDev, 6);
+        SkyWindow.View truth = new SkyWindow.View(CloudTest.W, CloudTest.H, CloudTest.F, SkyWindow.viewToEnu(trueDev));
+        // altocumulus: rounded masses 4.6° apart (the Atlas's 1° to 5° across)
+        for (int k = 0; k < 4; k++) cloudFrame(a, CloudTest.draw(truth, 0.9, CloudTest.elements(4.6, 0.38, 0.78, 0.8, 15), false, 0, 60 + k), trueDev);
+        String guesses = texts(a.guessBox);
+        say("  " + a.status.getText() + " · " + a.coverLine.getText() + " · offered " + a.offered);
+        check("altocumulus named first of three", a.offered.size() == 3 && "ac".equals(a.offered.get(0)) && guesses.contains("1. Altocumulus"),
+                a.offered.toString());
+        check("with its reasons and the cloud's cover", guesses.contains("•") && a.coverLine.getText().length() > 0, a.coverLine.getText().toString());
+        Window.screenOf(a, "11_cloud_altocumulus");
+        View pick = a.guessBox.findViewWithTag("cloud:pick:ac");
+        check("It's altocumulus! is there", pick != null, "");
+        if (pick != null) {
+            pick.performClick();
+            waitFor(new Until() {
+                @Override
+                public boolean done() {
+                    return Hunt.load(app).caught.containsKey(Clouds.byId("ac").card());
+                }
+            }, 10_000);
+        }
+        check("picked: caught for Sky Hunt", Hunt.load(app).caught.containsKey("cloud:ac"), Hunt.load(app).caught.keySet().toString());
+        a.maskChip.performClick();
+        a.allChip.performClick();
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        String all = texts(a.allBox).toUpperCase(Locale.US);
+        check("the overlay on, and the ten kinds listed", a.showMask && a.allBox.getVisibility() == View.VISIBLE && a.allBox.getChildCount() == 10
+                && all.contains("CUMULONIMBUS") && all.contains("CIRROCUMULUS") && all.contains("NIMBOSTRATUS"), a.allBox.getChildCount() + " kinds");
+        a.allChip.performClick();
+        // a deep blue sky: the cyanometer, and its card after three checks running
+        for (int k = 0; k <= CloudActivity.BLUE_RUN; k++) cloudFrame(a, CloudTest.draw(truth, 1.0, null, false, 0, 70 + k), trueDev);
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return Hunt.load(app).caught.containsKey("sky:blue");
+            }
+        }, 10_000);
+        String cyan = a.cyanLine.getText().toString();
+        say("  " + cyan + " · " + a.guessHead.getText());
+        check("how blue: a deep blue on de Saussure's cyanometer", a.look != null && a.look.cyan >= CloudActivity.BLUE_DEGREE && cyan.contains("cyanometer"), cyan);
+        check("caught: a deep blue sky", Hunt.load(app).caught.containsKey("sky:blue"), "");
+        check("clear sky: no kinds offered", a.guessBox.getChildCount() == 0 && a.guessHead.getText().toString().startsWith("Not enough cloud"),
+                a.guessHead.getText().toString());
+        Window.screenOf(a, "12_cloud_blue");
+        ctrl.pause().stop().destroy();
+    }
+
+    /** A frame of the main camera's picture for the Cloud Collector, the phone held at {@code trueDev}; back when it's measured. */
+    void cloudFrame(final CloudActivity a, int[] px, double[] trueDev) throws Exception {
+        rotation(trueDev, 2);
+        HaloCamera.Frame fr = new HaloCamera.Frame();
+        fr.argb = px;
+        fr.w = CloudTest.W;
+        fr.h = CloudTest.H;
+        fr.realtimeNs = SystemClock.elapsedRealtimeNanos();
+        final int before = a.checks;
+        a.onFrame(fr);
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.checks > before;
+            }
+        }, 30_000);
+    }
+
+    /** Open-Meteo's forecast as if fetched a minute ago: mid-level cloud, dry and settled, the airliners' levels cold and damp at 250 hPa. */
+    void forecastFixture() throws Exception {
+        long hour = (System.currentTimeMillis() / 3600_000L) * 3600L;
+        int n = 72;
+        StringBuilder t = new StringBuilder();
+        for (int k = 0; k < n; k++) t.append(k > 0 ? "," : "").append(hour - 24 * 3600L + k * 3600L);
+        StringBuilder sb = new StringBuilder(String.format(Locale.US, "{\"latitude\":%.1f,\"longitude\":%.1f,\"hourly\":{\"time\":[%s]", place.latDeg,
+                place.lonDeg, t));
+        Object[][] f = {{"cloud_cover", 75.0}, {"cloud_cover_low", 0.0}, {"cloud_cover_mid", 70.0}, {"cloud_cover_high", 10.0},
+                {"relative_humidity_2m", 50.0}, {"dew_point_2m", 2.0}, {"temperature_2m", 12.0}, {"wind_speed_10m", 3.0}, {"visibility", 30000.0},
+                {"precipitation", 0.0}, {"cape", 0.0}, {"temperature_300hPa", -41.0}, {"relative_humidity_300hPa", 45.0},
+                {"geopotential_height_300hPa", 9160.0}, {"temperature_250hPa", -51.0}, {"relative_humidity_250hPa", 95.0},
+                {"geopotential_height_250hPa", 10380.0}, {"temperature_200hPa", -56.0}, {"relative_humidity_200hPa", 20.0},
+                {"geopotential_height_200hPa", 11810.0}};
+        for (Object[] kv : f) {
+            sb.append(",\"").append(kv[0]).append("\":[");
+            for (int k = 0; k < n; k++) sb.append(k > 0 ? "," : "").append(String.format(Locale.US, "%.1f", (Double) kv[1]));
+            sb.append(']');
+        }
+        sb.append("}}");
+        File file = new File(app.getFilesDir(), "forecast.json");
+        java.nio.file.Files.write(file.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** No correction of the compass kept (CompassFix.set ignores NaN, so it's cleared by hand). */
+    static void clearFix() throws Exception {
+        java.lang.reflect.Field f = CompassFix.class.getDeclaredField("atMs");
+        f.setAccessible(true);
+        f.setLong(null, 0L);
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // the Sky tab by day
 
     void skyTab() throws Exception {
         say("== the Sky tab by day: the Sun lock");
-        CompassFix.set(Double.NaN, "");
+        clearFix();
         ActivityController<SkyWindowActivity> ctrl = Robolectric.buildActivity(SkyWindowActivity.class).setup();
         final SkyWindowActivity a = ctrl.get();
         waitFor(new Until() {
@@ -629,6 +1011,25 @@ public class Day {
             check("Spot it opens Venus by day", i != null && i.getComponent() != null && i.getComponent().getClassName().equals(VenusActivity.class.getName()), "");
             check("with the compass's error, as the Sun showed it", Math.abs(CompassFix.get() - COMPASS) < 1.5 && "the Sun".equals(CompassFix.by()),
                     String.format(Locale.US, "%+.1f° by %s", CompassFix.get(), CompassFix.by()));
+        }
+        // the planes (3.8): placed every second, named, and Spot it hands one to the Plane Spotter
+        PlaneData.fakePlanes = planesJson(System.currentTimeMillis());
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                for (SkyWindow.Item it : a.planes) if ("a1b2c3".equals(it.hex)) return true;
+                return false;
+            }
+        }, 10_000);
+        SkyWindow.Item dal = null;
+        for (SkyWindow.Item it : a.planes) if ("a1b2c3".equals(it.hex)) dal = it;
+        check("the planes overhead in the Sky tab, named", a.planes.size() == 3 && dal != null && "Delta 1234".equals(dal.name)
+                && dal.kind == SkyWindow.Kind.PLANE, a.planes.size() + " planes");
+        if (dal != null) {
+            a.shoot(dal);
+            Intent i = Shadows.shadowOf(a).getNextStartedActivity();
+            check("Spot it opens the Plane Spotter on that plane", i != null && i.getComponent() != null
+                    && i.getComponent().getClassName().equals(PlaneActivity.class.getName()) && "a1b2c3".equals(i.getStringExtra(PlaneActivity.EXTRA_HEX)), "");
         }
         ctrl.pause().stop().destroy();
     }

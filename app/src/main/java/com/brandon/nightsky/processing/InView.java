@@ -11,10 +11,10 @@ import java.util.Map;
 
 /**
  * What's in the Sky tab's view right now (3.5), for its In view now list: everything the window would name on the
- * screen, sorted into kinds. The Moon and the planets; the satellites; the constellations, the one with the most bright
- * stars on the screen first; the stars, brightest first; the galaxies, clusters and nebulae; and the hidden things: black
- * holes, X-ray stars, spacecraft and meteor showers' radiants. What's below the horizon (the window shows it through the
- * Earth) is kept, and {@link #below} says so.
+ * screen, sorted into kinds. The Moon and the planets; the satellites; the planes (3.8); the constellations, the one with
+ * the most bright stars on the screen first; the stars, brightest first; the galaxies, clusters and nebulae; and the
+ * hidden things: black holes, X-ray stars, spacecraft and meteor showers' radiants. What's below the horizon (the window
+ * shows it through the Earth) is kept, and {@link #below} says so.
  */
 public final class InView {
     /** Stars this bright or brighter count toward a constellation being in view. */
@@ -23,6 +23,8 @@ public final class InView {
     /** The Moon, the Sun and the planets; satellites; galaxies, clusters and nebulae; the hidden things. Brightest first. */
     public final List<SkyWindow.Item> worlds = new ArrayList<SkyWindow.Item>(), sats = new ArrayList<SkyWindow.Item>(),
             deep = new ArrayList<SkyWindow.Item>(), hidden = new ArrayList<SkyWindow.Item>();
+    /** The planes flying over (3.8), nearest first. */
+    public final List<SkyWindow.Item> planes = new ArrayList<SkyWindow.Item>();
     /** Where each listed item is (east-north-up). */
     public final Map<SkyWindow.Item, double[]> enu = new IdentityHashMap<SkyWindow.Item, double[]>();
     /** The constellations on the screen (IAU abbreviations), most bright stars there first, and how many each has there. */
@@ -70,6 +72,9 @@ public final class InView {
                     case SAT:
                         o.sats.add(it);
                         break;
+                    case PLANE:
+                        o.planes.add(it);
+                        break;
                     case DEEP:
                         o.deep.add(it);
                         break;
@@ -90,6 +95,12 @@ public final class InView {
         Collections.sort(o.sats, bright);
         Collections.sort(o.deep, bright);
         Collections.sort(o.hidden, bright);
+        Collections.sort(o.planes, new Comparator<SkyWindow.Item>() {
+            @Override
+            public int compare(SkyWindow.Item a, SkyWindow.Item b) {
+                return Double.compare(a.km, b.km);
+            }
+        });
         // the stars, and the constellations their bright ones say are in view
         Map<String, Integer> count = new HashMap<String, Integer>();
         if (cat != null && cat.stars != null) {
@@ -149,6 +160,7 @@ public final class InView {
         if (moon > 0) parts.add("the Moon");
         if (planets > 0) parts.add(count(planets, "planet"));
         if (!sats.isEmpty()) parts.add(count(sats.size(), "satellite"));
+        if (!planes.isEmpty()) parts.add(count(planes.size(), "plane"));
         if (!constellations.isEmpty()) parts.add(count(constellations.size(), "constellation"));
         if (stars.length > 0) parts.add(count(stars.length, "star") + (named > 0 ? " (" + named + " named)" : ""));
         if (!deep.isEmpty()) parts.add(count(deep.size(), "galaxy or cluster").replace("galaxy or clusters", "galaxies and clusters"));

@@ -60,10 +60,12 @@ import android.widget.TextView;
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.CameraModel;
+import com.brandon.nightsky.processing.Contrails;
 import com.brandon.nightsky.processing.Figures;
 import com.brandon.nightsky.processing.GpsClock;
 import com.brandon.nightsky.processing.InView;
 import com.brandon.nightsky.processing.MoonGeo;
+import com.brandon.nightsky.processing.Planes;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatCatalog;
 import com.brandon.nightsky.processing.SkyHunt;
@@ -149,6 +151,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     volatile SkyWindow.Catalogue catalogue;
     volatile SkyWindow.Sky sky;
     volatile List<SkyWindow.Item> sats = new ArrayList<SkyWindow.Item>();
+    /** The planes overhead (3.8, the Plane Spotter), placed every second from the open ADS-B networks' last answer. */
+    volatile List<SkyWindow.Item> planes = new ArrayList<SkyWindow.Item>();
+    /** Today's contrails, from the forecast's levels (null: none), for the planes' cards. */
+    volatile Contrails.Outlook contrails;
+    long contrailsMs;
     /** The station an alert is about (0: none): its pass's card shown, and Find turned to it as soon as it's up. */
     volatile int waitNorad;
     volatile long waitAtMs;
@@ -864,11 +871,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 setTarget(t);
             }
         }
-        if (target != null && target.kind != SkyWindow.Kind.SAT && target.dir == null) {
+        if (target != null && !target.moving() && target.dir == null) {
             SkyWindow.Item t = s.find(target.name);
             if (t != null) target = t;
         }
-        if (selected != null && selected.kind != SkyWindow.Kind.SAT) {
+        if (selected != null && !selected.moving()) {
             SkyWindow.Item t = s.find(selected.name);
             if (t != null) selected = t;
         }
@@ -916,6 +923,24 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 }
             } else if (offsetMs != 0) {
                 sats = new ArrayList<SkyWindow.Item>();
+            }
+            // the planes (3.8): only now, not in time travel
+            if (p != null && offsetMs == 0 && PlaneData.allowed(SkyWindowActivity.this)) {
+                try {
+                    long now = now();
+                    PlaneData.refresh(SkyWindowActivity.this, p.latDeg, p.lonDeg, false, null);
+                    planes = SkyWindow.planes(PlaneData.planes, PlaneData.routes(), p.latDeg, p.lonDeg, heightKm(p) * 1000, now);
+                    // the contrails, from the forecast's high levels (read again every ten minutes)
+                    if (now - contrailsMs > 10 * 60_000L) {
+                        contrailsMs = now;
+                        String j = Forecasts.json(SkyWindowActivity.this, p.latDeg, p.lonDeg);
+                        contrails = j == null ? null : Contrails.fromOpenMeteo(j, now);
+                    }
+                } catch (RuntimeException e) {
+                    android.util.Log.w("NightSky", "sky window planes", e);
+                }
+            } else {
+                planes = new ArrayList<SkyWindow.Item>();
             }
             wh.postDelayed(this, 1000);
         }
@@ -1430,7 +1455,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         return day + " " + SkyWindow.clock(t, tz) + " · " + SkyWindow.fromNow(offsetMs);
     }
 
-    /** Off to the 5x: the Moonshot or Jupiter's moons (back to it, when that's where the window was opened from). */
+    /** Off to the 5x: the Moonshot or Jupiter's moons (back to it, when that's where the window was opened from), Venus, a plane. */
     void shoot(SkyWindow.Item t) {
         if ("moon".equals(t.shoot)) {
             if ("moon".equals(from)) finish();
@@ -1443,6 +1468,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             double h = compassError();
             if (!Double.isNaN(h)) CompassFix.set(h, fix != null && fix.sun ? "the Sun" : "the stars");
             startActivity(new Intent(this, VenusActivity.class));
+        } else if ("plane".equals(t.shoot)) {
+            // 3.8: the plane finder on the 5x, pointed by the rotation sensor, so the lock's correction goes with it too
+            double h = compassError();
+            if (!Double.isNaN(h)) CompassFix.set(h, fix != null && fix.sun ? "the Sun" : "the stars");
+            startActivity(new Intent(this, PlaneActivity.class).putExtra(PlaneActivity.EXTRA_HEX, t.hex));
         }
     }
 
@@ -1460,7 +1490,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         return StarLock.headingOf(StarLock.orthonormal(Rot.mul(truth, Rot.transpose(rv))));
     }
 
-    /** Find's list: the stations up now and their passes, then the sky's best. */
+    /** Find's list: the stations up now and their passes, the nearest planes, then the sky's best. */
     void showFind() {
         hideTip();
         findList.removeAllViews();
@@ -1469,6 +1499,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         for (final SkyWindow.Item it : sats) {
             if (it.norad != 25544 && it.norad != 48274 && it.norad != 20580) continue;
             findRow(it.name + ": up now!", it.where() + ", moving across the sky", it, GREEN);
+        }
+        int np = 0;
+        for (SkyWindow.Item it : planes) {
+            if (np++ >= 4) break;
+            findRow(cap(it.name) + ": flying over", it.where() + (it.about.isEmpty() ? "" : " · " + it.about), it, SkyWindow.PLANE_COLOUR);
         }
         List<SkyWindow.Pass> ps = passes;
         int shown = 0;
@@ -1568,13 +1603,14 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         if (it.kind == SkyWindow.Kind.SAT) shadowWords(it);
         cardStory.setText(it.story);
         cardStory.setVisibility(it.story.isEmpty() ? View.GONE : View.VISIBLE);
-        cardRise.setText(it.kind == SkyWindow.Kind.SAT ? satRise(it) : "Working out when it rises and sets…");
+        cardRise.setText(it.kind == SkyWindow.Kind.SAT ? satRise(it) : it.kind == SkyWindow.Kind.PLANE ? planeNearest(it)
+                : "Working out when it rises and sets…");
         cardFind.setVisibility(View.VISIBLE);
         cardShoot.setVisibility(!it.shoot.isEmpty() && alt > 0 ? View.VISIBLE : View.GONE);
-        cardShoot.setText("venus".equals(it.shoot) ? "Spot it with the 5x" : "Shoot it with the 5x");
+        cardShoot.setText("venus".equals(it.shoot) || "plane".equals(it.shoot) ? "Spot it with the 5x" : "Shoot it with the 5x");
         cardBox.setVisibility(View.VISIBLE);
         window.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        if (it.kind != SkyWindow.Kind.SAT) {
+        if (!it.moving()) {
             final Locator.Place p = place;
             if (p == null) return;
             final long from = now() + offsetMs;
@@ -1591,6 +1627,22 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 }
             });
         }
+    }
+
+    /** A plane's card: when it comes nearest, if it flies on straight for the next five minutes. */
+    private String planeNearest(SkyWindow.Item it) {
+        Planes.Plane pl = PlaneData.byHex(it.hex);
+        Locator.Place p = place;
+        if (pl == null || p == null) return "";
+        long now = now();
+        double[] n = Planes.nearest(pl, p.latDeg, p.lonDeg, heightKm(p) * 1000, now, 300);
+        if (n == null) return "";
+        long s = Math.round((n[0] - now) / 1000);
+        double miles = n[1] / 1609.344;
+        if (s < 20) return String.format(Locale.US, "As near as it comes, about now: %.0f miles away.", miles);
+        if (s >= 295) return "Still coming nearer in five minutes, flying on as it is.";
+        return String.format(Locale.US, "Nearest in %s, if it flies straight on: %.0f miles away, %.0f° up.",
+                s < 90 ? s + " seconds" : Math.round(s / 60.0) + " minutes", miles, n[2]);
     }
 
     private String satRise(SkyWindow.Item it) {
@@ -2176,7 +2228,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         List<SkyWindow.Item> items = new ArrayList<SkyWindow.Item>();
         double deepLim = 5.0 + 2.0 * Math.log(Math.max(0.5, zoom)) / Math.log(2);
         for (SkyWindow.Item it : s.items) if (it.kind != SkyWindow.Kind.DEEP || Double.isNaN(it.mag) || it.mag <= deepLim) items.add(it);
-        if (offsetMs == 0) items.addAll(sats);
+        if (offsetMs == 0) {
+            items.addAll(sats);
+            items.addAll(planes);
+        }
         InView iv = InView.of(v, items, cat, window.starLimit(), toEnu, utc, satsMs, nowMs, p.latDeg, p.lonDeg, xray);
         inView = iv;
         // where the middle points, how much the screen spans, how sure the names are
@@ -2212,6 +2267,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         if (!iv.sats.isEmpty()) {
             heading("Satellites, flying over");
             for (SkyWindow.Item it : iv.sats) itemRow(it, iv);
+        }
+        if (!iv.planes.isEmpty()) {
+            heading("Planes, flying over");
+            for (SkyWindow.Item it : iv.planes) itemRow(it, iv);
         }
         if (!iv.constellations.isEmpty()) {
             heading("Constellations");
@@ -2281,6 +2340,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         String line;
         if (it.kind == SkyWindow.Kind.SAT && !Double.isNaN(it.heightKm)) {
             line = WorldFacts.km(it.heightKm) + " up, " + WorldFacts.km(it.km) + " from you · " + where;
+        } else if (it.kind == SkyWindow.Kind.PLANE) {
+            line = (it.about.isEmpty() ? "" : cap(it.about) + " · ") + where;
         } else {
             String kind = it.kind == SkyWindow.Kind.MOON || it.kind == SkyWindow.Kind.SUN ? "" : cap(it.kind.word) + " · ";
             line = kind + where + (Double.isNaN(it.mag) || it.kind == SkyWindow.Kind.DEEP ? "" : String.format(Locale.US, " · magnitude %.1f", it.mag));
@@ -2376,6 +2437,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             }
             case SAT:
                 return WorldFacts.satellite(it.heightKm, it.speedKmS);
+            case PLANE: {
+                Contrails.Outlook o = contrails;
+                return o == null || Double.isNaN(it.heightKm) ? "" : Contrails.forPlane(o, it.heightKm * 1000 / Planes.FT);
+            }
             default:
                 return "";
         }
@@ -3027,7 +3092,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 case SUN:
                     return Astro.sunEnu(utc, lat, lon);
                 case SAT:
-                    return SkyWindow.satAt(it, satsMs, nowMs);
+                case PLANE:
+                    return SkyWindow.satAt(it, it.placedMs > 0 ? it.placedMs : satsMs, nowMs);
                 default:
                     if (it.dir != null) {
                         double[] e = new double[3];
@@ -3038,20 +3104,25 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             }
         }
 
-        /** The Moon, the Sun, the planets, the deep sky, the unseen, the spacecraft, the showers' radiants and the satellites. */
+        /** The Moon, the Sun, the planets, the deep sky, the unseen, the spacecraft, the showers' radiants, the satellites and the planes. */
         void items(Canvas c, SkyWindow.View v, double[] M, double[] toEnu, SkyWindow.Sky s, long utc, long nowMs, double lat, double lon) {
             double starLab = 2.0 + 1.6 * Math.log(Math.max(0.5, zoom)) / Math.log(2);
             double deepLim = 5.0 + 2.0 * Math.log(Math.max(0.5, zoom)) / Math.log(2);
             List<SkyWindow.Item> all = new ArrayList<SkyWindow.Item>(s.items);
-            if (offsetMs == 0) all.addAll(sats);
+            if (offsetMs == 0) {
+                all.addAll(sats);
+                all.addAll(planes);
+            }
             double[] sunEnu = Astro.sunEnu(utc, lat, lon);
             for (SkyWindow.Item it : all) {
-                boolean chosen = it == selected || it == target || (target != null && it.kind == SkyWindow.Kind.SAT && it.norad == target.norad);
+                // a satellite or plane is placed afresh every second: the card's one is followed to its new placing
+                if (selected != null && it != selected && it.moving() && it.same(selected)) selected = it;
+                boolean chosen = it == selected || it == target || (target != null && it.same(target));
                 if (it.kind == SkyWindow.Kind.XRAY && !xray && !chosen) continue;
                 if (it.kind == SkyWindow.Kind.DEEP && !chosen && !Double.isNaN(it.mag) && it.mag > deepLim) continue;
                 double[] e = enuOf(it, utc, nowMs, toEnu, lat, lon);
                 if (e == null) continue;
-                if (target != null && (it == target || (target.kind == SkyWindow.Kind.SAT && it.kind == SkyWindow.Kind.SAT && it.norad == target.norad))) {
+                if (target != null && it.same(target)) {
                     targetEnu = e;
                     if (it != target) target = it;
                 }
@@ -3082,6 +3153,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                     return 0;
                 case PLANET:
                 case SAT:
+                case PLANE:
                     return 1;
                 case PROBE:
                 case POINT:
@@ -3180,11 +3252,28 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 case SAT: {
                     c.drawCircle(x, y, dp(3.5f), fill);
                     // which way it's going: a short tail behind it
-                    if (it.enuNext != null && v.project(SkyWindow.satAt(it, satsMs, now() - 4000), p2)) {
+                    if (it.enuNext != null && v.project(SkyWindow.satAt(it, it.placedMs > 0 ? it.placedMs : satsMs, now() - 4000), p2)) {
                         stroke.setColor((alpha / 2) << 24 | 0xFFFFFF);
                         c.drawLine((float) p2[0], (float) p2[1], x, y, stroke);
                     }
                     return dp(4);
+                }
+                case PLANE: {
+                    // a plane's shape, its nose the way it flies across the screen
+                    float ang = 0;
+                    if (it.enuNext != null && v.project(SkyWindow.satAt(it, it.placedMs, now() + 2000), p2)) {
+                        double dx = p2[0] - x, dy = p2[1] - y;
+                        if (dx * dx + dy * dy > 0.25) ang = (float) Math.toDegrees(Math.atan2(dy, dx)) + 90;
+                    }
+                    float r = dp(9);
+                    c.save();
+                    c.rotate(ang, x, y);
+                    fill.setColor((alpha << 24) | 0x101010);
+                    c.drawPath(HuntArt.plane(x, y, r + dp(1.5f)), fill);
+                    fill.setColor(col);
+                    c.drawPath(HuntArt.plane(x, y, r), fill);
+                    c.restore();
+                    return r;
                 }
                 default:
                     c.drawCircle(x, y, dp(3), fill);
@@ -3311,7 +3400,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (want != (bShoot.getVisibility() == View.VISIBLE)) {
                 bShoot.setVisibility(want ? View.VISIBLE : View.GONE);
                 if (want) bShoot.setText("moon".equals(t.shoot) ? "Shoot the Moon with the 5x" : "venus".equals(t.shoot) ? "Spot Venus with the 5x"
-                        : "Shoot Jupiter's moons with the 5x");
+                        : "plane".equals(t.shoot) ? "Spot the plane with the 5x" : "Shoot Jupiter's moons with the 5x");
             }
         }
 
@@ -3437,15 +3526,19 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             }
         }
 
-        /** The satellites where they're drawn now (copies: the list is the worker's). */
+        /** The satellites and the planes where they're drawn now (copies: the lists are the worker's). */
         List<SkyWindow.Item> liveSats(long nowMs) {
-            List<SkyWindow.Item> ss = sats, out = new ArrayList<SkyWindow.Item>();
+            List<SkyWindow.Item> ss = new ArrayList<SkyWindow.Item>(sats), out = new ArrayList<SkyWindow.Item>();
+            ss.addAll(planes);
             long at = satsMs;
             for (SkyWindow.Item it : ss) {
-                double[] e = SkyWindow.satAt(it, at, nowMs);
+                double[] e = SkyWindow.satAt(it, it.placedMs > 0 ? it.placedMs : at, nowMs);
                 if (e == null) continue;
                 SkyWindow.Item q = new SkyWindow.Item(it.name, it.kind);
                 q.norad = it.norad;
+                q.hex = it.hex;
+                q.cards = it.cards;
+                q.km = it.km;
                 q.enu = e;
                 q.altDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, e[2]))));
                 out.add(q);

@@ -196,6 +196,13 @@ public final class SkyHuntActivity extends Activity {
                 case CONSTELLATIONS:
                     w = c.dir == null ? "" : upWords(s, c.dir, now, p, cat, tz);
                     break;
+                case PLANES:
+                    // 3.8: one of the planes heard just now would earn it
+                    w = planeNear(c, p, now) ? "One's flying near you now!" : "Spot one: Day tab, Plane Spotter";
+                    break;
+                case CLOUDS:
+                    w = c.id.startsWith("sky:") ? "Measure the blue: Day tab, Cloud Collector" : "Name one: Day tab, Cloud Collector";
+                    break;
                 default:
                     SkyWindow.Item it = s.find(c.find);
                     if (it == null) {
@@ -210,6 +217,18 @@ public final class SkyHuntActivity extends Activity {
             out.put(c.id, w);
         }
         return out;
+    }
+
+    /** Whether a plane heard in the last two minutes, flying, would earn the card. */
+    static boolean planeNear(SkyHunt.Card c, Locator.Place p, long now) {
+        if (now - PlaneData.fetchedMs > 120_000L) return false;
+        Map<String, com.brandon.nightsky.processing.Planes.Route> routes = PlaneData.routes();
+        for (com.brandon.nightsky.processing.Planes.Plane pl : PlaneData.planes) {
+            if (pl.onGround) continue;
+            com.brandon.nightsky.processing.Planes.Route r = routes.get(pl.callsign.toUpperCase(Locale.US));
+            if (com.brandon.nightsky.processing.Planes.cards(pl, r, p.latDeg, p.lonDeg).contains(c.id)) return true;
+        }
+        return false;
     }
 
     /** "Up now", "Up from 9 PM" or "Not up from here", for a direction among the stars. */
@@ -476,6 +495,8 @@ public final class SkyHuntActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (k != null) showCaught(c, k);
+                else if (c.set == SkyHunt.Set.PLANES) startActivity(new Intent(SkyHuntActivity.this, PlaneActivity.class));
+                else if (c.set == SkyHunt.Set.CLOUDS) startActivity(new Intent(SkyHuntActivity.this, CloudActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)
                         + (SHOWER_OFF.equals(hints.get(c.id)) ? ". " + SHOWER_OFF + "." : ""));

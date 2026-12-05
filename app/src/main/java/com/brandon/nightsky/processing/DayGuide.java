@@ -265,4 +265,88 @@ public final class DayGuide {
         }
         return String.format(Locale.US, "Venus is magnitude %.1f now, %.0f° from the Sun: too faint to pick out of the blue by eye.", v.mag, v.elong);
     }
+
+    // ------------------------------------------------------------------------------------------------
+    // the Moon by day (3.8)
+
+    /** The Moon is findable by day this far from the Sun and this high (degrees): nearer, a thin crescent lost in the glare. */
+    public static final double MOON_ELONG = 25, MOON_ALT = 5;
+
+    /**
+     * The Moon in the daylit sky. It's up with the Sun on about half the days of every month: best around first quarter
+     * (in the afternoon, to the left of the Sun as you face it, rising round noon) and last quarter (in the morning, to the
+     * right, setting round noon). Near new Moon it's too close to the Sun to see; near full it rises as the Sun sets.
+     */
+    public static final class MoonDay {
+        public double alt, az, illum, elong, sunAlt;
+        public boolean waxing;
+        /** Up in a daylit sky, and far enough from the Sun and high enough to find. */
+        public boolean daylight, findable;
+        /** The rest of today's daylight with the Moon findable: from, to (0: none), and when it's highest then. */
+        public long fromMs, toMs, bestMs;
+        public double bestAlt, bestAz;
+    }
+
+    public static MoonDay moon(double lat, double lon, long nowMs, TimeZone tz) {
+        MoonDay m = moonAt(lat, lon, nowMs);
+        Day d = day(lat, lon, nowMs, tz);
+        if (d.sunrise > 0 && d.sunset > d.sunrise) {
+            for (long t = Math.max(nowMs, d.sunrise); t <= d.sunset; t += 10 * 60_000L) {
+                MoonDay w = moonAt(lat, lon, t);
+                if (!w.findable) continue;
+                if (m.fromMs == 0) m.fromMs = t;
+                m.toMs = t;
+                if (m.bestMs == 0 || w.alt > m.bestAlt) {
+                    m.bestAlt = w.alt;
+                    m.bestAz = w.az;
+                    m.bestMs = t;
+                }
+            }
+        }
+        return m;
+    }
+
+    static MoonDay moonAt(double lat, double lon, long ms) {
+        MoonDay m = new MoonDay();
+        double[] e = Astro.moonEnu(ms, lat * Astro.DEG, lon * Astro.DEG), s = Astro.sunEnu(ms, lat * Astro.DEG, lon * Astro.DEG);
+        m.alt = Astro.altitude(e) / Astro.DEG;
+        m.az = Astro.azimuth(e) / Astro.DEG;
+        m.sunAlt = Astro.altitude(s) / Astro.DEG;
+        m.elong = Astro.sep(e, s) / Astro.DEG;
+        MoonGeo.View v = MoonGeo.view(ms, lat, lon);
+        m.illum = v.illum;
+        m.waxing = v.waxing;
+        m.daylight = m.sunAlt > 0 && m.alt > 0;
+        m.findable = m.daylight && m.elong >= MOON_ELONG && m.alt >= MOON_ALT;
+        return m;
+    }
+
+    /** "a waxing crescent", "a half Moon (first quarter)", "a waning gibbous Moon", "a full Moon", "a new Moon". */
+    public static String moonPhaseWords(double illum, boolean waxing) {
+        if (illum < 0.03) return "a new Moon";
+        if (illum > 0.97) return "a full Moon";
+        if (illum < 0.4) return waxing ? "a waxing crescent" : "a waning crescent";
+        if (illum <= 0.6) return waxing ? "a half Moon (first quarter)" : "a half Moon (last quarter)";
+        return waxing ? "a waxing gibbous Moon" : "a waning gibbous Moon";
+    }
+
+    /** The Moon by day in a few words for the Day tab. */
+    public static String moonWords(MoonDay m, TimeZone tz) {
+        String phase = moonPhaseWords(m.illum, m.waxing);
+        int lit = (int) Math.round(m.illum * 100);
+        if (m.findable) {
+            return String.format(Locale.US, "The Moon is up in the daylight now: %s, %d%% lit, %.0f° high in the %s and %.0f° from the Sun. Look for "
+                    + "a pale shape in the blue: the sunlit part always faces the Sun.", phase, lit, m.alt, way(m.az), m.elong);
+        }
+        if (m.fromMs > 0) {
+            return String.format(Locale.US, "The Moon is in today's daytime sky from %s to %s: %s, %d%% lit. Highest around %s, %.0f° up in the %s.",
+                    Tonight.clock(m.fromMs, tz), Tonight.clock(m.toMs, tz), phase, lit, Tonight.clock(m.bestMs, tz), m.bestAlt, way(m.bestAz));
+        }
+        if (m.elong < MOON_ELONG && m.sunAlt > -6) {
+            return String.format(Locale.US, "The Moon is only %.0f° from the Sun now (%s, %d%% lit): lost in the glare until it moves further out.",
+                    m.elong, phase, lit);
+        }
+        return String.format(Locale.US, "No Moon in the daytime sky for the rest of today: it's %s, %d%% lit, up at night. It's up by day about half "
+                + "of every month, best around the half Moons.", phase, lit);
+    }
 }

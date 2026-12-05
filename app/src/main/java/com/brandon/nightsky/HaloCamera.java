@@ -57,6 +57,11 @@ final class HaloCamera {
     /** The analysis frames' size (the long side), and the most a second. */
     static final int LONG = 320;
     static final long EVERY_MS = 450;
+    /** 3.8: the zoom wanted (0: the widest), the analysis frames' long side, how often, and the exposure's offset (stops). */
+    final float wantZoom;
+    final int longSide;
+    final long everyMs;
+    final float evStops;
 
     private final Context ctx;
     private final Listener listener;
@@ -77,12 +82,32 @@ final class HaloCamera {
     long lastMs;
 
     HaloCamera(Context c, Listener l) {
-        ctx = c.getApplicationContext();
-        listener = l;
+        this(c, l, 0f, LONG, EVERY_MS, -1f);
     }
 
-    /** The widest back camera: the main (logical) one, which zooms out onto the ultrawide; its zoom and angle of view. */
+    /**
+     * 3.8: the same camera at another zoom ({@code wantZoom}: 1 for the main camera, as the Cloud Collector uses it; 5 for
+     * the telephoto, as the Plane Spotter does; 0 for the widest), its frames {@code longSide} pixels long every
+     * {@code everyMs}, the exposure {@code evStops} from auto.
+     */
+    HaloCamera(Context c, Listener l, float wantZoom, int longSide, long everyMs, float evStops) {
+        ctx = c.getApplicationContext();
+        listener = l;
+        this.wantZoom = wantZoom;
+        this.longSide = longSide;
+        this.everyMs = everyMs;
+        this.evStops = evStops;
+    }
+
+    /**
+     * The widest back camera: the main (logical) one, which zooms out onto the ultrawide; its zoom and angle of view. With
+     * a zoom wanted, the back camera whose zoom reaches it (the logical one, which hands over to the telephoto at 5x).
+     */
     void choose(CameraManager cm) throws CameraAccessException {
+        if (wantZoom > 0) {
+            chooseZoom(cm);
+            return;
+        }
         String best = null;
         float bestZoom = 99;
         for (String id : cm.getCameraIdList()) {
@@ -99,6 +124,30 @@ final class HaloCamera {
         if (best == null) return;
         cameraId = best;
         zoom = bestZoom;
+        setUp(cm.getCameraCharacteristics(best));
+    }
+
+    /** The back camera whose zoom range reaches {@link #wantZoom} (the widest range if none does: as far as it goes). */
+    void chooseZoom(CameraManager cm) throws CameraAccessException {
+        String best = null;
+        float bestUpper = 0, bestLower = 1;
+        for (String id : cm.getCameraIdList()) {
+            CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+            Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+            if (facing == null || facing != CameraCharacteristics.LENS_FACING_BACK) continue;
+            Range<Float> zr = cc.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            float lo = zr != null ? zr.getLower() : 1f, hi = zr != null ? zr.getUpper() : 1f;
+            boolean reaches = lo <= wantZoom + 1e-3 && hi >= wantZoom - 1e-3;
+            boolean bestReaches = best != null && bestLower <= wantZoom + 1e-3 && bestUpper >= wantZoom - 1e-3;
+            if (best == null || (reaches && !bestReaches) || (reaches == bestReaches && hi > bestUpper)) {
+                best = id;
+                bestUpper = hi;
+                bestLower = lo;
+            }
+        }
+        if (best == null) return;
+        cameraId = best;
+        zoom = Math.max(bestLower, Math.min(bestUpper, wantZoom));
         setUp(cm.getCameraCharacteristics(best));
     }
 
@@ -129,7 +178,7 @@ final class HaloCamera {
             Size ps = new Size(1440, 1080), ys = new Size(640, 480);
             if (map != null) {
                 ps = pick(map.getOutputSizes(SurfaceTexture.class), 1920, ps);
-                ys = pick(map.getOutputSizes(ImageFormat.YUV_420_888), 800, ys);
+                ys = pick(map.getOutputSizes(ImageFormat.YUV_420_888), Math.max(800, longSide), ys);
             }
             st.setDefaultBufferSize(ps.getWidth(), ps.getHeight());
             preview = new Surface(st);
@@ -147,7 +196,7 @@ final class HaloCamera {
                     if (img == null) return;
                     try {
                         long now = SystemClock.elapsedRealtime();
-                        if (!closed && now - lastMs >= EVERY_MS) {
+                        if (!closed && now - lastMs >= everyMs) {
                             lastMs = now;
                             Image.Plane[] p = img.getPlanes();
                             frame(p[0].getBuffer(), p[0].getRowStride(), p[1].getBuffer(), p[2].getBuffer(), p[1].getRowStride(), p[1].getPixelStride(),
@@ -238,11 +287,11 @@ final class HaloCamera {
                         b.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT);
                         b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
                         if (straightened) b.set(CaptureRequest.DISTORTION_CORRECTION_MODE, CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY);
-                        // a stop darker than auto: the sky round the Sun stays below white, where the halos are
+                        // a stop darker than auto for the halos: the sky round the Sun stays below white, where they are
                         Range<Integer> cr = cc.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
                         Rational step = cc.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
-                        if (cr != null && step != null && step.floatValue() > 0) {
-                            int k = Math.round(-1f / step.floatValue());
+                        if (evStops != 0 && cr != null && step != null && step.floatValue() > 0) {
+                            int k = Math.round(evStops / step.floatValue());
                             b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, Math.max(cr.getLower(), Math.min(cr.getUpper(), k)));
                         }
                         s.setRepeatingRequest(b.build(), null, h);
@@ -266,7 +315,7 @@ final class HaloCamera {
      * (camera thread).
      */
     void frame(ByteBuffer y, int yRow, ByteBuffer u, ByteBuffer v, int uvRow, int uvPix, int w, int hh, long tNs) {
-        int k = Math.max(1, Math.max(w, hh) / LONG);
+        int k = Math.max(1, Math.max(w, hh) / longSide);
         int sw = w / k, sh = hh / k;
         boolean side = sensorOrientation == 90 || sensorOrientation == 270;
         int ow = side ? sh : sw, oh = side ? sw : sh;

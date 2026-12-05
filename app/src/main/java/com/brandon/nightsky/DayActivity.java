@@ -20,9 +20,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.brandon.nightsky.processing.Astro;
+import com.brandon.nightsky.processing.Clouds;
+import com.brandon.nightsky.processing.Contrails;
 import com.brandon.nightsky.processing.DayGuide;
 import com.brandon.nightsky.processing.HaloOptics;
 import com.brandon.nightsky.processing.SkyHunt;
+import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.SolarRegions;
 import com.brandon.nightsky.processing.SunDiary;
 import com.brandon.nightsky.processing.Tonight;
@@ -38,7 +41,8 @@ import java.util.TimeZone;
  * long your shadow is, its path across today's sky drawn), then the two big ones, the Sunshot (sunspots through a solar
  * filter on the 5x, counted, numbered as NOAA numbers them) and the Halo &amp; Rainbow Hunter (the wide camera shows
  * where the ice-crystal halos and rainbows would be, and checks for them), then Venus in daylight, and the daytime
- * cards caught for Sky Hunt.
+ * cards caught for Sky Hunt. Since 3.8 also the Plane Spotter (the planes overhead, named, and found on the 5x) with
+ * today's contrails, the Cloud Collector (the ten kinds of cloud, named on the main camera) and the Moon by day.
  */
 public final class DayActivity extends Activity {
     private DayUi ui;
@@ -46,9 +50,9 @@ public final class DayActivity extends Activity {
     private Locator.Place place;
     private final Handler main = new Handler(Looper.getMainLooper());
     private LinearLayout col;
-    private TextView sunNow, sunLines, sunshotLine, haloLine, venusLine, huntLine, dateLine;
+    private TextView sunNow, sunLines, sunshotLine, haloLine, venusLine, huntLine, dateLine, planeLine, contrailLine, cloudLine, moonLine;
     private SunPathView pathView;
-    private Button venusFind, venusShoot;
+    private Button venusFind, venusShoot, moonFind;
     /** The tab bar (for the robots). */
     View tabs;
     private boolean askedFix;
@@ -163,6 +167,59 @@ public final class DayActivity extends Activity {
         halo.addView(hunt, ui.gap(10));
         col.addView(halo, ui.gap(14));
 
+        // the Plane Spotter (3.8)
+        LinearLayout plane = ui.card();
+        plane.addView(ui.kicker("PLANE SPOTTER", DayUi.SKY));
+        plane.addView(ui.text("Every plane overhead, named", 21, DayUi.INK, true), ui.gap(4));
+        plane.addView(ui.text("Airliners radio out who they are, where, how high and how fast, twice a second. Thousands of volunteers' "
+                + "receivers share what they hear: the Sky tab shows each plane where it is, and the 5x finds the speck and tells you it's "
+                + "a Boeing 787 from London, 7 miles up.", 14, DayUi.SUB, false), ui.gap(4));
+        planeLine = ui.text("", 15, DayUi.INK, false);
+        plane.addView(planeLine, ui.gap(8));
+        contrailLine = ui.text("", 14, DayUi.SUB, false);
+        plane.addView(contrailLine, ui.gap(6));
+        LinearLayout pr = new LinearLayout(this);
+        Button planeSky = ui.button("See them in the sky", false);
+        planeSky.setTag("day:planesky");
+        planeSky.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(Tabs.intent(DayActivity.this, Tabs.SKY));
+            }
+        });
+        Button plane5x = ui.button("Spot one on the 5x", true);
+        plane5x.setTag("day:plane");
+        plane5x.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, PlaneActivity.class));
+            }
+        });
+        pr.addView(planeSky, ui.weight());
+        pr.addView(plane5x, ui.weight());
+        plane.addView(pr, ui.gap(10));
+        col.addView(plane, ui.gap(14));
+
+        // the Cloud Collector (3.8)
+        LinearLayout cloud = ui.card();
+        cloud.addView(ui.kicker("CLOUD COLLECTOR", DayUi.SKY));
+        cloud.addView(ui.text("Name the ten kinds of cloud", 21, DayUi.INK, true), ui.gap(4));
+        cloud.addView(ui.text("The camera measures a cloud the way weather observers do (how big its lumps look, fibres, shading, edges, "
+                + "the Sun through it), checks the forecast's cloud at each height, and offers its three best guesses. You decide. "
+                + "Plus a cyanometer: how blue is the sky?", 14, DayUi.SUB, false), ui.gap(4));
+        cloudLine = ui.text("", 15, DayUi.INK, false);
+        cloud.addView(cloudLine, ui.gap(8));
+        Button cl = ui.button("Open the Cloud Collector", true);
+        cl.setTag("day:cloud");
+        cl.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, CloudActivity.class));
+            }
+        });
+        cloud.addView(cl, ui.gap(10));
+        col.addView(cloud, ui.gap(14));
+
         // Venus in daylight
         LinearLayout venus = ui.card();
         venus.addView(ui.kicker("VENUS IN DAYLIGHT", DayUi.SKY));
@@ -191,6 +248,23 @@ public final class DayActivity extends Activity {
         venus.addView(vr, ui.gap(10));
         col.addView(venus, ui.gap(14));
 
+        // the Moon by day (3.8)
+        LinearLayout moon = ui.card();
+        moon.addView(ui.kicker("THE MOON BY DAY", DayUi.SKY));
+        moonLine = ui.text("", 15, DayUi.INK, false);
+        moon.addView(moonLine, ui.gap(6));
+        moonFind = ui.button("Find it", false);
+        moonFind.setTag("day:moonfind");
+        moonFind.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(Tabs.intent(DayActivity.this, Tabs.SKY).putExtra(SkyWindowActivity.EXTRA_FIND, "the Moon")
+                        .putExtra(SkyWindowActivity.EXTRA_FROM, "day"));
+            }
+        });
+        moon.addView(moonFind, ui.gap(10));
+        col.addView(moon, ui.gap(14));
+
         // the daytime cards
         LinearLayout cards = ui.card();
         cards.addView(ui.kicker("DAYTIME SKY HUNT", DayUi.ORANGE));
@@ -217,6 +291,8 @@ public final class DayActivity extends Activity {
         main.postDelayed(minute, 60_000L);
         freshPlace();
         fetchReport();
+        planes();
+        clouds();
     }
 
     @Override
@@ -236,6 +312,79 @@ public final class DayActivity extends Activity {
                 fill();
             }
         });
+    }
+
+    /** The nearest plane now (asked of the open networks when the forecast is on) and today's contrails, for the Plane Spotter's card. */
+    void planes() {
+        final Locator.Place p = place;
+        if (p == null) {
+            planeLine.setText("");
+            contrailLine.setText("");
+            return;
+        }
+        if (!PlaneData.allowed(this)) {
+            planeLine.setText("Planes are off: the forecast switch in Settings turns them on (it lets the app ask the internet).");
+            contrailLine.setText("");
+            return;
+        }
+        if (planeLine.getText().length() == 0) planeLine.setText("Listening for planes near you…");
+        PlaneData.refresh(this, p.latDeg, p.lonDeg, false, new PlaneData.Callback() {
+            @Override
+            public void done(List<com.brandon.nightsky.processing.Planes.Plane> heard, String error) {
+                if (isFinishing()) return;
+                List<SkyWindow.Item> up = SkyWindow.planes(heard, PlaneData.routes(), p.latDeg, p.lonDeg, Double.isNaN(p.altM) ? 0 : p.altM,
+                        System.currentTimeMillis());
+                planeLine.setText(planeWords(up, heard, error));
+            }
+        });
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Contrails.Outlook o = Contrails.fromOpenMeteo(Forecasts.json(app, p.latDeg, p.lonDeg), System.currentTimeMillis());
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) contrailLine.setText(Contrails.words(o));
+                    }
+                });
+            }
+        }, "contrails").start();
+    }
+
+    /** "Nearest now: Delta 1234, an Airbus A321, 34,000 ft up, ATL to BOS, 8 miles away, 41° up in the south-west. 12 planes up." */
+    static String planeWords(List<SkyWindow.Item> up, List<com.brandon.nightsky.processing.Planes.Plane> heard, String error) {
+        if (up.isEmpty()) {
+            if (heard == null || heard.isEmpty()) return error.isEmpty() ? "No planes heard near you just now." : "No planes heard: " + error;
+            return "No planes above your horizon within about 55 miles just now.";
+        }
+        SkyWindow.Item n = up.get(0);
+        return String.format(Locale.US, "Nearest now: %s, %s, %.0f° up in the %s. %d %s over your horizon.", n.name, n.about, n.altDeg,
+                DayGuide.way(n.azDeg), up.size(), up.size() == 1 ? "plane" : "planes");
+    }
+
+    /** The forecast's cloud by height for the Cloud Collector's card, and the kinds collected. */
+    void clouds() {
+        final Locator.Place p = place;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Clouds.Weather w = p == null ? null : Clouds.weatherFromOpenMeteo(Forecasts.json(app, p.latDeg, p.lonDeg), System.currentTimeMillis());
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        SkyHunt h = Hunt.load(DayActivity.this);
+                        int got = 0;
+                        for (Clouds.Genus g : Clouds.ALL) if (h.has(g.card())) got++;
+                        String s = Clouds.weatherWords(w);
+                        cloudLine.setText((s.isEmpty() ? "" : s + "\n") + (got == 0 ? "None of the ten kinds collected yet." : got == 10
+                                ? "All ten kinds collected: the Cloud Atlas is yours!" : got + " of the ten kinds collected."));
+                    }
+                });
+            }
+        }, "clouds").start();
     }
 
     /** NOAA's count for the Sunshot's card, fetched off the main thread. */
@@ -269,6 +418,8 @@ public final class DayActivity extends Activity {
             venusLine.setText("");
             venusFind.setVisibility(View.GONE);
             venusShoot.setVisibility(View.GONE);
+            moonLine.setText("");
+            moonFind.setVisibility(View.GONE);
         } else {
             dateLine.setText(f.format(new Date(now)) + String.format(Locale.US, " · %.2f°%s, %.2f°%s", Math.abs(place.latDeg), place.latDeg >= 0 ? "N" : "S",
                     Math.abs(place.lonDeg), place.lonDeg >= 0 ? "E" : "W"));
@@ -286,6 +437,9 @@ public final class DayActivity extends Activity {
             venusLine.setText(DayGuide.venusWords(v, tz));
             venusFind.setVisibility(View.VISIBLE);
             venusShoot.setVisibility(v.alt > 0 ? View.VISIBLE : View.GONE);
+            DayGuide.MoonDay md = DayGuide.moon(place.latDeg, place.lonDeg, now, tz);
+            moonLine.setText(DayGuide.moonWords(md, tz));
+            moonFind.setVisibility(md.alt > 0 ? View.VISIBLE : View.GONE);
         }
         huntWords();
         if (sunshotLine.getText().length() == 0) sunshotWords(SolarReport.kept(this));
@@ -330,9 +484,14 @@ public final class DayActivity extends Activity {
             if (names.length() > 0) names.append(", ");
             names.append(c[1]);
         }
-        huntLine.setText(got == 0 ? String.format(Locale.US, "%d daytime cards to catch: the Sun and its spots, halos, sundogs, rainbows, Venus at "
+        int planes = 0, clouds = 0;
+        for (String[] c : SkyHunt.PLANE_CARDS) if (h.has(c[0])) planes++;
+        for (String[] c : SkyHunt.CLOUD_CARDS) if (h.has(c[0])) clouds++;
+        String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d.", planes, SkyHunt.PLANE_CARDS.length, clouds,
+                SkyHunt.CLOUD_CARDS.length);
+        huntLine.setText((got == 0 ? String.format(Locale.US, "%d daytime cards to catch: the Sun and its spots, halos, sundogs, rainbows, Venus at "
                 + "noon, and a space station crossing the Sun (300 points).", SkyHunt.DAYTIME.length)
-                : String.format(Locale.US, "%d of %d daytime cards caught: %s.", got, SkyHunt.DAYTIME.length, names));
+                : String.format(Locale.US, "%d of %d daytime cards caught: %s.", got, SkyHunt.DAYTIME.length, names)) + more);
     }
 
     /**
