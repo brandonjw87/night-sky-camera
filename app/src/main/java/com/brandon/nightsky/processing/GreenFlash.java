@@ -19,7 +19,11 @@ import java.util.Locale;
  * <p>
  * How it's read: each 2x2 colour block (cell) of the crop, white-balanced, against the sky (the brighter quarter of the
  * crop's border, since the ground below the skyline is dark) and the sky's noise. The Sun's cells are the ones well
- * above both; its light is their sum in each colour, its colour green over red. The last light is the last frame with
+ * above both, and a cell all round them that isn't darker than the sky (so the faint edges count in every colour alike,
+ * and the ground under the skyline doesn't); its light is their sum in
+ * each colour, its colour green over red. The green is the one in the red's rows: a sliver's edges run along the rows,
+ * and a sliver a pixel or two thick lights the red's rows and the rows between unequally, which the other green (in
+ * the blue's rows) would read as a change of colour. The last light is the last frame with
  * that light well above its noise; the colour is compared with the same Sun's 1 to 3 seconds before, so the air's
  * reddening and the camera's own colour cancel. Greener by {@link #GREENER} times at the end is the green rim's light;
  * {@link #FLASH} times in {@link #FLASH_FRAMES} frames in a row is a green flash.
@@ -79,6 +83,10 @@ public final class GreenFlash {
         double range = Math.max(1, spec.white - spec.black[0]);
         double[] wb = new double[3];
         for (int c = 0; c < 3; c++) wb[c] = 1 / Math.max(0.05, spec.camNeutral[c]);
+        // the green in the red's row (both greens if the colour grid has none there)
+        int posR = 0, posG = -1;
+        for (int p = 0; p < 4; p++) if (spec.cfa[p] == 0) posR = p;
+        for (int p = 0; p < 4; p++) if (spec.cfa[p] == 1 && (p >> 1) == (posR >> 1)) posG = p;
         int n = cw * ch;
         float[] R = new float[n], G = new float[n], B = new float[n];
         boolean[] burnt = new boolean[n];
@@ -97,6 +105,7 @@ public final class GreenFlash {
                         int v = f.raw[y * f.w + x] & 0xFFFF;
                         if (v >= whiteAt) bw = true;
                         int c = spec.cfa[pos];
+                        if (c == 1 && posG >= 0 && pos != posG) continue;
                         sum[c] += (v - spec.black[pos]) / range;
                         cnt[c]++;
                     }
@@ -119,20 +128,37 @@ public final class GreenFlash {
         double sigma = Math.max(1e-5, Math.hypot(skyR[1], skyG[1]));
         double cut = Math.max(SIGMA * sigma, MIN_LEVEL);
         double peak = 0;
-        int burntCells = 0;
+        int burntCells = 0, sunCells = 0;
+        boolean[] sun = new boolean[n];
         for (int k = 0; k < n; k++) {
-            double er = R[k] - skyR[0], eg = G[k] - skyG[0], eb = B[k] - skyB[0];
             peak = Math.max(peak, Math.max(R[k], G[k]));
-            if (er + eg <= cut) continue;
-            s.cells++;
-            s.r += er;
-            s.g += eg;
-            s.b += eb;
+            if (R[k] - skyR[0] + G[k] - skyG[0] <= cut) continue;
+            sun[k] = true;
+            sunCells++;
             if (burnt[k]) burntCells++;
+        }
+        // the Sun's cells and a cell all round them
+        for (int j = 0; j < ch; j++) {
+            for (int i = 0; i < cw; i++) {
+                boolean in = false;
+                for (int dj = -1; dj <= 1 && !in; dj++) {
+                    for (int di = -1; di <= 1 && !in; di++) {
+                        int jj = j + dj, ii = i + di;
+                        in = jj >= 0 && jj < ch && ii >= 0 && ii < cw && sun[jj * cw + ii];
+                    }
+                }
+                int k = j * cw + i;
+                // not a cell clearly darker than the sky: the ground under the skyline
+                if (!in || !sun[k] && R[k] - skyR[0] + G[k] - skyG[0] < -3 * sigma) continue;
+                s.cells++;
+                s.r += R[k] - skyR[0];
+                s.g += G[k] - skyG[0];
+                s.b += B[k] - skyB[0];
+            }
         }
         s.peak = peak;
         s.noise = sigma * Math.sqrt(Math.max(1, s.cells));
-        if (s.cells > 0) s.white = burntCells / (double) s.cells;
+        if (sunCells > 0) s.white = burntCells / (double) sunCells;
         if (s.cells > 0 && s.r > 0 && s.g > 0) s.gr = s.g / s.r;
         return s;
     }
@@ -163,7 +189,7 @@ public final class GreenFlash {
         /** The frame with the last light (-1: none), and its time (the frames' clock, ns). */
         public int lastIndex = -1;
         public long lastNs;
-        /** The Sun's colour (green over red) 1 to 3 seconds before; the greenest at the end against it; frames at {@link #GREENER} or more, and how long that was. */
+        /** The Sun's colour (green over red) 1 to 3 seconds before; the greenest at the end against it (what the frame surely was: its colour less twice its noise; 99 all green); frames surely at {@link #GREENER} or more, and how long that was. */
         public double baseGr = Double.NaN, peakGreen = Double.NaN, flashS;
         public int greenFrames;
         /** Each frame's light (green) and its green over red against the baseline (NaN where unread). */
@@ -219,22 +245,28 @@ public final class GreenFlash {
             return o;
         }
         o.baseGr = median(base);
+        // each frame's green share of its light, g / (g + r): steady where the red has gone, when green over red isn't;
+        // a frame counts as greener only if it surely is, its share less twice its noise still over the mark
+        double markGreener = share(GREENER * o.baseGr), markFlash = share(FLASH * o.baseGr);
         int run = 0, best = 0;
         double peak = Double.NaN;
         for (int i = 0; i <= last; i++) {
             Sample x = s.get(i);
-            if (!readable(x)) continue;
-            double q = x.gr / o.baseGr;
-            o.ratio[i] = q;
+            if (!lit(x)) continue;
+            double sum = x.g + x.r, p = Math.max(0, Math.min(1, x.g / sum));
+            o.ratio[i] = ratioOf(p) / o.baseGr;
             if ((o.lastNs - x.tNs) / 1e9 > END_S) continue;
+            double sig = x.noise / Math.sqrt(2), low = p - 2 * Math.hypot(x.r * sig, x.g * sig) / (sum * sum);
+            double q = ratioOf(low) / o.baseGr;
             peak = Double.isNaN(peak) ? q : Math.max(peak, q);
-            if (q >= FLASH) best = Math.max(best, ++run);
+            if (low >= markFlash) best = Math.max(best, ++run);
             else run = 0;
-            if (q >= GREENER) o.greenFrames++;
+            if (low >= markGreener) o.greenFrames++;
         }
         o.peakGreen = peak;
-        o.greener = !Double.isNaN(peak) && peak >= GREENER;
-        o.flash = best >= FLASH_FRAMES;
+        // the colour at the very end is only judged if the end was seen
+        o.greener = o.lastSeen && !Double.isNaN(peak) && peak >= GREENER;
+        o.flash = o.lastSeen && best >= FLASH_FRAMES;
         o.flashS = o.greenFrames * frameS(s);
         o.words = words(o);
         return o;
@@ -242,7 +274,21 @@ public final class GreenFlash {
 
     /** A frame whose colour can be read: plenty of light, not burnt white. */
     static boolean readable(Sample x) {
-        return x.cells > 0 && !Double.isNaN(x.gr) && x.snr() > COLOUR_LIGHT && x.white <= MAX_WHITE;
+        return lit(x) && !Double.isNaN(x.gr);
+    }
+
+    /** A frame with enough light to read its green share, not burnt white (its red may be gone). */
+    static boolean lit(Sample x) {
+        return x.cells > 0 && x.snr() > COLOUR_LIGHT && x.white <= MAX_WHITE && x.g + x.r > 0;
+    }
+
+    /** The green share of green over red {@code q}, and back (99 for all green). */
+    static double share(double q) {
+        return q / (1 + q);
+    }
+
+    static double ratioOf(double p) {
+        return p >= 0.99 ? 99 : Math.max(0, p) / (1 - p);
     }
 
     /** The time between frames (s): the median of the steps (1/30 if unknown). */
@@ -266,11 +312,16 @@ public final class GreenFlash {
     /** What it means, for the screen. */
     public static String words(Result o) {
         if (o.lastIndex < 0) return o.words;
+        if (!o.lastSeen) {
+            return "The Sun was still in view when the watch ended, so its last light wasn't caught: keep watching until it has gone "
+                    + "completely, and a moment longer.";
+        }
         StringBuilder sb = new StringBuilder();
         if (o.flash) {
-            sb.append(String.format(Locale.US, "The last light turned green: %.1f times greener than the Sun a moment before, for about %.1f seconds. "
+            String much = o.peakGreen >= 5 ? "many times" : String.format(Locale.US, "%.1f times", o.peakGreen);
+            sb.append(String.format(Locale.US, "The last light turned green: %s greener than the Sun a moment before, for about %.1f seconds. "
                     + "That's a green flash: the red Sun had set, and its green top was still above the skyline. Only a few sunsets in a "
-                    + "hundred show one, so keep this GIF!", o.peakGreen, Math.max(o.flashS, 0.1)));
+                    + "hundred show one to the eye, so keep this GIF!", much, Math.max(o.flashS, 0.1)));
         } else if (o.greener) {
             sb.append(String.format(Locale.US, "The last light turned %.0f%% greener as the red Sun set a moment before the green one: the green rim's "
                     + "light, too thin this time for a real flash. Clear, cold air over a far, flat horizon gives the best chance.",
@@ -281,7 +332,6 @@ public final class GreenFlash {
         } else {
             sb.append("The last sliver was too faint to read its colour.");
         }
-        if (!o.lastSeen) sb.append(" The Sun was still in view when the watch ended.");
         return sb.toString();
     }
 }
