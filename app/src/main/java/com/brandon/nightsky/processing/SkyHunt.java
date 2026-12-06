@@ -33,7 +33,9 @@ public final class SkyHunt {
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"),
         METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
-        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes");
+        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
+        // the Rainbow Lab (3.10)
+        RAINBOW("The Rainbow Lab");
 
         public final String title;
 
@@ -320,6 +322,12 @@ public final class SkyHunt {
             c.about = sc[2];
             d.add(c);
         }
+        // the Rainbow Lab's (3.10)
+        for (String[] rc : RAINBOW_CARDS) {
+            Card c = new Card(rc[0], rc[1], Set.RAINBOW, Integer.parseInt(rc[3]));
+            c.about = rc[2];
+            d.add(c);
+        }
         return d;
     }
 
@@ -356,6 +364,27 @@ public final class SkyHunt {
             {"snow:aggregate", "A snowflake clump", "many crystals stuck together: the big flakes", "15"},
             {"snow:twelve", "A twelve-branched star", "two six-armed stars stuck together", "150"},
             {"snow:triangle", "A triangular crystal", "a plate with three long and three short sides", "200"},
+    };
+
+    /**
+     * The Rainbow Lab's cards (3.10): a rainbow measured on the 0.5x, found or made with a hose, and what it shows. Which
+     * a measured bow earns is {@link RainbowLook#measure}'s. {id, name, about, points}.
+     */
+    public static final String[][] RAINBOW_CARDS = {
+            {"bow:own", "Your own rainbow", "any rainbow measured in the Rainbow Lab", "30"},
+            {"bow:measured", "A rainbow measured", "its size measured to half a degree", "40"},
+            {"bow:colours", "Newton's colours", "red outside, then green, then blue, spread half a degree or more", "40"},
+            {"bow:index", "Water measured", "how much water bends light, from your rainbow, to 0.5%", "80"},
+            {"bow:index2", "Water to 0.1%", "water's bending measured to 0.1%, usually from a double rainbow", "200"},
+            {"bow:second", "The second bow measured", "the outer bow, its colours the other way round", "80"},
+            {"bow:dark", "Alexander's dark band", "the darker sky between the two bows", "100"},
+            {"bow:super", "Supernumeraries", "faint extra stripes inside the bow, and your drops' size from them", "150"},
+            {"bow:fog", "A fogbow", "a wide white bow made by tiny fog drops", "200"},
+            {"bow:circle", "The full circle", "nearly all the way round the ring", "150"},
+            {"bow:salt", "A salt-water rainbow", "a smaller bow from salty water, which bends light more", "120"},
+            {"bow:sunset", "A sunset rainbow", "a whole half-circle with the Sun nearly down", "80"},
+            {"bow:moon", "A moonbow", "a rainbow made by moonlight", "300"},
+            {"bow:reflect", "A reflection rainbow", "a bow from sunlight bounced off water, centred above the horizon", "300"},
     };
 
     /**
@@ -652,6 +681,9 @@ public final class SkyHunt {
             new Badge("eratosthenes", "Eratosthenes", "Measure the Earth to within 2%, as Eratosthenes did with a stick in 240 BC.", 0xFF4DB6AC, "globe"),
             new Badge("bentley", "Snowflake Bentley", "Collect five kinds of snowflake (Wilson Bentley photographed 5,000).", 0xFFB3E5FC, "snowflake"),
             new Badge("nakaya", "Nakaya's Diagram", "Collect a plate, a column and a star: the three shapes the cold makes.", 0xFF81D4FA, "hexagon"),
+            // the Rainbow Lab's (3.10)
+            new Badge("descartes", "Descartes", "Measure water from a rainbow, and the second bow, as Descartes worked them out in 1637.", 0xFF4FC3F7, "drop"),
+            new Badge("young", "Young's Waves", "Catch supernumeraries and a fogbow: light behaving as a wave (Thomas Young, 1803).", 0xFFB39DDB, "waves"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -867,6 +899,8 @@ public final class SkyHunt {
         if ("twilight".equals(id)) return all("sunset:shadow", "sunset:belt");
         if ("eratosthenes".equals(id)) return has("day:earth2");
         if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
+        if ("descartes".equals(id)) return all("bow:index", "bow:second"); // the Rainbow Lab (3.10)
+        if ("young".equals(id)) return all("bow:super", "bow:fog"); // the Rainbow Lab (3.10)
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         return false;

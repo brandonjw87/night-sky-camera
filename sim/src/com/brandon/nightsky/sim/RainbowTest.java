@@ -47,6 +47,7 @@ public final class RainbowTest {
         colours();
         scenes();
         refusals();
+        cards();
         System.out.println(f("(%.0f s)", (System.currentTimeMillis() - t0) / 1000.0));
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
@@ -458,5 +459,38 @@ public final class RainbowTest {
         double[] P = RainbowSim.pose(g.camAlt, (g.sunAz + 180 + g.camAzOff) % 360, 0);
         double sep = HaloOptics.angle(new double[]{P[2], P[5], P[8]}, HaloOptics.enu(g.sunAlt, g.sunAz));
         check("  (the camera really was under 60° from the Sun)", sep < 60, f("%.1f°", sep));
+    }
+
+    /** The notes' card table: {id, points}. */
+    static final String[][] TABLE = {{"bow:own", "30"}, {"bow:measured", "40"}, {"bow:colours", "40"}, {"bow:index", "80"}, {"bow:index2", "200"},
+            {"bow:second", "80"}, {"bow:dark", "100"}, {"bow:super", "150"}, {"bow:fog", "200"}, {"bow:circle", "150"}, {"bow:salt", "120"},
+            {"bow:sunset", "80"}, {"bow:moon", "300"}, {"bow:reflect", "300"}};
+
+    static void cards() throws Exception {
+        System.out.println("== the Sky Hunt's cards");
+        com.brandon.nightsky.processing.BrightStars stars = SimRunner.loadCatalog();
+        com.brandon.nightsky.processing.SkyWindow.Sky sky = com.brandon.nightsky.processing.SkyWindow.sky(
+                new com.brandon.nightsky.processing.SkyWindow.Catalogue(stars), MoonshotTest.utc(2026, 12, 6, 15, 0), 39.0, -77.1, true);
+        com.brandon.nightsky.processing.SkyHunt.Deck d = com.brandon.nightsky.processing.SkyHunt.deck(sky, stars);
+        StringBuilder bad = new StringBuilder();
+        for (String[] t : TABLE) {
+            com.brandon.nightsky.processing.SkyHunt.Card c = d.get(t[0]);
+            if (c == null || c.set != com.brandon.nightsky.processing.SkyHunt.Set.RAINBOW || c.points != Integer.parseInt(t[1]) || c.about.isEmpty())
+                bad.append(t[0]).append(' ');
+        }
+        check("the notes' fourteen cards in the Rainbow Lab's set, their points kept", bad.length() == 0, bad.toString());
+        check("  and the daytime sky's rainbows, as the Hunter's", d.get("day:rainbow") != null && d.get("day:rainbow2") != null
+                && "day:rainbow".equals(com.brandon.nightsky.processing.SkyHunt.dayCard("rainbow")), "");
+        com.brandon.nightsky.processing.SkyHunt h = new com.brandon.nightsky.processing.SkyHunt();
+        long t = MoonshotTest.utc(2026, 12, 6, 15, 0);
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone("America/New_York");
+        for (String id : new String[]{"bow:index", "bow:second"}) h.caught(d, d.get(id), t += 60_000, false, tz, null);
+        boolean descartes = h.badges.containsKey("descartes") && !h.badges.containsKey("young");
+        for (String id : new String[]{"bow:super", "bow:fog"}) h.caught(d, d.get(id), t += 60_000, false, tz, null);
+        check("the badges: Descartes (water and the second bow), Young's Waves (stripes and a fogbow)", descartes && h.badges.containsKey("young"),
+                h.badges.keySet().toString());
+        check("  each with its emblem", com.brandon.nightsky.processing.SkyHunt.badge("descartes") != null
+                && "drop".equals(com.brandon.nightsky.processing.SkyHunt.badge("descartes").shape)
+                && "waves".equals(com.brandon.nightsky.processing.SkyHunt.badge("young").shape), "");
     }
 }

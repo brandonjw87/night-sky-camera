@@ -281,10 +281,12 @@ public final class RainbowSim {
                 : sc.paintedOff != 0 ? HaloOptics.enu(-sc.sunAlt + 8, antiAz + sc.paintedOff) : new double[]{-sun[0], -sun[1], -sun[2]};
         double[] e1 = upPerp(centre), e2 = cross(centre, e1);
 
-        // the bow's light from 25° to 65°, every 0.01°
+        // the bow's light from 5° to 70°, every 0.01° (the light inside the bow fading toward the middle)
         double step = 0.01;
-        double[] rho = new double[4001];
-        for (int j = 0; j < rho.length; j++) rho[j] = 25 + j * step;
+        double[] rho = new double[6501];
+        for (int j = 0; j < rho.length; j++) rho[j] = 5 + j * step;
+        double rhoLo = rho[0], rhoHi = rho[rho.length - 1];
+        boolean ring = sc.arcTo - sc.arcFrom >= 360;
         double[][] bow = sc.noBow || sc.halo ? null : bowLight(sc.nD, sc.aMm, sc.sigma, sc.second, sc.reversed, rho);
         Shot shot = new Shot();
         shot.R1 = descartes(1, sc.nD)[0];
@@ -338,12 +340,12 @@ public final class RainbowSim {
                 if (bow != null) {
                     double cs = d[0] * centre[0] + d[1] * centre[1] + d[2] * centre[2];
                     double rr = Math.acos(Math.max(-1, Math.min(1, cs))) / DEG;
-                    if (rr > 25 && rr < 65) {
+                    if (rr > rhoLo && rr < rhoHi) {
                         double psi = Math.atan2(d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2], d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2]) / DEG;
-                        double a = ramp(psi - sc.arcFrom, 5) * ramp(sc.arcTo - psi, 5);
+                        double a = ring ? 1 : ramp(psi - sc.arcFrom, 5) * ramp(sc.arcTo - psi, 5);
                         if (sc.natural) a *= ramp(Math.asin(d[2]) / DEG, 0.3);
                         if (a > 0) {
-                            double fj = (rr - 25) / step;
+                            double fj = (rr - rhoLo) / step;
                             int j = Math.min(rho.length - 2, (int) fj);
                             double fr = fj - j;
                             R += scale * a * (bow[0][j] + fr * (bow[0][j + 1] - bow[0][j]));
@@ -384,10 +386,10 @@ public final class RainbowSim {
         shot.light = sun;
         if (bow != null) {
             // the truth, measured on the drawn light (0.1° bins) by the Lab's own peak code
-            int nb = 400;
+            int nb = (rho.length - 1) / 10;
             double[] rb = new double[nb], lb = new double[nb];
             for (int b = 0; b < nb; b++) {
-                rb[b] = 25 + (b + 0.5) * 0.1;
+                rb[b] = rhoLo + (b + 0.5) * 0.1;
                 double s = 0;
                 for (int q = 0; q < 10; q++) s += lum(bow, b * 10 + q);
                 lb[b] = s / 10;
