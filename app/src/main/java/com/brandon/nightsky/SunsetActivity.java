@@ -864,7 +864,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         if (look == null) sb.append("Nothing to measure.");
         else {
             sb.append(SunsetLook.squashWords(look, am));
-            String rim = SunsetLook.rimWords(look);
+            // the green rim's words only when the 5x saw it
+            String rim = rimSeen(look) ? SunsetLook.rimWords(look) : "";
             if (rim != null && !rim.isEmpty()) sb.append("\n\n").append(rim);
             if (!look.found && look.whyNot != null && !look.whyNot.isEmpty() && sb.indexOf(look.whyNot) < 0) sb.append("\n\n").append(look.whyNot);
         }
