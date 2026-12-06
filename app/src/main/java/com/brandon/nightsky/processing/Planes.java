@@ -56,6 +56,19 @@ public final class Planes {
         public long atMs;
         /** The year it was built (0: unknown). */
         public int year;
+        /**
+         * (3.10, the Plane Transit Hunter) How good its own position and speed are, as it says (NACp, NACv: -1 not
+         * sent), how its position was found ("adsb_icao", "mlat", ...: "" not sent), and how fast it's turning
+         * (degrees a second, + to the right; NaN not sent).
+         */
+        public int nacP = -1, nacV = -1;
+        public String posType = "";
+        public double trackRate = Double.NaN;
+
+        /** (3.10) Its position was worked out by the network from when its signal reached the receivers (multilateration). */
+        public boolean mlat() {
+            return posType.startsWith("mlat");
+        }
 
         /** Its height (metres over the ellipsoid): the GPS height if sent, else the barometric one. */
         public double altM() {
@@ -220,6 +233,11 @@ public final class Planes {
             p.rateFpm = a.num("baro_rate", a.num("geom_rate", 0));
             p.military = (a.integer("dbFlags", 0) & 1) != 0;
             p.year = a.integer("year", 0);
+            // (3.10, the Plane Transit Hunter) how much to trust where it is
+            p.nacP = a.integer("nac_p", -1);
+            p.nacV = a.integer("nac_v", -1);
+            p.posType = a.str("type", "").trim();
+            p.trackRate = a.num("track_rate", Double.NaN);
             double seen = a.num("seen_pos", a.num("seen", 0));
             p.atMs = now - Math.round(seen * 1000);
             if (Double.isNaN(p.lat) || Double.isNaN(p.lon)) continue;
