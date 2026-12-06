@@ -439,6 +439,11 @@ public final class RainbowOptics {
         for (int i = 0; i < NL; i++) for (int c = 0; c < 3; c++) W[i][c] = rgb[i][c] / white[c];
     }
 
+    /** The model's i-th wavelength's red, green and blue per unit of light (a copy). */
+    public static double[] weights(int i) {
+        return W[i].clone();
+    }
+
     /** Linear light's brightness from red, green and blue (Rec. 709). */
     public static double luminance(double r, double g, double b) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;

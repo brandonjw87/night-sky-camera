@@ -290,7 +290,7 @@ public final class RainbowLook {
             r.nSigma = Math.sqrt(sStat * sStat + sq(r.rhoSigma / slope) + sq(r.scaleShift / slope));
             r.nBest = r.n;
             r.nBestSigma = r.nSigma;
-            stripes(r, fit, radii, prof, mi0);
+            stripes(r, fit);
             check(p);
             p.update("Looking for the second bow", 0.88f);
             second(r, fit, pr, use, radii, keptPts, rg, cone, up, shortArc ? elevPrior : Double.NaN, p);
@@ -1288,7 +1288,7 @@ public final class RainbowLook {
     // the stripes and the second bow
 
     /** The faint stripes inside the main bow, in its green over the sky, yours and the fitted bow's, and the drop size they give. */
-    static void stripes(Result r, Fit fit, double[] radii, double[][] prof, int mi0) {
+    static void stripes(Result r, Fit fit) {
         int m = r.radii.length;
         double[] gD = new double[m], gM = new double[m], gT = new double[m];
         for (int j = 0; j < m; j++) {
@@ -1436,7 +1436,7 @@ public final class RainbowLook {
         // water's index from the gap: the lens's scale moves both bows nearly alike
         r.gap = RainbowOptics.radius(2, f.n) - RainbowOptics.radius(1, main.n);
         r.nGap = RainbowOptics.indexFromGap(r.gap);
-        double gapScale = gapScaleShift(keptPts, rg, cone, up, elevPrior, R2);
+        double gapScale = gapScaleShift(keptPts, rg, cone, use, up, elevPrior, R2);
         double s1 = Double.isNaN(main.nSigmaStat) ? 0.002 : main.nSigmaStat, sTwo = Double.isNaN(f.nSigmaStat) ? 0.002 : f.nSigmaStat;
         double sg = Math.sqrt(sq(s1 * dRadius(1, main.n)) + sq(sTwo * dRadius(2, f.n)) + sq(gapScale));
         r.nGapSigma = sg / Math.abs(RainbowOptics.gap(r.nGap + 1e-4) - RainbowOptics.gap(r.nGap - 1e-4)) * 2e-4;
@@ -1464,7 +1464,7 @@ public final class RainbowLook {
     }
 
     /** How much the gap between the bows would move with the lens's scale {@link #LENS_SCALE} out (degrees). */
-    static double gapScaleShift(double[][] keptPts, Rings rg, Cone cone, double[] up, double elevPrior, double R2) {
+    static double gapScaleShift(double[][] keptPts, Rings rg, Cone cone, boolean[] use, double[] up, double elevPrior, double R2) {
         double k = 1 + LENS_SCALE;
         Cone c1 = coneFit(rescale(keptPts, k), cone.c, cone.rho, up, elevPrior, TILT_SIGMA);
         if (c1 == null) return 0.1;
@@ -1472,6 +1472,7 @@ public final class RainbowLook {
         double s = 0;
         int n = 0;
         for (int sct = 0; sct < SECTORS; sct++) {
+            if (!use[sct]) continue;
             double[] d = pointOn(rg, R2, Rings.psiOf(sct));
             if (d[2] < 0.05) continue;
             double[] q = rescale(new double[][]{d}, k)[0];
