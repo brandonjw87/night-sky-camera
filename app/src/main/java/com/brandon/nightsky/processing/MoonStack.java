@@ -59,6 +59,11 @@ public final class MoonStack {
         public double expectedRadius = Double.NaN;
         /** The result's up as a position angle (degrees): the sky's up (the parallactic angle); NaN: the reference's. */
         public double outUpPa = Double.NaN;
+        /**
+         * The room around the disk in the result, a share of its fitted radius (8 pixels at the least). The low Sun
+         * needs more: squashed, its width can be a quarter more than the circle fitted to it, off its middle.
+         */
+        public double room = 0.12;
         /** The bright limb's middle as a position angle (degrees, the ephemeris's chi); NaN: found from the pictures. */
         public double brightLimbPa = Double.NaN;
         public boolean deconvolve = true;
@@ -1055,7 +1060,7 @@ public final class MoonStack {
         gr.rcx = disk.cx;
         gr.rcy = disk.cy;
         gr.psi = !Double.isNaN(opt.outUpPa) && !Double.isNaN(refUp) ? Math.toRadians(refUp - opt.outUpPa) : 0;
-        int half = (int) Math.ceil(gr.S * (disk.r + Math.max(8, 0.12 * disk.r)));
+        int half = (int) Math.ceil(gr.S * (disk.r + Math.max(8, opt.room * disk.r)));
         gr.W = gr.H = 2 * half + 1;
         gr.oc = half;
         pr.update("Stacking the sharpest", 0.72f);

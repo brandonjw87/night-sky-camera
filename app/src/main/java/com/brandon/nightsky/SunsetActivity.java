@@ -760,6 +760,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                     // unsharpened, and each colour kept from its own samples: the edges where they fell
                     o.deconvolve = false;
                     o.keepCam = true;
+                    // room for its whole width when it's squashed
+                    o.room = 0.35;
                     // the zenith at the top
                     o.outUpPa = v.q;
                     r = MoonStack.stack(b.frames, b.spec, o, progress(0, 0.8f));
