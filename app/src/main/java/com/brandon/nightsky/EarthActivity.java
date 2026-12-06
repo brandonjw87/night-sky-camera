@@ -61,8 +61,13 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
     static final double RING = 0.14, STILL_DEG = 0.25;
     /** How high the Sun must be (degrees): under the first the air's bending is too uncertain, under the second it's rougher (trees and houses, and a less sure bending). */
     static final double MIN_ALT = 4, GOOD_ALT = Eratosthenes.MIN_ALT_DEG;
-    /** The phone counts as upright (or upside down) with its top this far up (or down): the sine of the angle. */
-    static final double UPRIGHT = 0.35;
+    /**
+     * The phone counts as upright (or upside down) with its top this far up (or down): the sine of the angle. Only the
+     * sign matters, so a little: aimed at a Sun A° up, the top is only 90 − A° up (0.35 would refuse a Sun over 70°).
+     */
+    static final double UPRIGHT = 0.1;
+    /** Over this (degrees) the Sun is high: it still works, but the answer is rougher. */
+    static final double HIGH_ALT = 70;
     /** Within these (per cent): the cards. */
     static final double CARD_PCT = 5, CARD2_PCT = 2;
 
@@ -208,6 +213,9 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
         showProgress();
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -215,8 +223,13 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
         decl = Locator.declination(place);
         Sensor rv = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) : null;
         if (rv != null) sensors.registerListener(this, rv, SensorManager.SENSOR_DELAY_GAME);
+        else status.setText("This phone has no rotation sensor: the Sun's height can't be measured.");
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();
@@ -296,8 +309,9 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
         double a = sunAlt();
         if (a < MIN_ALT) return a < 0 ? "The Sun is down. Come back in daylight (best with it 15° to 35° up)."
                 : "The Sun is too low: near the horizon the air bends its light unpredictably. Best 15° to 35° up.";
-        if (stage == Stage.UPSIDE_DOWN) return "Now turn the phone upside down, and put the Sun in the ring again";
-        return "Hold the phone up so the Sun is in the ring, and keep still";
+        String high = a > HIGH_ALT ? String.format(Locale.US, " (it's %.0f° up: that works, but 15° to 35° up is more exact)", a) : "";
+        if (stage == Stage.UPSIDE_DOWN) return "Now turn the phone upside down, and put the Sun in the ring again" + high;
+        return "Hold the phone up so the Sun is in the ring, and keep still" + high;
     }
 
     // ------------------------------------------------------------------------------------------------

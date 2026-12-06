@@ -315,10 +315,17 @@ public final class PlaneActivity extends Activity implements HaloCamera.Listener
         contrails = j == null ? null : Contrails.fromOpenMeteo(j, System.currentTimeMillis());
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     private void startWithPermission() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();

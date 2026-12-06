@@ -72,12 +72,15 @@ final class HaloCamera {
     /**
      * 3.9 (the Snowflake Catcher): the lens focuses as close as it goes (its macro focus where it has one), and the
      * frames are only the middle {@code cropFrac} of the picture (a square of that share of its short side) at the
-     * camera's full detail, {@code longSide} pixels at most. 0: the whole picture, as before.
+     * camera's full detail: every kth pixel, k the most that keeps it {@code longSide} pixels or more (so up to twice
+     * that; the Snowflake Catcher's 0.45 of 3072 is 1382). 0: the whole picture, as before.
      */
     boolean macro;
     float cropFrac;
     /** The last capture result's focus (dioptres) and focal length (mm), NaN until one comes. */
     volatile float lastFocusDiopters = Float.NaN, lastFocalMm = Float.NaN;
+    /** Whether the lens's focus distance is in real dioptres: not when the camera says it's uncalibrated (any units). */
+    volatile boolean focusCalibrated = true;
 
     private final Context ctx;
     private final Listener listener;
@@ -190,6 +193,8 @@ final class HaloCamera {
             choose(cm);
             if (cameraId == null) return "This phone has no back camera.";
             final CameraCharacteristics cc = cm.getCameraCharacteristics(cameraId);
+            Integer cal = cc.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION);
+            focusCalibrated = cal == null || cal != CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED;
             StreamConfigurationMap map = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Size ps = new Size(1440, 1080), ys = new Size(640, 480);
             if (map != null) {
@@ -381,7 +386,8 @@ final class HaloCamera {
         f.realtimeNs = tNs;
         // a frame pixel's angle: the picture's long side spans fovLongDeg over max(w, h) camera pixels, k of them a pixel
         f.pxTan = 2 * Math.tan(Math.toRadians(fovLongDeg / 2)) * k / Math.max(w, hh);
-        f.focusDiopters = lastFocusDiopters;
+        // a focus in made-up units can't size anything: unknown then
+        f.focusDiopters = focusCalibrated ? lastFocusDiopters : Float.NaN;
         f.focalMm = lastFocalMm;
         listener.onFrame(f);
     }

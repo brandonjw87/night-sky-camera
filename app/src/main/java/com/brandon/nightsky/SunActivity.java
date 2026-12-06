@@ -186,7 +186,15 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         cameraBox = ui.column();
         cameraBox.setVisibility(View.GONE);
         col.addView(cameraBox, ui.gap(12));
-        FrameLayout liveBox = new FrameLayout(this);
+        // the picture is 4:3 on its side: three wide, four tall. Measured, not set after a layout: the box starts
+        // hidden, so a size read from it then is 0 and the preview (and the camera, which waits for it) never comes
+        FrameLayout liveBox = new FrameLayout(this) {
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                int w = MeasureSpec.getSize(wSpec);
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(w * 4 / 3, MeasureSpec.EXACTLY));
+            }
+        };
         liveBox.setBackgroundColor(Color.BLACK);
         texture = new TextureView(this);
         liveBox.addView(texture, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -207,17 +215,7 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         sl.setMargins(ui.dp(10), 0, ui.dp(10), ui.dp(8));
         liveBox.addView(status, sl);
-        cameraBox.addView(liveBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
-        final FrameLayout lb = liveBox;
-        liveBox.post(new Runnable() {
-            @Override
-            public void run() {
-                // the picture is 4:3 on its side: three wide, four tall
-                ViewGroup.LayoutParams p = lb.getLayoutParams();
-                p.height = lb.getWidth() * 4 / 3;
-                lb.setLayoutParams(p);
-            }
-        });
+        cameraBox.addView(liveBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         details = ui.text("", 12, DayUi.SUB, false);
         cameraBox.addView(details, ui.gap(6));
         shutter = ui.button("Shoot the Sun", true);
@@ -339,11 +337,18 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         freshPlace();
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     private void startWithPermission() {
         boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         if (!cam) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();

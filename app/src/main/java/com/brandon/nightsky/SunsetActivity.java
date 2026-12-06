@@ -129,6 +129,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
     private long opensAt, bareAt, foundAt;
     private Bitmap shown;
     private Uri saved;
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -207,7 +209,15 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         cameraBox = ui.column();
         cameraBox.setVisibility(View.GONE);
         col.addView(cameraBox, ui.gap(12));
-        FrameLayout liveBox = new FrameLayout(this);
+        // the picture is 4:3 on its side: three wide, four tall. Measured, not set after a layout: the box starts
+        // hidden, so a size read from it then is 0 and the preview (and the camera, which waits for it) never comes
+        FrameLayout liveBox = new FrameLayout(this) {
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                int w = MeasureSpec.getSize(wSpec);
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(w * 4 / 3, MeasureSpec.EXACTLY));
+            }
+        };
         liveBox.setBackgroundColor(Color.BLACK);
         texture = new TextureView(this);
         liveBox.addView(texture, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -228,17 +238,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         sl.setMargins(ui.dp(10), 0, ui.dp(10), ui.dp(8));
         liveBox.addView(status, sl);
-        cameraBox.addView(liveBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
-        final FrameLayout lb = liveBox;
-        liveBox.post(new Runnable() {
-            @Override
-            public void run() {
-                // the picture is 4:3 on its side: three wide, four tall
-                ViewGroup.LayoutParams p = lb.getLayoutParams();
-                p.height = lb.getWidth() * 4 / 3;
-                lb.setLayoutParams(p);
-            }
-        });
+        cameraBox.addView(liveBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         details = ui.text("", 12, DayUi.SUB, false);
         cameraBox.addView(details, ui.gap(6));
         shapeBtn = ui.button("Measure its shape", true);
@@ -396,9 +396,9 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         gate();
     }
 
-    /** Whether the Sun is low enough for the Lab and not yet set (an unknown place counts: the filter rule stands). */
+    /** Whether the Sun is low enough for the Lab and not yet set. Not while its height is unknown: the 5x stays shut. */
     boolean inWindow() {
-        return Double.isNaN(appAlt) || appAlt <= OPEN_DEG && appAlt >= SET_DEG;
+        return !Double.isNaN(appAlt) && appAlt <= OPEN_DEG && appAlt >= SET_DEG;
     }
 
     private void gate() {
@@ -415,8 +415,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         long now = System.currentTimeMillis();
         if (place == null) {
             appAlt = Double.NaN;
-            sunLine.setText("Where you are isn't known yet, so the Lab can't tell how low the Sun is: allow the location, and keep the solar "
-                    + "filter on.");
+            sunLine.setText("Where you are isn't known yet, so the Lab can't tell how low the Sun is. Allow the location: the 5x stays shut "
+                    + "till then.");
             if (camera != null) camera.bareOk = false;
             gate();
             return;
@@ -538,7 +538,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         super.onResume();
         place = Locator.best(this, prefs);
         main.removeCallbacks(ticker);
-        main.post(ticker);
+        // the Sun's height now, not from before the pause, and then every ten seconds
+        ticker.run();
         if (agreed && inWindow() && !(camera != null && camera.tooBright)) startWithPermission();
         freshPlace();
     }
@@ -546,8 +547,14 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
     private void startWithPermission() {
         boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         if (!cam) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+            if (!askedCamera) {
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
+            } else {
+                say("The Sunset Lab needs the camera: allow it in Settings > Apps > Night Sky > Permissions.");
+            }
             return;
         }
         startCamera();
@@ -600,7 +607,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
     }
 
     private void open(SurfaceTexture st) {
-        if (camera != null || isFinishing() || !agreed) return;
+        if (camera != null || isFinishing() || !agreed || !inWindow()) return;
         camera = new MoonCamera(this, this, MoonCamera.SUNSET);
         if (place != null) camera.setSun(SunGeo.view(System.currentTimeMillis(), place.latDeg, place.lonDeg));
         camera.bareOk = !Double.isNaN(appAlt) && appAlt <= BARE_DEG;
@@ -680,9 +687,9 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
             if (scroll != null) scroll.smoothScrollTo(0, 0);
             return;
         }
+        // anything else (another app took the camera, an error mid-watch): shut it, so the clock can put the rules back
+        closeCamera();
         say(why);
-        shapeBtn.setEnabled(false);
-        watchBtn.setEnabled(false);
     }
 
     @Override

@@ -134,6 +134,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     };
     private boolean firedArmed;
     private boolean askedPrecise, askedFix;
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
     private String countdownWords;
     /** The last whole second the countdown beeped at (one beep a second, ten to five). */
     private long beepedAt = -1;
@@ -354,13 +356,16 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         current = this;
         boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (!cam || (!fine && !askedPrecise)) {
-            // the precise place for the Transit Hunter, asked once a visit with the camera (Android wants both location kinds asked together)
+        if (!cam && !askedCamera || !fine && !askedPrecise) {
+            // the precise place for the Transit Hunter, asked once a visit with the camera (Android wants both location kinds asked
+            // together); the camera once a visit too: turned down for good it answers at once, and asking again would loop
             askedPrecise = true;
+            askedCamera = true;
             requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
             return;
         }
+        if (!cam) return;
         startCamera();
         freshPlace();
     }

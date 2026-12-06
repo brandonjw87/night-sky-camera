@@ -190,6 +190,9 @@ public final class HaloActivity extends Activity implements HaloCamera.Listener,
         below.addView(tips, ui.gap(14));
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -200,7 +203,11 @@ public final class HaloActivity extends Activity implements HaloCamera.Listener,
         if (rv != null) sensors.registerListener(this, rv, SensorManager.SENSOR_DELAY_GAME);
         else status.setText("This phone has no rotation sensor: the lines can't be placed.");
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();

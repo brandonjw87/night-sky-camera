@@ -257,6 +257,9 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -267,7 +270,11 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
         Sensor rv = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) : null;
         if (rv != null) sensors.registerListener(this, rv, SensorManager.SENSOR_DELAY_GAME);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();

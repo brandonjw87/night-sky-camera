@@ -72,6 +72,8 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
     Button snap, allChip;
     private HandlerThread work;
     private Handler wh;
+    /** Whether a frame is being measured. */
+    private final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
 
     /** The last measurement, its scale (mm per pixel of the measured square; NaN unknown) and whether that scale is the lens's own. */
     volatile SnowLook.Look look;
@@ -215,13 +217,20 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
         showGuesses();
     }
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     @Override
     protected void onResume() {
         super.onResume();
         place = Locator.best(this, prefs);
         readForecast(true);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();
@@ -348,12 +357,19 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
 
     @Override
     public void onFrame(final HaloCamera.Frame f) {
-        wh.post(new Runnable() {
+        // one at a time: a frame that comes while the last is still being measured is dropped, not queued (each is megabytes)
+        if (!busy.compareAndSet(false, true)) return;
+        boolean posted = wh.post(new Runnable() {
             @Override
             public void run() {
-                check(f);
+                try {
+                    check(f);
+                } finally {
+                    busy.set(false);
+                }
             }
         });
+        if (!posted) busy.set(false);
     }
 
     /** The measuring and the guesses (checker's thread). */
