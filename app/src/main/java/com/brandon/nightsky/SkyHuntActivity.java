@@ -193,6 +193,10 @@ public final class SkyHuntActivity extends Activity {
                 case SHOWERS:
                     w = s.find(c.find) != null ? "On now: point at its radiant" : SHOWER_OFF;
                     break;
+                case METEORS:
+                    // 3.10 Meteor Watch: caught by swiping one in a watch
+                    w = "Swipe one in a Meteor Watch (Sky tab)";
+                    break;
                 case CONSTELLATIONS:
                     w = c.dir == null ? "" : upWords(s, c.dir, now, p, cat, tz);
                     break;

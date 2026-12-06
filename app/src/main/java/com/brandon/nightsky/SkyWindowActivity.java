@@ -682,6 +682,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         ilp.setMargins(dp(12), dp(64), dp(12), dp(150 + Tabs.HEIGHT_DP));
         overlay.addView(inViewBox, ilp);
 
+        // 3.10 Meteor Watch: its chip, panel and tally over the window, and the swipes on it (all in MeteorWatchUi)
+        MeteorWatchUi.attach(this);
+
         applyRed();
         hideBars();
         updatePill();
