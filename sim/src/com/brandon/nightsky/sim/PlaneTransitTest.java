@@ -2,11 +2,15 @@ package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.MoonGeo;
+import com.brandon.nightsky.processing.MoonStack;
 import com.brandon.nightsky.processing.PlaneTransits;
 import com.brandon.nightsky.processing.Planes;
+import com.brandon.nightsky.processing.Progress;
 import com.brandon.nightsky.processing.Refraction;
 import com.brandon.nightsky.processing.Rot;
+import com.brandon.nightsky.processing.SensorSpec;
 import com.brandon.nightsky.processing.SunGeo;
+import com.brandon.nightsky.processing.TransitSilhouette;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -651,15 +655,344 @@ public final class PlaneTransitTest {
                 agree + " of " + looked + ", " + crossings + " crossing here" + worst);
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // 7: the silhouette finder on simulated bursts
+
+    /** The 5x's plate scale (arcseconds a binned pixel, as the research notes have it: the Moon 117 px across). */
+    static final double SCALE = 16.0;
+
+    /**
+     * A flyer drawn in front of the disk: a plane's shape (fuselage, swept wings, tail) {@code spanPx} across its motion
+     * and {@code lengthPx} along it, or a bird's round speck; its middle at (px0, py0) at time 0 against the disk's
+     * middle (px, the disk's own frame) moving (vx, vy) px a second; how opaque (1 black; 0.4 grey and −0.3 lighter for
+     * a plane by day); seen only between tFrom and tTo.
+     */
+    static final class Sil {
+        double spanPx, lengthPx, opacity = 1, px0, py0, vx, vy, tFrom = -1e9, tTo = 1e9;
+        boolean bird;
+
+        double speed() {
+            return Math.hypot(vx, vy);
+        }
+
+        /** When its middle is nearest the disk's middle (s). */
+        double mid() {
+            return -(px0 * vx + py0 * vy) / (vx * vx + vy * vy);
+        }
+
+        boolean inside(double u, double v) {
+            if (bird) return u * u + v * v <= spanPx * spanPx / 4;
+            double L = lengthPx, S = spanPx, av = Math.abs(v);
+            if (Math.abs(u) <= L / 2 && av <= 0.053 * S) return true;
+            if (av <= S / 2) {
+                double f = av / (S / 2), chord = 0.2 * L * (1 - f) + 0.06 * L * f, le = 0.08 * L - 0.45 * L * av / S;
+                if (u <= le && u >= le - chord) return true;
+            }
+            if (av <= 0.17 * S) {
+                double f = av / (0.17 * S), chord = 0.1 * L * (1 - f) + 0.045 * L * f, le = -0.36 * L - 0.55 * L * av / S;
+                if (u <= le && u >= le - chord) return true;
+            }
+            return false;
+        }
+
+        /** How much of the light it takes at (rx, ry) (px from the disk's middle, its frame) at {@code t}, blurred by {@code sigma}. */
+        double at(double rx, double ry, double t, double sigma) {
+            if (t < tFrom || t > tTo) return 0;
+            double cx = px0 + vx * t, cy = py0 + vy * t, reach = 0.6 * Math.max(spanPx, lengthPx) + 3 * sigma + 2;
+            if (Math.abs(rx - cx) > reach || Math.abs(ry - cy) > reach) return 0;
+            double sp = speed(), ux = vx / sp, uy = vy / sp;
+            double s = Math.sqrt(sigma * sigma + 1 / 12.0), sum = 0, wsum = 0;
+            for (int j = -2; j <= 2; j++) {
+                for (int i = -2; i <= 2; i++) {
+                    double wt = Math.exp(-0.32 * (i * i + j * j));
+                    double dx = rx + 0.8 * s * i - cx, dy = ry + 0.8 * s * j - cy;
+                    if (inside(dx * ux + dy * uy, -dx * uy + dy * ux)) sum += wt;
+                    wsum += wt;
+                }
+            }
+            return sum / wsum;
+        }
+    }
+
+    /** A hand-held burst through a frozen crop: the frames, and each one's {Moon's middle in the crop x, y, turn}. */
+    static final class SimBurst {
+        final List<MoonStack.Frame> frames = new ArrayList<MoonStack.Frame>();
+        final List<double[]> where = new ArrayList<double[]>();
+    }
+
+    /**
+     * A burst at 30 frames a second, as {@link MoonshotTest#shoot} has the hand (its wander, tremor and roll, each
+     * frame's blur), {@code shake} times as much, the crop held still (as the plane burst has it), the flyers in front.
+     */
+    static SimBurst shoot(MoonSim sim, int n, int crop, long seed, List<Sil> sils, double shake, double electrons) {
+        Random r = new Random(seed);
+        SimBurst b = new SimBurst();
+        double X = 2040.3, Y = 1530.7, rot = 0;
+        int x0 = 2 * (int) Math.round((X - crop / 2.0) / 2), y0 = 2 * (int) Math.round((Y - crop / 2.0) / 2);
+        int[] cfa = {0, 1, 1, 2};
+        double e0 = sim.electrons;
+        sim.electrons = electrons;
+        for (int i = 0; i < n; i++) {
+            double t = i / 30.0;
+            X += 0.8 / 30 + 0.12 * shake * r.nextGaussian();
+            Y += 0.3 / 30 + 0.12 * shake * r.nextGaussian();
+            double mx = X + shake * (0.35 * Math.sin(2 * Math.PI * 9.1 * t + 0.4) + 0.2 * Math.sin(2 * Math.PI * 11.3 * t + 1.3));
+            double my = Y + shake * (0.3 * Math.sin(2 * Math.PI * 8.7 * t + 2.1) + 0.25 * Math.sin(2 * Math.PI * 12.1 * t));
+            rot += 0.012 * r.nextGaussian();
+            double u = r.nextDouble();
+            double blur = u < 0.6 ? 0.2 + 0.3 * r.nextDouble() : u < 0.9 ? 0.6 + 0.4 * r.nextDouble() : 1.2 + 0.6 * r.nextDouble();
+            double gain = 0.9 * (1 + 0.01 * r.nextGaussian());
+            double a = -rot * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), sb = Math.sqrt(blur * blur + 0.25);
+            short[] raw = new short[crop * crop];
+            for (int j = 0; j < crop; j++) {
+                for (int k = 0; k < crop; k++) {
+                    int XX = x0 + k, YY = y0 + j, c = cfa[(YY & 1) * 2 + (XX & 1)];
+                    double e = sim.light(c, XX, YY, mx, my, rot, blur) * sim.camRgb[c] * sim.electrons * gain;
+                    if (sils != null) {
+                        double dx = XX - mx, dy = YY - my, rx = dx * cs + dy * sn, ry = -dx * sn + dy * cs;
+                        for (Sil s : sils) {
+                            double occ = s.at(rx, ry, t, sb);
+                            if (occ > 0) e *= 1 - s.opacity * occ;
+                        }
+                    }
+                    e += Math.sqrt(Math.max(0, e) + sim.readE * sim.readE) * r.nextGaussian();
+                    long dn = Math.round(e / sim.ePerDn + sim.black);
+                    raw[j * crop + k] = (short) Math.max(0, Math.min(sim.white, dn));
+                }
+            }
+            MoonStack.Frame f = new MoonStack.Frame(raw, crop, crop, x0, y0, (long) (t * 1e9));
+            f.upPa = sim.upPa - rot;
+            b.frames.add(f);
+            b.where.add(new double[]{mx - x0, my - y0, rot});
+        }
+        sim.electrons = e0;
+        return b;
+    }
+
+    /** A plane crossing: {@code dirDeg} its way (degrees counterclockwise from up), passing {@code missPx} from the middle, due at {@code dueS}. */
+    static Sil plane(double spanPx, double lengthPx, double speedPx, double dirDeg, double missPx, double dueS, double opacity) {
+        Sil s = new Sil();
+        s.spanPx = spanPx;
+        s.lengthPx = lengthPx;
+        s.opacity = opacity;
+        double a = Math.toRadians(dirDeg);
+        s.vx = -Math.sin(a) * speedPx;
+        s.vy = -Math.cos(a) * speedPx;
+        // at the moment it's due, its middle is missPx to the side of the disk's
+        double ux = s.vx / speedPx, uy = s.vy / speedPx;
+        double mx = -uy * missPx, my = ux * missPx;
+        s.px0 = mx - s.vx * dueS;
+        s.py0 = my - s.vy * dueS;
+        return s;
+    }
+
+    /** What the prediction would say of a plane, a little off as predictions are. */
+    static TransitSilhouette.Hint hint(Sil s, double rPx, double dirErr, double speedErr, double dueErr) {
+        TransitSilhouette.Hint h = new TransitSilhouette.Hint();
+        h.dirDeg = Math.toDegrees(Math.atan2(-s.vx, -s.vy)) + dirErr;
+        h.speedPx = s.speed() * (1 + speedErr);
+        h.dueS = s.mid() + dueErr;
+        h.sigmaS = 0.8;
+        h.spanPx = s.spanPx;
+        h.lengthPx = s.lengthPx;
+        h.rPx = rPx;
+        return h;
+    }
+
+    /** The truth's way in the reference frame's picture (the hand's roll then turns it). */
+    static double dirIn(Sil s, double rotDeg) {
+        double a = -rotDeg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+        double px = s.vx * ca - s.vy * sa, py = s.vx * sa + s.vy * ca;
+        return MoonGeo.norm360(Math.toDegrees(Math.atan2(-px, -py)));
+    }
+
+    /** One burst through the finder, checked against the truth (null: none should be found as the plane). */
+    static TransitSilhouette.Result burst(String name, MoonSim sim, SensorSpec spec, int n, long seed, double shake, double electrons, Sil truth,
+                                          List<Sil> others, TransitSilhouette.Hint hint, int[] found, int[] tried) {
+        int crop = 2 * (int) Math.round(2.5 * sim.rPx);
+        List<Sil> all = new ArrayList<Sil>();
+        if (truth != null) all.add(truth);
+        if (others != null) all.addAll(others);
+        long c0 = System.nanoTime();
+        SimBurst b = shoot(sim, n, crop, seed, all, shake, electrons);
+        double made = (System.nanoTime() - c0) / 1e9;
+        c0 = System.nanoTime();
+        TransitSilhouette.Source src = TransitSilhouette.source(b.frames, spec);
+        TransitSilhouette.Result res = TransitSilhouette.find(src, hint, Progress.NONE);
+        double secs = (System.nanoTime() - c0) / 1e9;
+        TransitSilhouette.Flyer f = res.plane();
+        System.out.println(String.format(Locale.US, "-- %s: %d frames %dx%d [drawn %.1f s, searched %.1f s]", name, n, crop, crop, made, secs));
+        for (TransitSilhouette.Flyer x : res.flyers) System.out.println("  found " + x);
+        if (truth == null) return res;
+        if (tried != null) tried[0]++;
+        check(name + ": found", f != null, res.flyers.size() + " flyers");
+        if (f == null) {
+            System.out.println("  " + res.log);
+            return res;
+        }
+        if (found != null) found[0]++;
+        double dt = 1 / 30.0, mid = truth.mid(), rot = b.where.get(res.reference)[2];
+        check(name + ": nearest the middle within 2 frames", Math.abs(f.midS - mid) <= 2 * dt,
+                String.format(Locale.US, "%+.0f ms of %.3f s (%.2f frames)", (f.midS - mid) * 1000, mid, (f.midS - mid) / dt));
+        check(name + ": its way within 5°", Math.abs(MoonGeo.norm180(f.dirDeg - dirIn(truth, rot))) <= 5,
+                String.format(Locale.US, "%.2f° off", MoonGeo.norm180(f.dirDeg - dirIn(truth, rot))));
+        check(name + ": its speed within 5%", Math.abs(f.speedPx / truth.speed() - 1) <= 0.05,
+                String.format(Locale.US, "%.0f px/s, truly %.0f", f.speedPx, truth.speed()));
+        check(name + ": its wings' span within 20%", Math.abs(f.spanPx / truth.spanPx - 1) <= 0.2,
+                String.format(Locale.US, "%.1f px, truly %.1f (length %.1f, truly %.1f)", f.spanPx, truth.spanPx, f.lengthPx, truth.lengthPx));
+        check(name + ": " + (truth.opacity < 0 ? "lighter" : "darker") + " than the Moon", f.bright == truth.opacity < 0, "");
+        // the strobe: one silhouette every k frames while its middle is well on the disk
+        int[] count = new int[1];
+        TransitSilhouette.strobe(src, res, f, count);
+        int k = Math.max(1, (int) Math.ceil(truth.lengthPx / (truth.speed() * dt))), want = 0, from = -1;
+        for (int i = 0; i < n; i++) {
+            double t = i * dt, x = truth.px0 + truth.vx * t, y = truth.py0 + truth.vy * t, d = Math.hypot(x, y);
+            if (d > sim.rPx + truth.lengthPx / 2) continue;
+            if (from < 0) from = i;
+            if ((i - from) % k == 0 && d <= sim.rPx - 0.25 * Math.min(truth.spanPx, truth.lengthPx)) want++;
+        }
+        check(name + ": the strobe holds as many as it should (±1)", Math.abs(count[0] - want) <= 1, count[0] + ", want " + want + " (every " + k + " frames)");
+        int[] gif = TransitSilhouette.gifFrames(res, f, 105);
+        double contact = 2 * Math.sqrt(Math.max(0, Math.pow(sim.rPx + truth.lengthPx / 2, 2) - Math.pow(Math.abs(cross(truth)), 2))) / truth.speed();
+        int gifWant = Math.min(105, (int) Math.round((contact + 1) * 30));
+        check(name + ": the GIF from half a second before it touches to half a second after it leaves", Math.abs(gif.length - gifWant) <= 3,
+                gif.length + " frames, want about " + gifWant);
+        return res;
+    }
+
+    /** How far the truth's track passes from the middle (px, signed). */
+    static double cross(Sil s) {
+        double sp = s.speed();
+        return (s.px0 * s.vy - s.py0 * s.vx) / sp;
+    }
+
+    static void silhouettes() {
+        System.out.println("== the silhouette finder on simulated bursts");
+        SensorSpec spec = MoonshotTest.spec();
+        long t = MoonshotTest.find(MoonshotTest.utc(2026, 12, 1, 0, 0), 0.75, 0.97, 25);
+        MoonGeo.View v = MoonGeo.view(t, LAT, LON);
+        long c0 = System.nanoTime();
+        MoonSim moon = new MoonSim(t, LAT, LON, SCALE, v.q - 20, 4);
+        System.out.println(String.format(Locale.US, "  the Moon %.0f%% lit, %.1f px across [%.1f s to draw]", 100 * v.illum, 2 * moon.rPx, (System.nanoTime() - c0) / 1e9));
+        double r = moon.rPx;
+        int[] found = new int[1], tried = new int[1];
+        // a cruising airliner at night: 23 px across, 30 along, 198 px/s (the research notes' worked case at 40° up)
+        Sil a = plane(23, 30, 198, 250, 0.3 * r, 4.0, 1);
+        TransitSilhouette.Result ra = burst("an airliner at night", moon, spec, 240, 11, 1, 1600, a, null, hint(a, r, 4, 0.08, 0.4), found, tried);
+        Sil a2 = plane(23, 30, 198, 70, -0.55 * r, 3.6, 1);
+        burst("another, the other way, by a shakier hand", moon, spec, 240, 12, 2.5, 1600, a2, null, hint(a2, r, -6, -0.12, -0.6), found, tried);
+        // by day: grey, and lighter than the Moon
+        Sil g = plane(30, 34, 160, 130, 0.1 * r, 3.8, 0.4);
+        burst("a grey plane by day", moon, spec, 240, 13, 1, 1600, g, null, hint(g, r, 3, 0.05, 0.3), found, tried);
+        Sil li = plane(26, 31, 230, 300, 0.2 * r, 4.2, -0.3);
+        burst("a sunlit plane lighter than the Moon", moon, spec, 240, 14, 1, 1600, li, null, hint(li, r, -3, 0.1, -0.3), found, tried);
+        // flying straight at the Moon: slow, short along its way
+        Sil s = plane(16, 7, 36, 180, 0.15 * r, 4.5, 1);
+        burst("flying at the Moon (slow and short)", moon, spec, 330, 15, 1, 1600, s, null, hint(s, r, 5, -0.1, 0.5), found, tried);
+        // a faint Moon: a quarter of the light
+        Sil fa = plane(20, 26, 210, 20, -0.25 * r, 3.5, 1);
+        burst("a noisy burst (a quarter of the light)", moon, spec, 240, 16, 1.5, 400, fa, null, hint(fa, r, 2, 0.05, 0.2), found, tried);
+        // coming in to land: bigger than the Moon along its way, 11 px a frame
+        Sil big = plane(54, 175, 331, 95, 0.12 * r, 4.0, 1);
+        burst("a plane coming in to land, longer than the Moon", moon, spec, 240, 17, 1, 1600, big, null, hint(big, r, -4, 0.1, 0.3), found, tried);
+        // the Sun through its filter, with spots
+        long ts = when(SUN, 25, from(), true);
+        SunGeo.View sv = SunGeo.view(ts, LAT, LON);
+        MoonSim sun = SunSim.make(sv, sv.q + 15, SCALE, 4, new double[][]{{12, -25, 1.2, 2.4}, {-8, 18, 0.7, 1.5}, {20, 40, 0.5, 1.0}});
+        Sil su = plane(19, 24, 150, 200, 0.4 * sun.rPx, 4.0, 1);
+        burst("a plane across the Sun", sun, spec, 240, 18, 1, 1600, su, null, hint(su, sun.rPx, 3, 0.06, 0.3), found, tried);
+        check("found in every burst with a plane", found[0] == tried[0], found[0] + " of " + tried[0]);
+
+        // nothing there: the prediction was wrong
+        Sil ghost = plane(23, 30, 198, 250, 0.3 * r, 4.0, 1);
+        TransitSilhouette.Result none = burst("no plane came (the Moon)", moon, spec, 210, 21, 1.5, 1600, null, null, hint(ghost, r, 0, 0, 0), null, null);
+        check("no plane came: nothing found at all", none.flyers.isEmpty(), none.flyers.size() + " flyers");
+        TransitSilhouette.Result noneSun = burst("no plane came (the Sun)", sun, spec, 210, 22, 1.5, 1600, null, null, hint(su, sun.rPx, 0, 0, 0), null, null);
+        check("... nor on the Sun", noneSun.flyers.isEmpty(), noneSun.flyers.size() + " flyers");
+        // a bird: a speck crossing fast the other way for a third of a second
+        Sil bird = new Sil();
+        bird.bird = true;
+        bird.spanPx = 4.5;
+        bird.lengthPx = 4.5;
+        bird.vx = 8 * r;
+        bird.vy = 1.5 * r;
+        bird.px0 = -1.6 * r - bird.vx * 3.0;
+        bird.py0 = -0.4 * r - bird.vy * 3.0;
+        bird.tFrom = 3.0;
+        bird.tTo = 3.3;
+        List<Sil> birds = new ArrayList<Sil>();
+        birds.add(bird);
+        TransitSilhouette.Result rb = burst("a bird instead of the plane", moon, spec, 210, 23, 1, 1600, null, birds, hint(ghost, r, 0, 0, 0), null, null);
+        check("the bird isn't taken for the plane", rb.plane() == null, rb.flyers.size() + " flyers");
+
+        // the photo: the Moonshot's stack of the frames without it, the plane laid on at its middle moment
+        photo(moon, spec, a, 11);
+    }
+
+    /** The stacked photo with the plane laid on: darker where the plane's shape says, the size and place it says. */
+    static void photo(MoonSim moon, SensorSpec spec, Sil a, long seed) {
+        int crop = 2 * (int) Math.round(2.5 * moon.rPx);
+        List<Sil> l = new ArrayList<Sil>();
+        l.add(a);
+        SimBurst b = shoot(moon, 240, crop, seed, l, 1, 1600);
+        TransitSilhouette.Source src = TransitSilhouette.source(b.frames, spec);
+        TransitSilhouette.Result res = TransitSilhouette.find(src, hint(a, moon.rPx, 4, 0.08, 0.4), Progress.NONE);
+        TransitSilhouette.Flyer f = res.plane();
+        if (f == null) {
+            check("the photo's plane found", false, "");
+            return;
+        }
+        List<MoonStack.Frame> clear = new ArrayList<MoonStack.Frame>();
+        List<Integer> index = new ArrayList<Integer>();
+        for (int i = 0; i < b.frames.size(); i++) {
+            double t = i / 30.0;
+            if (t >= f.firstS - 0.3 && t <= f.lastS + 0.3) continue;
+            if (i % 2 == 0) {
+                clear.add(b.frames.get(i));
+                index.add(i);
+            }
+        }
+        MoonStack.Options opt = new MoonStack.Options();
+        opt.expectedRadius = moon.rPx;
+        long c0 = System.nanoTime();
+        MoonStack.Result st = MoonStack.stack(clear, spec, opt, Progress.NONE);
+        float[] before = MoonshotTest.lum(st.r.clone(), st.g.clone(), st.b.clone());
+        TransitSilhouette.overlay(st, index.get(st.reference), res, f);
+        float[] after = MoonshotTest.lum(st.r, st.g, st.b);
+        double secs = (System.nanoTime() - c0) / 1e9;
+        int dark = 0;
+        double sx = 0, sy = 0;
+        for (int k = 0; k < after.length; k++) {
+            if (before[k] > 0.05f && after[k] < 0.5f * before[k]) {
+                dark++;
+                sx += k % st.w;
+                sy += k / st.w;
+            }
+        }
+        double[] p = f.at(f.midS);
+        double wantX = st.cx + st.gridS * (p[0] - res.cx), wantY = st.cy + st.gridS * (p[1] - res.cy);
+        double area = 0.3 * a.spanPx * a.lengthPx * st.gridS * st.gridS;
+        System.out.println(String.format(Locale.US, "  the photo: %d frames stacked, %d px darkened (the plane's shape about %.0f) around %.1f,%.1f (want %.1f,%.1f) [%.1f s]",
+                st.used, dark, area, dark > 0 ? sx / dark : -1, dark > 0 ? sy / dark : -1, wantX, wantY, secs));
+        check("the plane laid on the stacked photo: its size", dark > 0.5 * area && dark < 2 * area, dark + " px");
+        check("... at its place", dark > 0 && Math.hypot(sx / dark - wantX, sy / dark - wantY) < 3,
+                String.format(Locale.US, "%.1f px off", dark > 0 ? Math.hypot(sx / dark - wantX, sy / dark - wantY) : -1));
+    }
+
     public static void main(String[] args) {
-        formulas();
-        onTheLine();
-        lines();
-        walk();
-        trust();
-        errors();
-        lag();
-        naming();
+        // "finder": only the silhouette finder's bursts (they take the longest)
+        boolean finderOnly = args.length > 0 && "finder".equals(args[0]);
+        if (!finderOnly) {
+            formulas();
+            onTheLine();
+            lines();
+            walk();
+            trust();
+            errors();
+            lag();
+            naming();
+        }
+        silhouettes();
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

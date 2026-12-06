@@ -755,7 +755,7 @@ public final class TransitSilhouette {
             if (pass == 2) break;
             // each frame's place: matched against the shape near where the track puts it
             Arrays.fill(wt, 0);
-            int reach = (int) Math.max(2, Math.ceil(0.12 * Math.max(na, nc)));
+            int reach = (int) Math.min(8, Math.max(2, Math.ceil(0.12 * Math.max(na, nc))));
             for (int i : win) {
                 if (pr.cancelled()) throw new CancelledException();
                 rawDiff(src.luma(i), res.warps[i], res, W, D);
@@ -861,54 +861,89 @@ public final class TransitSilhouette {
 
     /**
      * The shape matched against a frame's difference near (px, py), shifting by whole pixels along and across up to
-     * {@code reach}, the best's place to a tenth (a parabola each way): {along, across, weight}, or null if too little of
-     * it was on the disk or it doesn't look like it.
+     * {@code reach} (every other pixel first, with every other pixel of a big shape; then each pixel round the best,
+     * with all of it), the best's place to a tenth (a parabola each way): {along, across, weight}, or null if too little
+     * of it was on the disk or it doesn't look like it.
      */
     static double[] match(float[] D, Result res, float[] shape, int na, int nc, double ux, double uy, double nx, double ny, double px, double py, int reach) {
-        int side = 2 * reach + 1;
-        double[] score = new double[side * side];
+        int W = 2 * na + 1, m = 0;
+        for (float v : shape) if (v != 0) m++;
+        int[] pa = new int[m], pc = new int[m];
+        float[] pv = new float[m];
         double total = 0;
-        for (float v : shape) total += v * v;
+        m = 0;
+        for (int k = 0; k < shape.length; k++) {
+            if (shape[k] == 0) continue;
+            pa[m] = k % W - na;
+            pc[m] = k / W - nc;
+            pv[m] = shape[k];
+            total += shape[k] * shape[k];
+            m++;
+        }
         if (total <= 0) return null;
-        double bestS = -2, bestCover = 0;
-        int bi = -1;
-        for (int sc = -reach; sc <= reach; sc++) {
-            for (int sa = -reach; sa <= reach; sa++) {
-                double st = 0, tt = 0, dd = 0;
-                for (int c = -nc; c <= nc; c += 1) {
-                    for (int a = -na; a <= na; a += 1) {
-                        float v = shape[(c + nc) * (2 * na + 1) + a + na];
-                        if (v == 0) continue;
-                        double x = px + (a + sa) * ux + (c + sc) * nx, y = py + (a + sa) * uy + (c + sc) * ny;
-                        if (!litAt(res, x, y)) continue;
-                        double d = MoonStack.sample(D, res.w, res.h, x, y);
-                        st += v * d;
-                        tt += v * v;
-                        dd += d * d;
+        int step = reach > 4 ? 2 : 1, sub = m > 3000 ? 2 : 1;
+        double[] cover = new double[1];
+        double best = -2;
+        int ba = 0, bc = 0;
+        if (step > 1 || sub > 1) {
+            for (int sc = -reach; sc <= reach; sc += step) {
+                for (int sa = -reach; sa <= reach; sa += step) {
+                    double s = ncc(D, res, pa, pc, pv, m, sub, ux, uy, nx, ny, px + sa * ux + sc * nx, py + sa * uy + sc * ny, cover);
+                    if (s > best) {
+                        best = s;
+                        ba = sa;
+                        bc = sc;
                     }
-                }
-                double s = tt > 0 && dd > 0 ? st / Math.sqrt(tt * dd) : -1;
-                int k = (sc + reach) * side + sa + reach;
-                score[k] = s;
-                if (s > bestS) {
-                    bestS = s;
-                    bi = k;
-                    bestCover = tt / total;
                 }
             }
         }
-        if (bi < 0 || bestS < 0.5 || bestCover < 0.2) return null;
-        int ba = bi % side, bc = bi / side;
+        // each pixel round it (all of them for a small reach), with all of the shape
+        int f = step > 1 || sub > 1 ? 2 : reach, side = 2 * f + 1;
+        double[] score = new double[side * side], cov = new double[side * side];
+        best = -2;
+        int bi = -1;
+        for (int dc = -f; dc <= f; dc++) {
+            for (int da = -f; da <= f; da++) {
+                int sa = ba + da, sc = bc + dc, k = (dc + f) * side + da + f;
+                score[k] = ncc(D, res, pa, pc, pv, m, 1, ux, uy, nx, ny, px + sa * ux + sc * nx, py + sa * uy + sc * ny, cover);
+                cov[k] = cover[0] / total;
+                if (score[k] > best) {
+                    best = score[k];
+                    bi = k;
+                }
+            }
+        }
+        if (bi < 0 || best < 0.5 || cov[bi] < 0.2) return null;
+        int ia = bi % side, ic = bi / side;
         double fa = 0, fc = 0;
-        if (ba > 0 && ba < side - 1) {
+        if (ia > 0 && ia < side - 1) {
             double l = score[bi - 1], r = score[bi + 1], c = score[bi], d = l - 2 * c + r;
             if (d < -1e-9) fa = Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / d));
         }
-        if (bc > 0 && bc < side - 1) {
+        if (ic > 0 && ic < side - 1) {
             double u = score[bi - side], dn = score[bi + side], c = score[bi], d = u - 2 * c + dn;
             if (d < -1e-9) fc = Math.max(-0.5, Math.min(0.5, 0.5 * (u - dn) / d));
         }
-        return new double[]{ba - reach + fa, bc - reach + fc, bestS * bestCover};
+        return new double[]{ba + ia - f + fa, bc + ic - f + fc, best * cov[bi]};
+    }
+
+    /**
+     * The normalised match of the shape's pixels (every {@code sub}-th) with a frame's difference, the shape's middle at
+     * (px, py), over the part on the lit disk; {@code cover[0]}: the shape's energy there.
+     */
+    static double ncc(float[] D, Result res, int[] pa, int[] pc, float[] pv, int m, int sub, double ux, double uy, double nx, double ny,
+                      double px, double py, double[] cover) {
+        double st = 0, tt = 0, dd = 0;
+        for (int k = 0; k < m; k += sub) {
+            double x = px + pa[k] * ux + pc[k] * nx, y = py + pa[k] * uy + pc[k] * ny;
+            if (!litAt(res, x, y)) continue;
+            double d = MoonStack.sample(D, res.w, res.h, x, y), v = pv[k];
+            st += v * d;
+            tt += v * v;
+            dd += d * d;
+        }
+        cover[0] = tt * sub * sub;
+        return tt > 0 && dd > 0 ? st / Math.sqrt(tt * dd) : -1;
     }
 
     /**
