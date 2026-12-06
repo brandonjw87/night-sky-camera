@@ -1372,6 +1372,8 @@ final class MeteorWatchUi implements View.OnTouchListener {
         MeteorWatch.Meteor m = w.add(s, vd);
         askRadiant = vd.otherRadiant;
         save();
+        // "My sky" open beside the swipe: out of the way, so its words show
+        if (panelMode == SKY) closePanel();
         told(m, vd.radiant);
         refresh();
     }
