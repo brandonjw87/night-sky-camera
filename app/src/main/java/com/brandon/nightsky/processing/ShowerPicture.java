@@ -739,11 +739,13 @@ public final class ShowerPicture {
         }
         p.w = width;
         p.scale = width / (box[1] - box[0]);
-        p.skyH = (int) Math.round(p.scale * (box[3] - box[2]));
+        // a strip over the top for the title, with no meteor under it
+        int top = strip(width);
+        p.skyH = (int) Math.round(p.scale * (box[3] - box[2])) + top;
         p.h = p.skyH + band(width);
-        // east on the left: the box's east edge (largest X) at x = 0, its north edge at y = 0
+        // east on the left: the box's east edge (largest X) at x = 0, its north edge just under the title's strip
         p.cx = p.scale * box[1];
-        p.cy = p.scale * box[3];
+        p.cy = p.scale * box[3] + top;
         // the lines
         Fit fi = fit;
         for (int i = 0; i < ms.size(); i++) {
@@ -778,6 +780,10 @@ public final class ShowerPicture {
         if (stars != null) {
             for (int i = 0; i < stars.n && p.names.size() < 16; i++) {
                 if (stars.name[i].isEmpty() || !(stars.vmag[i] <= 1.6 || "Castor".equals(stars.name[i]) || "Pollux".equals(stars.name[i]))) continue;
+                // once each (the catalogue has Castor's two stars)
+                boolean named = false;
+                for (Name o : p.names) named |= o.name.equals(stars.name[i]);
+                if (named) continue;
                 double[] q = p.at(stars.vec(i));
                 if (q == null || !p.onSky(q[0], q[1], -20)) continue;
                 Name nm = new Name();
@@ -823,7 +829,7 @@ public final class ShowerPicture {
      * the arc the cosine of the distance from c goes as R cos(t - phi), so it's within reach for |t - phi| up to
      * acos(cos(reach) / R).
      */
-    static double[][] clip(double[] a, double[] b, double[] c, double reach) {
+    public static double[][] clip(double[] a, double[] b, double[] c, double reach) {
         double len = Astro.sep(a, b);
         double ab = dot(a, b);
         double[] u = {b[0] - ab * a[0], b[1] - ab * a[1], b[2] - ab * a[2]};
@@ -907,7 +913,12 @@ public final class ShowerPicture {
 
     /** The words' band under the sky (px). */
     static int band(int w) {
-        return Math.round(w * 0.14f);
+        return Math.round(w * 0.105f);
+    }
+
+    /** The title's strip over the top of the sky (px). */
+    static int strip(int w) {
+        return Math.round(w * 0.075f);
     }
 
     private static void words(Picture p) {
@@ -938,6 +949,9 @@ public final class ShowerPicture {
         if (f.clear) key.append(" Cross: where your lines meet.");
         if (p.offPicture > 0) {
             key.append(' ').append(p.offPicture == 1 ? "1 meteor was" : p.offPicture + " meteors were").append(" too far across the sky to fit.");
+        }
+        if (night.unplaced > 0) {
+            key.append(' ').append(night.unplaced == 1 ? "1 more meteor" : night.unplaced + " more meteors").append(" couldn't be placed among the stars.");
         }
         p.legend = key.toString();
     }
@@ -1043,16 +1057,17 @@ public final class ShowerPicture {
      * The lines and words over the sky: the constellations' figures and names, the bright stars' names, the first
      * {@code upTo} meteors (in the order they flew; {@code flash}: the one just flown, drawn white, -1 for none), the
      * radiant (the shower's ring; where the lines meet, a cross, once they're all drawn), "Trace them back" when
-     * {@code trace}, the title (and {@code clock} at the top right when not empty) and the words under the sky.
+     * {@code trace}, the title (and {@code clock} at the top right; null: a still picture, with no clock's corner kept)
+     * and the words under the sky.
      */
     public static Drawn paint(Painter g, Picture p, int upTo, int flash, boolean trace, String clock) {
         Drawn d = new Drawn();
         float s = p.w / 2000f;
-        figures(g, p, s);
-        for (Name nm : p.names) {
-            float size = 24 * s;
-            g.text(nm.name, (float) (nm.x + nm.r + 6 * s), (float) (nm.y + size * 0.35f), size, false, 0xB0E3F2FD);
-        }
+        List<Figures.Figure> shown = new ArrayList<Figures.Figure>();
+        List<float[]> figs = figureLines(p, s, shown);
+        Labels words = labels(g, p, s, shown, clock != null);
+        for (float[] f : figs) g.line(f[0], f[1], f[2], f[3], 2f * s, 0x6687A9C8);
+        for (Label l : words.names) g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
         int n = Math.min(upTo, p.lines.size());
         boolean all = n == p.lines.size();
         // traced back: under the meteors, faint and dashed
@@ -1060,7 +1075,8 @@ public final class ShowerPicture {
             for (int i = 0; i < n; i++) {
                 Line l = p.lines.get(i);
                 if (Double.isNaN(l.tx)) continue;
-                dashed(g, l.sx, l.sy, l.tx, l.ty, 2.2f * s, (l.member ? GOLD : GREY) & 0x00FFFFFF | 0x80000000, 16 * s, 10 * s);
+                double[] e = inside(l.sx, l.sy, l.tx, l.ty, p.w, p.skyH);
+                if (e != null) dashed(g, e[0], e[1], e[2], e[3], 2.2f * s, (l.member ? GOLD : GREY) & 0x00FFFFFF | 0x80000000, 16 * s, 10 * s);
                 d.traced++;
             }
         }
@@ -1071,30 +1087,20 @@ public final class ShowerPicture {
             if (l.member) d.members++;
         }
         // the radiant: the shower's ring, and where the lines meet (once they're all drawn)
-        float ry = 0;
-        if (p.listed != null) {
-            double[] q = p.at(p.listed);
-            if (q != null && p.onSky(q[0], q[1], 0)) {
-                float r = 26 * s;
-                g.ring((float) q[0], (float) q[1], r, 3.5f * s, 0xE0FFD54F);
-                g.text(p.shower.member + " radiant", (float) q[0] + r + 8 * s, (float) q[1] - 6 * s, 28 * s, true, GOLD);
-                ry = (float) q[1];
-                d.listedMark = true;
-            }
+        if (words.ring != null) {
+            g.ring(words.ringX, words.ringY, RING * s, 3.5f * s, 0xE0FFD54F);
+            Label l = words.ring;
+            g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
+            d.listedMark = true;
         }
-        if ((all || trace) && !Double.isNaN(p.fitX) && p.onSky(p.fitX, p.fitY, 0)) {
-            float x = (float) p.fitX, y = (float) p.fitY, a = 14 * s;
+        if ((all || trace) && words.cross != null) {
+            float x = words.crossX, y = words.crossY, a = CROSS * s;
             g.line(x - a, y, x + a, y, 3f * s, WHITE);
             g.line(x, y - a, x, y + a, 3f * s, WHITE);
-            if (p.fit.sigmaDeg > 0) {
-                double[] e = p.at(offset(p.fit.radiant, p.fit.sigmaDeg * DEG));
-                if (e != null) {
-                    float rr = (float) Math.hypot(e[0] - p.fitX, e[1] - p.fitY);
-                    if (rr > a * 1.2f) g.ring(x, y, rr, 1.5f * s, 0x90FFFFFF);
-                }
-            }
-            boolean crowded = d.listedMark && Math.abs(y - ry) < 40 * s && Math.abs(x - (float) p.at(p.listed)[0]) < 400 * s;
-            g.text("your meteors' radiant", x + a + 8 * s, y + (crowded ? 36 * s : 10 * s), 26 * s, false, WHITE);
+            float rr = sigmaRing(p);
+            if (rr > a * 1.2f) g.ring(x, y, rr, 1.5f * s, 0x90FFFFFF);
+            Label l = words.cross;
+            g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
             d.fitMark = true;
         }
         // the title, the clock, and the words under the sky
@@ -1110,6 +1116,146 @@ public final class ShowerPicture {
         fit(g, p.verdict, pad, y + 58 * s, 32 * s, false, p.fit.clear ? GOLD : 0xFFE0E0E0, max);
         fit(g, p.legend, pad, y + 106 * s, 25 * s, false, DIM, max);
         return d;
+    }
+
+    /** The shower's ring's radius and the cross's arms (px at 2000 px wide). */
+    static final float RING = 26, CROSS = 14;
+
+    /** The ring round the measured radiant that shows how well it's known (px; 0 if it isn't). */
+    private static float sigmaRing(Picture p) {
+        if (!(p.fit.sigmaDeg > 0) || Double.isNaN(p.fitX)) return 0;
+        double[] e = p.at(offset(p.fit.radiant, p.fit.sigmaDeg * DEG));
+        return e == null ? 0 : (float) Math.hypot(e[0] - p.fitX, e[1] - p.fitY);
+    }
+
+    /** Words over the sky: their baseline's left end, size and colour. */
+    private static final class Label {
+        final String text;
+        final float x, y, size;
+        final boolean bold;
+        final int argb;
+
+        Label(String text, float x, float y, float size, boolean bold, int argb) {
+            this.text = text;
+            this.x = x;
+            this.y = y;
+            this.size = size;
+            this.bold = bold;
+            this.argb = argb;
+        }
+    }
+
+    /**
+     * Where the words over the sky go, each in the first of its places that's free: the radiants' names first (always
+     * shown), then the bright stars', then the constellations' (left out where there's no room). The same in every
+     * frame of the replay, as the cross's place is kept even before it's drawn.
+     */
+    private static final class Labels {
+        final List<float[]> taken = new ArrayList<float[]>();
+        final List<Label> names = new ArrayList<Label>();
+        Label ring, cross;
+        float ringX, ringY, crossX, crossY;
+        private final Painter g;
+        private final Picture p;
+
+        Labels(Painter g, Picture p) {
+            this.g = g;
+            this.p = p;
+        }
+
+        boolean free(float[] b) {
+            if (b[0] < 0 || b[1] < 0 || b[2] > p.w || b[3] > p.skyH) return false;
+            for (float[] t : taken) if (b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) return false;
+            return true;
+        }
+
+        /** Words beside box {@code m}: right, left, below, above, then the corners; the first free place, else (when {@code anyway}) the first. */
+        Label beside(String text, float size, boolean bold, int argb, float[] m, float s, boolean anyway) {
+            float tw = g.width(text, size, bold), cx = (m[0] + m[2]) / 2, cy = (m[1] + m[3]) / 2, gap = 8 * s;
+            float[] xy = {
+                    m[2] + gap, cy + 0.35f * size,
+                    m[0] - gap - tw, cy + 0.35f * size,
+                    cx - tw / 2, m[3] + gap + 0.8f * size,
+                    cx - tw / 2, m[1] - gap - 0.25f * size,
+                    m[2] + gap, m[3] + 0.8f * size,
+                    m[0] - gap - tw, m[3] + 0.8f * size,
+                    m[2] + gap, m[1] - 0.25f * size,
+                    m[0] - gap - tw, m[1] - 0.25f * size};
+            return first(text, size, bold, argb, tw, xy, anyway);
+        }
+
+        Label first(String text, float size, boolean bold, int argb, float tw, float[] xy, boolean anyway) {
+            for (int k = 0; k + 1 < xy.length; k += 2) {
+                float[] b = box(xy[k], xy[k + 1], tw, size);
+                if (!free(b)) continue;
+                taken.add(b);
+                return new Label(text, xy[k], xy[k + 1], size, bold, argb);
+            }
+            if (!anyway) return null;
+            taken.add(box(xy[0], xy[1], tw, size));
+            return new Label(text, xy[0], xy[1], size, bold, argb);
+        }
+
+        static float[] box(float x, float y, float tw, float size) {
+            return new float[]{x - 2, y - 0.8f * size, x + tw + 2, y + 0.25f * size};
+        }
+    }
+
+    private static Labels labels(Painter g, Picture p, float s, List<Figures.Figure> shown, boolean clock) {
+        Labels L = new Labels(g, p);
+        float pad = 34 * s;
+        // the title's corner, and the clock's
+        float tw = g.width(p.title.toUpperCase(Locale.US), 62 * s, true);
+        if (!p.subtitle.isEmpty()) tw = Math.max(tw, g.width(p.subtitle, 32 * s, false));
+        L.taken.add(new float[]{0, 0, pad + tw + 16 * s, pad + 120 * s});
+        if (clock) L.taken.add(new float[]{p.w - pad - g.width("12:59 AM", 50 * s, true) - 16 * s, 0, p.w, pad + 72 * s});
+        // the named stars' dots, so no words cover them
+        for (Name nm : p.names) {
+            float r = (float) nm.r + 3 * s;
+            L.taken.add(new float[]{(float) nm.x - r, (float) nm.y - r, (float) nm.x + r, (float) nm.y + r});
+        }
+        // the radiants' marks, and their names beside them (beside both, when one is inside the other)
+        float[] rm = null, cm = null;
+        if (p.listed != null) {
+            double[] q = p.at(p.listed);
+            if (q != null && p.onSky(q[0], q[1], 0)) {
+                L.ringX = (float) q[0];
+                L.ringY = (float) q[1];
+                float r = RING * s + 4 * s;
+                rm = new float[]{L.ringX - r, L.ringY - r, L.ringX + r, L.ringY + r};
+            }
+        }
+        if (!Double.isNaN(p.fitX) && p.onSky(p.fitX, p.fitY, 0)) {
+            L.crossX = (float) p.fitX;
+            L.crossY = (float) p.fitY;
+            float a = Math.max(CROSS * s, sigmaRing(p)) + 4 * s;
+            cm = new float[]{L.crossX - a, L.crossY - a, L.crossX + a, L.crossY + a};
+        }
+        if (rm != null && cm != null && rm[0] < cm[2] && rm[2] > cm[0] && rm[1] < cm[3] && rm[3] > cm[1]) {
+            float[] u = {Math.min(rm[0], cm[0]), Math.min(rm[1], cm[1]), Math.max(rm[2], cm[2]), Math.max(rm[3], cm[3])};
+            rm = u;
+            cm = u;
+        }
+        if (rm != null) L.taken.add(rm);
+        if (cm != null && cm != rm) L.taken.add(cm);
+        if (rm != null) L.ring = L.beside(p.shower.member + " radiant", 28 * s, true, GOLD, rm, s, true);
+        if (cm != null) L.cross = L.beside("your meteors' radiant", 26 * s, false, WHITE, cm, s, true);
+        // the bright stars' names, then the constellations'
+        for (Name nm : p.names) {
+            float size = 24 * s, r = (float) nm.r + 6 * s;
+            float[] m = {(float) nm.x - r + 4 * s, (float) nm.y - r, (float) nm.x + r - 4 * s, (float) nm.y + r};
+            Label l = L.beside(nm.name, size, false, 0xB0E3F2FD, m, 0.5f * s, false);
+            if (l != null) L.names.add(l);
+        }
+        for (Figures.Figure f : shown) {
+            double[] q = p.at(f.label);
+            if (q == null) continue;
+            String name = BrightStars.constellation(f.abbr).toUpperCase(Locale.US);
+            float size = 22 * s, w = g.width(name, size, false), x = (float) q[0] - w / 2, y = (float) q[1];
+            Label l = L.first(name, size, false, 0x9987A9C8, w, new float[]{x, y, x, y - 1.3f * size, x, y + 1.3f * size}, false);
+            if (l != null) L.names.add(l);
+        }
+        return L;
     }
 
     /** Words at (x, y), shrunk to fit {@code max} px. */
@@ -1149,8 +1295,13 @@ public final class ShowerPicture {
         }
     }
 
-    /** The constellations' figures (each line between two of its stars is a great circle: straight here) and their names. */
-    private static void figures(Painter g, Picture p, float s) {
+    /**
+     * The constellations' figures on the picture: each line between two of its stars (a great circle: straight here),
+     * cut at the picture's reach and at the sky's edges, with a short gap at each star so the stars stand clear of the
+     * lines; the figures with a line on the sky go into {@code shown}.
+     */
+    private static List<float[]> figureLines(Picture p, float s, List<Figures.Figure> shown) {
+        List<float[]> out = new ArrayList<float[]>();
         double reach = REACH_DEG * DEG;
         for (Figures.Figure f : Figures.all()) {
             boolean any = false;
@@ -1160,22 +1311,39 @@ public final class ShowerPicture {
                     if (seg == null) continue;
                     double[] a = p.at(seg[0]), b = p.at(seg[1]);
                     if (a == null || b == null) continue;
-                    if (!p.onSky(a[0], a[1], p.w) && !p.onSky(b[0], b[1], p.w)) continue;
-                    // a short gap at each star, so the stars stand clear of the lines
                     double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), gap = 9 * s;
                     if (len <= 2 * gap) continue;
                     double ux = dx / len, uy = dy / len;
-                    g.line((float) (a[0] + ux * gap), (float) (a[1] + uy * gap), (float) (b[0] - ux * gap), (float) (b[1] - uy * gap), 2f * s, 0x6687A9C8);
+                    double[] e = inside(a[0] + ux * gap, a[1] + uy * gap, b[0] - ux * gap, b[1] - uy * gap, p.w, p.skyH);
+                    if (e == null) continue;
+                    out.add(new float[]{(float) e[0], (float) e[1], (float) e[2], (float) e[3]});
                     any = true;
                 }
             }
-            double[] q = p.at(f.label);
-            if (any && q != null && p.onSky(q[0], q[1], -30 * s)) {
-                String name = BrightStars.constellation(f.abbr).toUpperCase(Locale.US);
-                float size = 22 * s;
-                g.text(name, (float) q[0] - g.width(name, size, false) / 2, (float) q[1], size, false, 0x9987A9C8);
+            if (any) shown.add(f);
+        }
+        return out;
+    }
+
+    /** The part of the line (x0, y0)-(x1, y1) inside the rectangle 0..w, 0..h (Liang and Barsky's cut), or null if none of it is. */
+    static double[] inside(double x0, double y0, double x1, double y1, double w, double h) {
+        double dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1;
+        double[] pp = {-dx, dx, -dy, dy}, qq = {x0, w - x0, y0, h - y0};
+        for (int i = 0; i < 4; i++) {
+            if (pp[i] == 0) {
+                if (qq[i] < 0) return null;
+                continue;
+            }
+            double t = qq[i] / pp[i];
+            if (pp[i] < 0) {
+                if (t > t1) return null;
+                if (t > t0) t0 = t;
+            } else {
+                if (t < t0) return null;
+                if (t < t1) t1 = t;
             }
         }
+        return new double[]{x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy};
     }
 
     /** A direction {@code ang} from v (any way). */

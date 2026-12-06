@@ -191,10 +191,10 @@ public final class ShowerPictureTest {
         ok &= lines(pic, truth, scale);
         ok &= words(pic, truth, fit, gem);
         AwtPainter ap = new AwtPainter(sky, pic.w, pic.h);
-        ShowerPicture.Drawn d = ShowerPicture.paint(ap, pic, pic.lines.size(), -1, false, "");
+        ShowerPicture.Drawn d = ShowerPicture.paint(ap, pic, pic.lines.size(), -1, false, null);
         PhotoVideoTest.writePng(ap.pixels(), pic.w, pic.h, new File(out, "shower.png"));
         AwtPainter tp = new AwtPainter(sky, pic.w, pic.h);
-        ShowerPicture.Drawn dt = ShowerPicture.paint(tp, pic, pic.lines.size(), -1, true, "");
+        ShowerPicture.Drawn dt = ShowerPicture.paint(tp, pic, pic.lines.size(), -1, true, null);
         PhotoVideoTest.writePng(tp.pixels(), pic.w, pic.h, new File(out, "shower_traced.png"));
         ok &= traced(pic, d, dt);
         ok &= replay(night, fit, catalog, out);
@@ -405,12 +405,16 @@ public final class ShowerPictureTest {
             if (cat.vmag[i] > 2.2) continue;
             double[] q = project(p, cat.vec(i));
             if (q == null || q[0] < 30 || q[1] < 200 || q[0] > p.w - 30 || q[1] > p.skyH - 30) continue;
-            // another bright star close by would pull the centroid
+            // another star whose light reaches into the box round this one would pull the centroid (a faint one's dot
+            // reaches 5 px, a bright one's glow 28; one more than 4 magnitudes fainter pulls it too little to matter, and
+            // two a hair apart, as Castor's two stars are, add up in one place)
             boolean crowded = false;
             for (int j = 0; j < cat.n && !crowded; j++) {
-                if (j == i || cat.vmag[j] > 4.5) continue;
+                if (j == i || cat.vmag[j] > 6.5 || cat.vmag[j] - cat.vmag[i] >= 4) continue;
                 double[] o = project(p, cat.vec(j));
-                crowded = o != null && Math.hypot(o[0] - q[0], o[1] - q[1]) < 14;
+                if (o == null) continue;
+                double d = Math.hypot(o[0] - q[0], o[1] - q[1]), reach = (cat.vmag[j] < 2.5 ? 28 : 5) * p.w / 2000.0;
+                crowded = d >= 0.5 && d < 6 + reach;
             }
             if (crowded) continue;
             tried++;
@@ -470,7 +474,7 @@ public final class ShowerPictureTest {
                 along = l.m.flew ? fw : Math.min(fw, bw);
             } else {
                 // the streak finder's ends are good to about two of its cells along the trail (8 px at the stack's scale)
-                double slack = stretch(p, t, 8.0 * 2 / scale * Math.toDegrees(1 / 2875.0) * scale / 2 * DEG);
+                double slack = stretch(p, t, 8.0 * scale / 2875.0);
                 double len = Math.hypot(B[0] - A[0], B[1] - A[1]), u0 = along(A, B, l.x0, l.y0), u1 = along(A, B, l.x1, l.y1);
                 along = Math.max(0, Math.max(Math.max(-Math.min(u0, u1), Math.max(u0, u1) - len) - slack, 0));
             }
@@ -659,7 +663,7 @@ public final class ShowerPictureTest {
         ShowerPicture.Picture p = ShowerPicture.plan(night, fit, catalog, 1400, NY);
         int[] sky = ShowerPicture.sky(p, catalog);
         AwtPainter ap = new AwtPainter(sky, p.w, p.h);
-        ShowerPicture.paint(ap, p, p.lines.size(), -1, true, "");
+        ShowerPicture.paint(ap, p, p.lines.size(), -1, true, null);
         PhotoVideoTest.writePng(ap.pixels(), p.w, p.h, new File(out, "sporadic.png"));
         boolean ok = night.meteors.size() == n && n >= 30 && !fit.clear && p.verdict.startsWith("No clear radiant") && p.shower == null
                 && p.huntCard == null && p.lines.size() == n && p.caption.startsWith(n + " meteors, ") && !p.caption.contains("Geminid");
