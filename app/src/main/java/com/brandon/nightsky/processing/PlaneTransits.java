@@ -121,6 +121,17 @@ public final class PlaneTransits {
     }
 
     /**
+     * How wide a plane's wings look across its motion on the sky (m, side-on): s·sin h / √(1 − cos²h·cos²ψ). The span
+     * projected on the sky leans along the motion when the plane flies at a slant to the line of sight; across the
+     * motion is what sets the strip's touching edge and what the silhouette finder measures. Square-on (ψ 90°) it's
+     * s·sin h, flying straight at the body (ψ 0°) all of s.
+     */
+    public static double across(double spanM, double hPrimeDeg, double psiTrackDeg) {
+        double ch = Math.cos(Math.toRadians(hPrimeDeg)), cp = Math.cos(Math.toRadians(psiTrackDeg));
+        return spanM * Math.sin(Math.toRadians(hPrimeDeg)) / Math.sqrt(Math.max(1e-12, 1 - ch * ch * cp * cp));
+    }
+
+    /**
      * The approach's line (the research notes' "approach line"): a plane on a steady glide slope of {@code slopeDeg}
      * comes down to the runway's threshold, so its centre-line points run on a straight ray from the threshold, the way
      * c − tan(slope)·cot h′·Â (c pointing out along the approach, Â the body's azimuth): {east, north}, a unit vector.
@@ -409,7 +420,7 @@ public final class PlaneTransits {
         public double hDeg, hPrimeDeg, azDeg, psiTrackDeg, psiLineDeg;
         /** The plane's height over here and distance (m), its speed across the sky seen from the line (degrees a second). */
         public double heightM, rangeM, omegaDegS;
-        /** Its projected span and length (radians), and the span over the disk's width; its wingspan and length (m) as used. */
+        /** Its span across its motion and its length along it (radians), and the span over the disk's width; its wingspan and length (m) as used. */
         public double spanRad, lengthRad, spanFrac, spanM, lengthM;
         /** The body's angular radius (radians). */
         public double rhoRad;
@@ -578,7 +589,7 @@ public final class PlaneTransits {
         double[] sz = size(pl);
         s.spanM = sz[0];
         s.lengthM = sz[1];
-        double span = projected(sz[0], a.hp, s.psiTrackDeg, false), len = projected(sz[1], a.hp, s.psiTrackDeg, true);
+        double span = across(sz[0], a.hp, s.psiTrackDeg), len = projected(sz[1], a.hp, s.psiTrackDeg, true);
         s.spanRad = span / a.range;
         s.lengthRad = len / a.range;
         s.spanFrac = s.spanRad / (2 * a.rho);
@@ -773,7 +784,7 @@ public final class PlaneTransits {
 
     /** The plane's distance from its size (m): its wingspan seen side-on over the angle the silhouette spans ({@code spanRad}). */
     public static double rangeFromSize(Pass s, double spanRad) {
-        return spanRad > 0 ? projected(s.spanM, s.hPrimeDeg, s.psiTrackDeg, false) / spanRad : Double.NaN;
+        return spanRad > 0 ? across(s.spanM, s.hPrimeDeg, s.psiTrackDeg) / spanRad : Double.NaN;
     }
 
     /**
