@@ -18,6 +18,9 @@
 #                                    counted and numbered as NOAA does), the bare-Sun stop, a halo caught, Venus found on the 5x,
 #                                    the Sky tab's Sun lock; since 3.8 a plane found on the 5x as it flies, altocumulus and a
 #                                    deep blue sky in the Cloud Collector, the planes in the Sky tab
+#   robo/run.sh Field                the Day tab's field trips (3.9) on a snowy morning: snow crystals measured, named and caught
+#                                    in the Snowflake Catcher, the Earth measured from the Sun's height both ways up in Measure
+#                                    the Earth (a camera tilted in the phone, a low Sun), and their cards on the Day tab
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
@@ -27,7 +30,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window|Day [only]}
+TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window|Day|Field [only]}
 ONLY=${2:-}
 ROBO_HOME=${ROBO_HOME:-$HOME/.cache/nightsky-robo17}
 ANDROID_JAR=${ANDROID_JAR:-/opt/android-jars/android-37.jar}
