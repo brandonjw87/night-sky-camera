@@ -383,7 +383,8 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
     /** A check's results on the screen: the size line and the offer (smoothed). */
     void measured(SnowLook.Look l, List<Snowflakes.Guess> g) {
         if (l == null || !l.found) {
-            sizeLine.setText("No crystal in the ring yet.");
+            // what the measuring says to do: nothing there, out of focus, cut off, too small, on something too bright
+            sizeLine.setText(l == null ? "No crystal in the ring yet." : Snowflakes.lookWords(l, scaleKnown));
             status.setText("Hold the phone about 3 cm over a snowflake, the flake in the ring…");
             offered.clear();
             score.clear();
