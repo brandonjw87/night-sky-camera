@@ -632,7 +632,7 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
         Canvas c = new Canvas(b);
         marks.paint(c, b.getWidth(), b.getHeight(), true);
         final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
-        final String name = picked.isEmpty() ? "Cloud_" + stamp : "Cloud_" + picked.replaceAll("[^A-Za-z]+", "_") + stamp;
+        final String name = picked.isEmpty() ? "Cloud_" + stamp : "Cloud_" + picked.replaceAll("[^A-Za-z]+", "_") + "_" + stamp;
         new Thread(new Runnable() {
             @Override
             public void run() {
