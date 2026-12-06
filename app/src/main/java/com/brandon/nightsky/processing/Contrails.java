@@ -154,6 +154,8 @@ public final class Contrails {
 
     /** Open-Meteo's hourly answer for the levels: the outlook at the hour nearest {@code ms}, or null. */
     public static Outlook fromOpenMeteo(String json, long ms) {
+        // no forecast (offline, nothing saved yet)
+        if (json == null) return null;
         JsonTree.Obj o = JsonTree.object(json);
         JsonTree.Obj h = o.obj("hourly");
         if (h == null) return null;
