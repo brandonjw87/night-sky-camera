@@ -90,6 +90,9 @@ final class MeteorWatchUi implements View.OnTouchListener {
     static final float RED = 0.15f;
     /** A meteor's words stay this long (ms); the tally is looked at again this often (ms). */
     static final long RESULT_MS = 8000, TICK_MS = 15_000L;
+    /** A fireball's press is held at least this long (ms), this near the meteor just swiped (dp): a thumb resting on the glass isn't one. */
+    static final long HOLD_MS = 600;
+    static final float HOLD_DP = 64;
     /** Away from the Sky tab longer than this in a watch: asked whether you were still watching (ms). */
     static final long AWAY_MS = 20 * 60_000L;
     /** A watch left on this long is over (ms). */
@@ -105,7 +108,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
     /** A fireball's colour, a lone meteor's, and one asked about (and Orion's box). */
     static final int FIRE = 0xFFFFAB40, LONE = 0xFFCFD8DC, ASK = 0xFF80DEEA;
     static final String HOW = "Lie back and look up. When a meteor flies, hold the phone up to where it was and swipe along "
-            + "it the way it went, from where it began to where it ended. Brighter than Venus? Press and hold the sky just "
+            + "it the way it went, from where it began to where it ended. Brighter than Venus? Press and hold its line just "
             + "after: a fireball!";
 
     final SkyWindowActivity a;
@@ -131,6 +134,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
     /** A sky reading made here in the last three hours (NaN: none) and when; the forecast's cloud now (NaN: none). */
     double readingLm = Double.NaN, forecastK = Double.NaN;
     long readingMs;
+    boolean extrasRead;
 
     /** The latest meteor told about, its radiant (drawn while its words show) and until when (uptime ms). */
     MeteorWatch.Meteor shown;
@@ -164,8 +168,8 @@ final class MeteorWatchUi implements View.OnTouchListener {
     final float[] trail = new float[512];
     int trailN;
 
-    LinearLayout column, chipRow, counter, result, orion, panel, panelBody, answers;
-    Button chip, bPause, bSky, bEnd, bFire, bYes, bNo;
+    LinearLayout column, chipRow, counter, result, orion, panel, panelBody, answers, extras;
+    Button chip, bPause, bSky, bEnd, bFire, bUndo, bYes, bNo;
     TextView countTitle, countLine, countZhr, resultTitle, resultLine, resultHunt, orionNum, panelTitle;
     SeekBar orionBar;
     ScrollView panelScroll;
@@ -315,12 +319,23 @@ final class MeteorWatchUi implements View.OnTouchListener {
                 if (r != null) r.run();
             }
         });
+        // a swipe that wasn't a meteor (a thumb sliding on the glass) taken back
+        bUndo = chip("Oops, not a meteor", false);
+        bUndo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                undo();
+            }
+        });
+        extras = row();
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        xlp.rightMargin = a.dp(6);
+        extras.addView(bFire, xlp);
+        extras.addView(bUndo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         result.addView(resultTitle);
         result.addView(resultLine, gap(3));
         result.addView(resultHunt, gap(4));
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = a.dp(8);
-        result.addView(bFire, flp);
+        result.addView(extras, gap(8));
         result.addView(answers, gap(8));
         column.addView(result, gap(6));
 
@@ -538,6 +553,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
                 keep();
             }
         }
+        extrasRead = false;
         readExtras();
         main.removeCallbacks(tick);
         main.post(tick);
@@ -584,6 +600,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
     void readExtras() {
         final Locator.Place p = a.place;
         if (p == null) return;
+        extrasRead = true;
         final Context app = a.getApplicationContext();
         final long now = a.now();
         bg(new Runnable() {
@@ -660,6 +677,8 @@ final class MeteorWatchUi implements View.OnTouchListener {
         }
         panelMode = mode;
         panelBody.removeAllViews();
+        // the place came after the screen did: the sky reading and the forecast read now (once)
+        if (!extrasRead && mode != NIGHT) readExtras();
         if (mode == START) {
             panelTitle.setText("Meteor Watch");
             fillStart();
@@ -1218,7 +1237,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
                 trailN = 0;
                 addTrail(downX, downY);
                 main.removeCallbacks(longPress);
-                main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                main.postDelayed(longPress, Math.max(ViewConfiguration.getLongPressTimeout(), HOLD_MS));
                 // a tap stays the window's: a card for what's there
                 return false;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -1312,12 +1331,17 @@ final class MeteorWatchUi implements View.OnTouchListener {
         c.recycle();
     }
 
-    /** Pressed and held still: the meteor swiped in the last minute was a fireball (none: the press is the window's). */
+    /**
+     * Pressed and held still on the meteor swiped in the last minute: it was a fireball. Anywhere else, or later, the
+     * press is the window's.
+     */
     final Runnable longPress = new Runnable() {
         @Override
         public void run() {
             MeteorWatch.Watch w = watch;
             if (!tracking || swiping || w == null || !w.on()) return;
+            MeteorWatch.Meteor last = w.last();
+            if (last == null || !near(last, downX, downY, a.dp(HOLD_DP))) return;
             MeteorWatch.Meteor m = w.fireball(a.now());
             if (m == null) return;
             held = true;
@@ -1326,6 +1350,35 @@ final class MeteorWatchUi implements View.OnTouchListener {
             fireballed(m);
         }
     };
+
+    /** Whether a point of the window is within {@code px} of a meteor as the window draws it now. */
+    boolean near(MeteorWatch.Meteor m, float x, float y, float px) {
+        SkyWindow.View v = a.lastView;
+        Locator.Place p = a.place;
+        if (v == null || p == null) return false;
+        double[] mm = v.fromJ2000(Astro.j2000ToEnu(Astro.jdUtc(a.now() + a.offsetMs), p.latDeg * Astro.DEG, p.lonDeg * Astro.DEG));
+        float[] s = new float[4];
+        if (!ends(v, mm, m.a, m.b, s)) return false;
+        double dx = s[2] - s[0], dy = s[3] - s[1], l2 = dx * dx + dy * dy;
+        double t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / l2)) : 0;
+        return Math.hypot(x - (s[0] + t * dx), y - (s[1] + t * dy)) <= px;
+    }
+
+    /** Taken back: the latest swipe wasn't a meteor. */
+    void undo() {
+        MeteorWatch.Watch w = watch;
+        MeteorWatch.Meteor m = shown;
+        if (w == null || m == null || !w.meteors.remove(m)) {
+            hideResult();
+            return;
+        }
+        shown = null;
+        shownRadiant = null;
+        save();
+        hideResult();
+        refresh();
+        a.window.invalidate();
+    }
 
     void finishSwipe(float x1, float y1) {
         trailN = 0;
@@ -1542,7 +1595,10 @@ final class MeteorWatchUi implements View.OnTouchListener {
         show(resultLine, !line.isEmpty());
         resultHunt.setText(hunt);
         show(resultHunt, !hunt.isEmpty());
+        // a meteor's words: it can be a fireball, or taken back
+        show(extras, fire);
         show(bFire, fire);
+        show(bUndo, fire);
         boolean ask = yes != null;
         this.onYes = onYes;
         this.onNo = onNo;
@@ -1781,12 +1837,27 @@ final class MeteorWatchUi implements View.OnTouchListener {
      * draws the sky as a pinhole camera sees it; cut where it goes behind the phone. An arrowhead at {@code to}.
      */
     void segment(Canvas c, SkyWindow.View v, double[] m, double[] from, double[] to, Paint p, boolean head) {
+        float[] s = seg;
+        if (!ends(v, m, from, to, s)) return;
+        c.drawLine(s[0], s[1], s[2], s[3], p);
+        if (head && s[4] > 0) head(c, s[0], s[1], s[2], s[3], a.dp(11), p);
+    }
+
+    final float[] seg = new float[5];
+
+    /**
+     * The ends on the window of the great circle from {@code from} to {@code to} (J2000), cut where it goes behind the
+     * phone: {x0, y0, x1, y1} and, with room for it, whether its far end is the real one (1) or a cut (0). False if
+     * none of it is in front.
+     */
+    static boolean ends(SkyWindow.View v, double[] m, double[] from, double[] to, float[] out) {
         double ax = m[0] * from[0] + m[1] * from[1] + m[2] * from[2], ay = m[3] * from[0] + m[4] * from[1] + m[5] * from[2],
                 az = m[6] * from[0] + m[7] * from[1] + m[8] * from[2];
         double bx = m[0] * to[0] + m[1] * to[1] + m[2] * to[2], by = m[3] * to[0] + m[4] * to[1] + m[5] * to[2],
                 bz = m[6] * to[0] + m[7] * to[1] + m[8] * to[2];
         final double near = 0.05;
-        if (az < near && bz < near) return;
+        boolean whole = true;
+        if (az < near && bz < near) return false;
         if (az < near) {
             double t = (near - az) / (bz - az);
             ax += t * (bx - ax);
@@ -1797,12 +1868,14 @@ final class MeteorWatchUi implements View.OnTouchListener {
             bx += t * (ax - bx);
             by += t * (ay - by);
             bz = near;
-            head = false;
+            whole = false;
         }
-        float x0 = (float) (v.cx + v.f * ax / az), y0 = (float) (v.cy + v.f * ay / az);
-        float x1 = (float) (v.cx + v.f * bx / bz), y1 = (float) (v.cy + v.f * by / bz);
-        c.drawLine(x0, y0, x1, y1, p);
-        if (head) head(c, x0, y0, x1, y1, a.dp(11), p);
+        out[0] = (float) (v.cx + v.f * ax / az);
+        out[1] = (float) (v.cy + v.f * ay / az);
+        out[2] = (float) (v.cx + v.f * bx / bz);
+        out[3] = (float) (v.cy + v.f * by / bz);
+        if (out.length > 4) out[4] = whole ? 1 : 0;
+        return true;
     }
 
     /** An arrowhead at (x1, y1), pointing the way from (x0, y0). */
