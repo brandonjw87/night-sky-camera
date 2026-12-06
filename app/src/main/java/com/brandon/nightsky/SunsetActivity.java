@@ -839,7 +839,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
 
     /** The shape measured: the photo with its outline, the words, saved, in the diary, and its cards caught. */
     void showShape(MoonStack.Result r, SunsetLook.Result look, MoonLook.Picture p, MoonCamera.Burst b, SunGeo.View v, boolean am, double factor) {
-        resultBox.removeAllViews();
+        clearResult();
         resultBox.setVisibility(View.VISIBLE);
         bringIntoView(resultBox);
         double app = Refraction.trueToApparent(v.alt, factor);
@@ -904,7 +904,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         if (got && look.ratio <= FLAT) ids.add("sunset:flat");
         if (got && rimSeen(look)) ids.add("sunset:greenrim");
         if (got && am && app <= SUNRISE_DEG) ids.add("sunset:sunrise");
-        catches(ids);
+        catches(ids, shown == null ? null : Bitmap.createScaledBitmap(shown, Hunt.SNAP, Hunt.SNAP, true));
         if (live != null) onLive(live);
     }
 
@@ -968,6 +968,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                 GreenFlash.Result g = null;
                 Uri gif = null;
                 File gifFile = null;
+                Bitmap snap = null;
                 try {
                     List<GreenFlash.Sample> s = new ArrayList<GreenFlash.Sample>();
                     int n = b.frames.size();
@@ -978,10 +979,14 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                     }
                     g = GreenFlash.detect(s);
                     android.util.Log.i("NightSky", "green flash: " + g);
+                    // the Sky Hunt card's picture: the last light itself
+                    snap = lastLightSnap(b, g);
                     post(0.55f, "Making the slow-motion GIF");
                     String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(b.startMs));
-                    gifFile = new File(getCacheDir(), "sunset_last.gif");
+                    // a file of its own: the last watch's GIF may still be playing from the one before
+                    gifFile = new File(getCacheDir(), "sunset_" + b.startMs + ".gif");
                     writeGif(b, g, gifFile);
+                    if (jobCancelled) throw new CancelledException();
                     gif = MediaSaver.saveGif(SunsetActivity.this, gifFile, "Sunset_" + stamp + "_last", new Date(b.startMs));
                 } catch (CancelledException e) {
                     fail = "";
@@ -993,22 +998,58 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                 final GreenFlash.Result gg = g;
                 final Uri gu = gif;
                 final File gf = gifFile;
+                final Bitmap sn = snap;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
                         endJob();
-                        if (isFinishing()) return;
-                        if (f != null) {
-                            if (!f.isEmpty()) say(f);
+                        if (isFinishing() || f != null) {
+                            if (sn != null) sn.recycle();
+                            if (f != null && !f.isEmpty() && !isFinishing()) say(f);
                             return;
                         }
-                        showFlash(b, gg, gu, gf, pl, factor);
+                        showFlash(b, gg, gu, gf, pl, factor, sn);
                     }
                 });
             }
         }, "sunset-flash");
         job = th;
         th.start();
+    }
+
+    /** The last light's frame as a Sky Hunt snapshot ({@link Hunt#SNAP} square), or null (off the main thread). */
+    static Bitmap lastLightSnap(MoonCamera.Burst b, GreenFlash.Result g) {
+        int n = b.frames.size();
+        if (n == 0) return null;
+        int k = n - 1;
+        if (g != null && g.lastNs > 0) {
+            for (int i = 0; i < n; i++) {
+                if (b.frames.get(i).tNs == g.lastNs) {
+                    k = i;
+                    break;
+                }
+            }
+        } else if (b.lostFrames > 0 && b.lostFrames < n) {
+            k = n - b.lostFrames - 1;
+        }
+        MoonStack.Frame f = b.frames.get(k);
+        // its own brightness: the last sliver is faint against the whole Sun's
+        int[] cu = MoonLook.closeUp(f.raw, f.w, f.h, f.x0, f.y0, b.spec, Math.max(0.02, peak(f, b.spec)));
+        Bitmap src = Bitmap.createBitmap(cu, Math.max(1, f.w / 2), Math.max(1, f.h / 2), Bitmap.Config.ARGB_8888);
+        Bitmap out = Bitmap.createScaledBitmap(src, Hunt.SNAP, Hunt.SNAP, true);
+        if (out != src) src.recycle();
+        return out;
+    }
+
+    /** Clears the result, stopping a GIF still playing there. */
+    private void clearResult() {
+        for (int i = 0; i < resultBox.getChildCount(); i++) {
+            View c = resultBox.getChildAt(i);
+            if (c instanceof ImageView && ((ImageView) c).getDrawable() instanceof android.graphics.drawable.AnimatedImageDrawable) {
+                ((android.graphics.drawable.AnimatedImageDrawable) ((ImageView) c).getDrawable()).stop();
+            }
+        }
+        resultBox.removeAllViews();
     }
 
     /** The wall-clock moment of the last light (Unix ms): the frame the green flash's reading says, else where the camera lost it. */
@@ -1020,8 +1061,15 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         return lostMs;
     }
 
-    void showFlash(MoonCamera.Burst b, GreenFlash.Result g, Uri gif, File gifFile, Locator.Place pl, double factor) {
-        resultBox.removeAllViews();
+    void showFlash(MoonCamera.Burst b, GreenFlash.Result g, Uri gif, File gifFile, Locator.Place pl, double factor, Bitmap snap) {
+        clearResult();
+        // the earlier watches' GIFs, no longer shown
+        File[] old = getCacheDir().listFiles();
+        if (old != null) {
+            for (File o : old) {
+                if (o.getName().startsWith("sunset_") && o.getName().endsWith(".gif") && !o.equals(gifFile)) o.delete();
+            }
+        }
         resultBox.setVisibility(View.VISIBLE);
         bringIntoView(resultBox);
         boolean set = b.lostFrames > 0 && g != null && g.lastSeen;
@@ -1098,7 +1146,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         List<String> ids = new ArrayList<String>();
         if (set) ids.add("sunset:last");
         if (green) ids.add("sunset:greenflash");
-        catches(ids);
+        catches(ids, snap);
         if (live != null) onLive(live);
     }
 
@@ -1234,11 +1282,13 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         }, "sunset-save").start();
     }
 
-    /** The Sky Hunt cards earned (off the main thread), a chime and a line for the new ones. */
-    private void catches(final List<String> ids) {
-        if (ids.isEmpty()) return;
+    /** The Sky Hunt cards earned (off the main thread), with {@code snap} (theirs to recycle), a chime and a line for the new ones. */
+    private void catches(final List<String> ids, final Bitmap snap) {
+        if (ids.isEmpty()) {
+            if (snap != null) snap.recycle();
+            return;
+        }
         final Context app = getApplicationContext();
-        final Bitmap snap = shown == null ? null : Bitmap.createScaledBitmap(shown, Hunt.SNAP, Hunt.SNAP, true);
         new Thread(new Runnable() {
             @Override
             public void run() {
