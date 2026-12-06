@@ -31,7 +31,8 @@ public final class SkyHunt {
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
-        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
+        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"),
+        METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
         CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes");
 
         public final String title;
@@ -293,6 +294,7 @@ public final class SkyHunt {
             c.find = s.name;
             d.add(c);
         }
+        MeteorWatch.addCards(d); // 3.10 Meteor Watch: the meteors you swiped
         for (String[] dc : DAYTIME) {
             Card c = new Card(dc[0], dc[1], Set.DAY, Integer.parseInt(dc[3]));
             c.about = dc[2];

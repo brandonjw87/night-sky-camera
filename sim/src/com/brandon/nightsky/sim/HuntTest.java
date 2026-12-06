@@ -73,6 +73,7 @@ public final class HuntTest {
             // the Day tab's screens, not the window
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
                     || c.set == SkyHunt.Set.SNOW) continue;
+            if (c.set == SkyHunt.Set.METEORS) continue; // 3.10 Meteor Watch: swiped, not on the window's list
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {
