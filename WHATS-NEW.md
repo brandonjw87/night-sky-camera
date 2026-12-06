@@ -146,7 +146,52 @@ with the phone instead of a stick).
 
 All off the device: nothing in 3.9 has run on a Pixel yet.
 
-TESTED_PLACEHOLDER
+- The test gate on the committed code: **68 of 68** simulator tests passed, the four new ones among them:
+  `SunsetTest` (the air's bending against the almanacs; drawn pictures of the low Sun measured as squashed as the
+  textbook says to within 0.0005, its green rim to within 0.6", and a round Sun drawn at the same height measured
+  round, so the Lab measures and doesn't just repeat the textbook; the green flash in simulated RAW frames: a flash
+  12 times in 12 when the textbook's 10" rim is there, never when it isn't), `SnowTest` (Nakaya's diagram, the
+  forecast's snow, all 13 kinds of crystal drawn on a glove, found, sized within 10% and named), `SkyColourTest`
+  (the sunset colour forecast and the Earth's shadow, 87 checks) and `EarthTest` (60 checks; a perfect measurement
+  at 281 places and times comes out within 0.005% of 40,030 km). After the fixes, the seven tests they touch
+  (`SunsetTest`, `DayTest`, `PlaneTest`, `MoonshotTest`, `EarthshineTest`, `TransitShotTest`, `MoonMapTest`) all
+  passed again on the final code. The six simulated nights were not run: 3.9 doesn't change how a night's photo is
+  made.
+- A second read of the new screens' code (by another Claude, nothing run) found 12 things. 11 are fixed (above),
+  the big one among them: the Sunshot's and the Sunset Lab's 5x could never open. The 12th is left for 3.10: the
+  sunset forecast reads its saved files on the main thread when the Day tab shows (a few milliseconds).
+- A robot phone (a simulated Pixel 10 Pro XL, its compass 9° off as a real one can be):
+  - **The Sunset Lab and the Earth's shadow** (a new robot; the phone is moved round the world so the Sun is where
+    each part needs it): 66 checks, all passed on the final code. With the Sun high the 5x stayed shut and the button
+    said when the Lab opens; at 5° up the bare Sun stopped the 5x within 3 frames; under 3° it metered to Ready. A
+    round Sun drawn on the 5x measured 0.9998 round (rounder than the textbook's 0.939: no rim, no card); the
+    textbook's squashed Sun measured 0.9386 against 0.9387, "a normal evening", green 3.8" above red against the
+    textbook's 4.1". The watch stopped by itself 50 frames after the Sun went behind a bank, timed the last light to
+    the second, set it against the almanac's sunset (17 min 57 s earlier) and read the skyline's height (2.68°, drawn
+    at 2.684°); the GIF was 360 px, 105 frames at a quarter speed, and Share sent it. After sunset the Earth's shadow
+    and the Belt of Venus, drawn where the app predicts them, were both caught, and a plain twilight sky caught
+    nothing. It found four bugs, all fixed: the shape measurement couldn't find a Sun that filled most of the
+    stack's picture, the stack cut off the side of a squashed Sun, the Day tab crashed with no saved forecast, and
+    the Lab talked about a green rim it hadn't seen.
+  - **The Snowflake Catcher and Measure the Earth** (a new robot, on a snowy morning): 63 checks, all passed on the
+    final code. A stellar dendrite drawn 3.01 mm across on a dark glove was measured at 3.06 mm with six arms and
+    offered first; Snap saved it with a millimetre bar a millimetre long; a column was measured, offered and caught;
+    the bare glove and a blurred flake each got the right advice. Measure the Earth found the Sun 0.02 pixels from
+    where it was drawn, took 12 readings each way up and came out at 40,030 km; with the camera sitting 0.4° crooked
+    in the phone, each way alone was 0.6% off and the two averaged 0.00%, and the screen read the tilt as 0.4°. It
+    found two small bugs, both fixed: the Snowflake Catcher never showed its advice when it found no crystal, and a
+    snapped snowflake's (and cloud's) name ran its kind into the date.
+  - **The Day tab** robot: 85 checks, all passed on the final code (the Sunshot, the bare Sun, the halos, Venus, the
+    Plane Spotter, the Cloud Collector, the Sky tab's planes and Sun lock).
+  - **The Sky tab** robot: 116 checks, all passed (before the review's fixes, which don't touch it).
+  - **Every button on the main screens** (before the review's fixes): 41 screens, 1,095 taps, nothing broken; one tap
+    (the 30-minute button) took 504 ms against a 500 ms limit while another robot was compiling beside it (that
+    screen hasn't changed since 3.8, when it passed).
+  - **A whole night** (5 minutes): no problems.
+  - Not run: the Moonshot and Jupiter robots (3.9 only changes when they ask for the camera).
+- Not on the robot: the real camera's preview and capture (the robots hand the app the sensor's frames, which is
+  why they couldn't see the 5x's empty box), real sunsets, snow and skies (only simulated ones), the live forecasts
+  (saved answers in their format), and the sounds.
 
 ## Version 3.8: planes and clouds
 
