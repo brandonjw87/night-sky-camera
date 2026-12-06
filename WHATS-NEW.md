@@ -74,6 +74,19 @@ with the phone instead of a stick).
   clump (15) to a twelve-armed star (150) and a triangular crystal (200); the Earth measured (100) and to 2% (150).
   Five new badges: **Sunset Scientist**, **Twilight Watcher**, **Eratosthenes**, **Snowflake Bentley** (five kinds
   of snowflake: Wilson Bentley photographed 5,000) and **Nakaya's Diagram** (a plate, a column and a star).
+- **Fixed:**
+  - **The Sunshot (since 3.7) couldn't open the 5x**, and nor could the new Sunset Lab: the box for the camera's
+    picture came out 0 pixels tall, so the picture never started and the camera waited for it for ever. A second
+    read of the code found it: the robot phone hands the camera its picture directly, so it never saw this.
+  - The Day tab could crash when no weather forecast had been saved yet (the first time, or offline).
+  - A camera screen whose camera permission was turned down for good asked again and again (the screen flickered):
+    now it asks once a visit and says where to allow it.
+  - The Sunset Lab keeps the 5x shut while it doesn't know where you are (it can't tell how high the Sun is then),
+    and shuts it when anything goes wrong with the camera; its green-flash cards keep a picture of the last light
+    (not the last shape photo), and it only mentions a green rim when the 5x saw one.
+  - Measure the Earth works with the Sun over 70° up (it used to ask for "upright" for ever), and says a high Sun
+    is rougher; the Snowflake Catcher doesn't pile up frames when it's busy, and won't give a size when the lens
+    can't say how far it's focused.
 
 ### Under the hood
 

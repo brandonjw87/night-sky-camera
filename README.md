@@ -1354,4 +1354,10 @@ saved network answer: the Day tab's plane, contrail, cloud and Moon lines; the P
 5x's picture as it flies, the compass put right by it, Snap, another plane and the Sun shut out; the Cloud Collector
 naming simulated altocumulus with the forecast, the pick, the mask and the ten kinds, and a deep blue sky on the
 cyanometer; and the planes in the Sky tab, whose **Spot it** opens the Plane Spotter on the right plane.
+`robo/run.sh Field` (3.9) is a snowy morning at 39° N: snow crystals drawn on a dark glove measured, named and caught in
+the Snowflake Catcher (and what it says with no crystal or a blurred one), and Measure the Earth from the Sun's height
+both ways up, with the camera sitting 0.4° crooked in the phone. `robo/run.sh Sunset` (3.9) moves the phone round the
+world so the Sun is where each part needs it: the Sunset Lab shut while the Sun is high, the bare-Sun stop at 5°, the
+low Sun's shape measured on a round Sun and on the textbook's squashed one, the green-flash watch (the last light's
+time, the almanac's sunset, the skyline's height, the GIF), and then the Earth's shadow and the Belt of Venus caught.
 [robo/README.md](robo/README.md) lists every scenario.
