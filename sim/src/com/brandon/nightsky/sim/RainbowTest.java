@@ -92,7 +92,7 @@ public final class RainbowTest {
         double back1 = RainbowOptics.indexFromRadius(1, 41.5), back2 = RainbowOptics.indexFromRadius(2, 51.3), backG = RainbowOptics.indexFromGap(9.2);
         check("turned round: the index from a radius and from a gap",
                 Math.abs(RainbowOptics.radius(1, back1) - 41.5) < 1e-6 && Math.abs(RainbowOptics.radius(2, back2) - 51.3) < 1e-6
-                        && Math.abs(RainbowOptics.gap(backG) - 9.2) < 1e-6 && Double.isNaN(RainbowOptics.indexFromRadius(1, 20)),
+                        && Math.abs(RainbowOptics.gap(backG) - 9.2) < 1e-6 && Double.isNaN(RainbowOptics.indexFromRadius(1, 70)),
                 f("%.5f, %.5f, %.5f", back1, back2, backG));
     }
 
@@ -100,7 +100,7 @@ public final class RainbowTest {
         System.out.println("== Airy's bow");
         double[][] ref = {{0, 0.3550281}, {-1, 0.5355609}, {-2, 0.2274074}, {-3, -0.3788143}, {-4, -0.0702655}, {-5, 0.3507610}, {-6, -0.3291452},
                 {-7, 0.1842808}, {-7.5, 0.3217757}, {-10, 0.0402412}, {-12, -0.0665552}, {-15, 0.2782175}, {-20, -0.1764061}, {1, 0.1352924},
-                {2, 0.0349241}, {5, 0.00010834}, {6, 9.9477e-6}};
+                {2, 0.0349241}, {5, 1.0834443e-4}, {6, 9.947694e-6}};
         double worst = 0;
         for (double[] r : ref) worst = Math.max(worst, Math.abs(RainbowOptics.ai(r[0]) - r[1]) / Math.max(1e-4, Math.abs(r[1])));
         check("Airy's function against high-precision values (−20 to 6)", worst < 2e-5, f("worst relative %.1e", worst));
@@ -199,8 +199,8 @@ public final class RainbowTest {
         if (r.found) {
             System.out.println(f("     peak %.3f° (drawn %.3f°), radius %.3f ± %.3f (lens %.2f), rms %.3f°, arc %.0f°, centre %.1f° off (tilt %.2f°)",
                     r.peak, shot.peak1, r.rho, r.rhoSigma, r.scaleShift, r.rms, r.arc, r.centreOff, r.centreTiltOff));
-            System.out.println(f("     n %.4f ± %.4f (drawn %.4f), drops %.3f mm (drawn %.3f) spread %.2f, contrast %.3f, colour slope %.4f, width %.2f, chroma %.2f%s",
-                    r.n, r.nSigma, sc.nD, r.aMm, sc.aMm, r.spread, r.contrast, r.colourSlope, r.width, r.chroma, r.fog ? ", FOG" : ""));
+            System.out.println(f("     n %.4f ± %.4f (drawn %.4f), drops %.3f mm ± %.0f%% (drawn %.3f) spread %.2f, contrast %.3f, colour slope %.4f, width %.2f, chroma %.2f%s",
+                    r.n, r.nSigma, sc.nD, r.aMm, 100 * r.aSigma, sc.aMm, r.spread, r.contrast, r.colourSlope, r.width, r.chroma, r.fog ? ", FOG" : ""));
             System.out.println(f("     textbook peak %.3f, rgb %.2f %.2f %.2f (textbook %.2f %.2f %.2f), spread %.2f (textbook %.2f)", r.peakTextbook, r.rgbPeaks[0],
                     r.rgbPeaks[1], r.rgbPeaks[2], r.rgbPeaksTextbook[0], r.rgbPeaksTextbook[1], r.rgbPeaksTextbook[2], r.colourSpread, r.colourSpreadTextbook));
             if (r.stripes > 0) System.out.println(f("     stripes %d, gap %.3f° (textbook %.3f°), drops %.3f mm", r.stripes, r.stripeGap, r.stripeGapTextbook, r.aStripesMm));

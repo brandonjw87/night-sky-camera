@@ -120,8 +120,11 @@ public final class RainbowLook {
         /** The same across the second bow (null without one). */
         public double[] radii2;
         public double[][] data2, model2, textbook2;
-        /** Water's index (yellow light) from the main bow and its uncertainty; the drops' radius (mm) and how much it spreads. */
-        public double n = Double.NaN, nSigma = Double.NaN, aMm = Double.NaN, spread = Double.NaN;
+        /**
+         * Water's index (yellow light) from the main bow and its uncertainty; the drops' radius (mm), its uncertainty (a
+         * share) and how much the sizes spread.
+         */
+        public double n = Double.NaN, nSigma = Double.NaN, aMm = Double.NaN, aSigma = Double.NaN, spread = Double.NaN;
         /** The brightest ring in the light across the bow, yours and the textbook's (the same code). */
         public double peak = Double.NaN, peakTextbook = Double.NaN;
         /** Red's, green's and blue's brightest rings, yours and the textbook's. */
@@ -167,9 +170,10 @@ public final class RainbowLook {
         double heading = Double.isNaN(fr.headingSigma) || fr.headingSigma <= 0 ? HEADING_SIGMA : fr.headingSigma;
         double reach = Math.max(15, 3 * heading);
 
-        // 1. where is it?
+        // 1. where is it? (not in a sky burnt white)
         check(p);
         p.update("Looking for the bow", 0.02f);
+        if (clippedAround(fr, anti, 60000) > 0.5) return refuse(r, "clipped");
         Samples s = samples(fr, 60000);
         Templates t = templates();
         Hit hit = search(s, anti, up, reach, t, p);
@@ -206,7 +210,8 @@ public final class RainbowLook {
             }
             boolean shortArc = rid.size() * 360.0 / SECTORS < SHORT_ARC;
             Cone k = coneFit(points(rg, rid), c, R0, up, shortArc ? elevPrior : Double.NaN, TILT_SIGMA);
-            if (k == null) {
+            if (k == null || Math.abs(k.rho - hit.rho) > 4) {
+                // nothing, or wandered off to some other ring: not the bow that was found
                 cone = null;
                 break;
             }
@@ -309,9 +314,12 @@ public final class RainbowLook {
         r.model = render(fit, fit.n, radii, mi0, mi1);
         r.textbook = render(fit, RainbowOptics.WATER_D, radii, mi0, mi1);
         r.aMm = fit.aMm;
+        r.aSigma = fit.aSigma;
         r.spread = fit.sigma;
         double[] lumT = lum(r.textbook), lumD = lum(r.data);
-        double lo = r.peak - (fog ? 4 : 2.5), hi = r.peak + (fog ? 3 : 2);
+        // wide enough for both bows' rings (salt water's is smaller than the textbook's)
+        double tb = fog ? r.peak : RainbowOptics.radius(1, RainbowOptics.WATER_D) - 0.4;
+        double lo = Math.min(r.peak, tb) - (fog ? 4 : 2.5), hi = Math.max(r.peak, tb) + (fog ? 3 : 2);
         int half = fog ? 4 : 1;
         r.peakTextbook = peakOf(r.radii, lumT, lo, hi, half);
         for (int ch = 0; ch < 3; ch++) {
@@ -333,6 +341,24 @@ public final class RainbowLook {
     static final class Samples {
         float[] x, y, z, lum, rb;
         int n;
+    }
+
+    /** The share of the picture's pixels 36-54° from {@code c} (camera axes) that are burnt white (0 if none are in view). */
+    static double clippedAround(Frame fr, double[] c, int target) {
+        int st = Math.max(1, (int) Math.round(Math.sqrt((double) fr.w * fr.h / target)));
+        double cLo = Math.cos(54 * DEG), cHi = Math.cos(36 * DEG), cx = fr.w / 2.0, cy = fr.h / 2.0;
+        long cl = 0, tot = 0;
+        for (int y = st / 2; y < fr.h; y += st) {
+            double Y = (y + 0.5 - cy) / fr.f;
+            for (int x = st / 2; x < fr.w; x += st) {
+                double X = (x + 0.5 - cx) / fr.f, cs = (X * c[0] + Y * c[1] + c[2]) / Math.sqrt(X * X + Y * Y + 1);
+                if (cs < cLo || cs > cHi) continue;
+                tot++;
+                int px = fr.argb[y * fr.w + x];
+                if (((px >> 16) & 255) >= CLIP || ((px >> 8) & 255) >= CLIP || (px & 255) >= CLIP) cl++;
+            }
+        }
+        return tot == 0 ? 0 : (double) cl / tot;
     }
 
     static Samples samples(Frame fr, int target) {
@@ -1060,6 +1086,8 @@ public final class RainbowLook {
         RainbowOptics.Pattern pat;
         final double[] gain = new double[3], b0 = new double[3], b1 = new double[3];
         double nSigmaStat = Double.NaN;
+        /** The drop size's uncertainty, as a share (NaN: not worked out). */
+        double aSigma = Double.NaN;
         int points;
     }
 
@@ -1235,6 +1263,19 @@ public final class RainbowLook {
                 cp = Math.min(cp, fitAt(pat, b.n + d, radii, prof, j0, j1, x0, null));
             }
             f.nSigmaStat = curvatureSigma(cm, f.chi2, cp, d, f.points - 11);
+            // and the drop size's (a share): the misfit at sizes 12% either side, the index free near its best
+            double ca = Double.POSITIVE_INFINITY, cb = Double.POSITIVE_INFINITY;
+            RainbowOptics.Pattern pa = RainbowOptics.pattern(1, b.a / 1.12, b.sigma), pb = RainbowOptics.pattern(1, b.a * 1.12, b.sigma);
+            for (double n = b.n - 0.0008; n <= b.n + 0.0008 + 1e-12; n += 0.0002) {
+                ca = Math.min(ca, fitAt(pa, n, radii, prof, j0, j1, x0, null));
+                cb = Math.min(cb, fitAt(pb, n, radii, prof, j0, j1, x0, null));
+            }
+            f.aSigma = curvatureSigma(ca, f.chi2, cb, Math.log(1.12), f.points - 11);
+            // the width only tells the size where the waves' spread beats the Sun's disk (drops under about 0.3 mm): past
+            // that the Sun and the colours set the width, and any misfit of the camera's colours shows as size
+            double airy = RainbowOptics.AIRY_FWHM * RainbowOptics.scale(1, b.n, 550, b.a);
+            double floor = 0.1 + 0.25 * sq(2 * RainbowOptics.SUN_DEG / airy);
+            f.aSigma = Double.isNaN(f.aSigma) ? floor : Math.sqrt(f.aSigma * f.aSigma + floor * floor);
         }
         return f;
     }
@@ -1599,7 +1640,8 @@ public final class RainbowLook {
             if (r.stripes > 0 && !Double.isNaN(r.aStripesMm)) w.add(String.format(Locale.US, "Your drops are about %s across: the faint stripe inside "
                     + "the bow is %.1f° from it, and drops that size space it just so (%d stripe%s, light waves adding up and cancelling).", mm(2 * r.aStripesMm),
                     r.stripeGap, r.stripes, r.stripes == 1 ? "" : "s"));
-            else if (!Double.isNaN(r.aMm)) w.add(String.format(Locale.US, "Your drops are about %s across, from how sharp the bow is.", mm(2 * r.aMm)));
+            else if (r.aSigma <= 0.3) w.add(String.format(Locale.US, "Your drops are about %s across, from how sharp the bow is.", mm(2 * r.aMm)));
+            else if (r.aMm >= 0.4) w.add("Your drops are big ones, a millimetre or more across: big drops make a sharp, bright bow.");
             if (r.second) w.add(String.format(Locale.US, "The second bow is %.1f° out (the textbook's: %.1f°), with its colours the other way round: "
                     + "red inside. Its light bounced twice inside each drop.", r.peak2, r.peak2Textbook));
             if (r.second && !Double.isNaN(r.darkVsInside)) w.add(String.format(Locale.US, "Between the bows the sky is %.0f%% darker than inside the "
