@@ -473,6 +473,8 @@ public final class SunsetLook {
             }
         }
         l.bg = quantile(lev, m, 0.5);
+        // a close crop (the stack's) can be mostly Sun, its middle level the Sun's own: the sky is then at its edges
+        l.bg = Math.min(l.bg, edges(S, w, h));
         l.noise = Math.max(1e-6, quantile(dif[0], m, 0.5) * 1.4826 / Math.sqrt(2));
         for (int c = 0; c < 3; c++) l.chNoise[c] = Math.max(1e-6, quantile(dif[c + 1], m, 0.5) * 1.4826 / Math.sqrt(2));
         // the Sun: the brightest 3x3 patch
@@ -854,6 +856,20 @@ public final class SunsetLook {
         double s = 0;
         for (int i = a; i <= b; i++) s += p[i];
         return s / (b - a + 1);
+    }
+
+    /** The middle level of a picture's outermost two rows and columns. */
+    static double edges(float[] S, int w, int h) {
+        float[] e = new float[4 * (w + h)];
+        int m = 0;
+        for (int y = 0; y < h; y++) {
+            boolean row = y < 2 || y >= h - 2;
+            for (int x = 0; x < w; x++) {
+                if (row || x < 2 || x >= w - 2) e[m++] = S[y * w + x];
+                else x = w - 3;
+            }
+        }
+        return quantile(e, m, 0.5);
     }
 
     static double quantile(float[] v, int n, double q) {
