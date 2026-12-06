@@ -809,6 +809,11 @@ public final class PlaneTransitTest {
     /** One burst through the finder, checked against the truth (null: none should be found as the plane). */
     static TransitSilhouette.Result burst(String name, MoonSim sim, SensorSpec spec, int n, long seed, double shake, double electrons, Sil truth,
                                           List<Sil> others, TransitSilhouette.Hint hint, int[] found, int[] tried) {
+        return burst(name, sim, spec, n, seed, shake, electrons, truth, others, hint, found, tried, true);
+    }
+
+    static TransitSilhouette.Result burst(String name, MoonSim sim, SensorSpec spec, int n, long seed, double shake, double electrons, Sil truth,
+                                          List<Sil> others, TransitSilhouette.Hint hint, int[] found, int[] tried, boolean expectWhole) {
         int crop = 2 * (int) Math.round(2.5 * sim.rPx);
         List<Sil> all = new ArrayList<Sil>();
         if (truth != null) all.add(truth);
@@ -838,13 +843,19 @@ public final class PlaneTransitTest {
                 String.format(Locale.US, "%.2f° off", MoonGeo.norm180(f.dirDeg - dirIn(truth, rot))));
         check(name + ": its speed within 5%", Math.abs(f.speedPx / truth.speed() - 1) <= 0.05,
                 String.format(Locale.US, "%.0f px/s, truly %.0f", f.speedPx, truth.speed()));
-        check(name + ": its wings' span within 20%", Math.abs(f.spanPx / truth.spanPx - 1) <= 0.2,
-                String.format(Locale.US, "%.1f px, truly %.1f (length %.1f, truly %.1f)", f.spanPx, truth.spanPx, f.lengthPx, truth.lengthPx));
-        check(name + ": " + (truth.opacity < 0 ? "lighter" : "darker") + " than the Moon", f.bright == truth.opacity < 0, "");
-        // the strobe: one silhouette every k frames while its middle is well on the disk
+        if (expectWhole) {
+            check(name + ": all of it seen, its wings' span within 20%", f.whole && Math.abs(f.spanPx / truth.spanPx - 1) <= 0.2,
+                    String.format(Locale.US, "%.1f px, truly %.1f (length %.1f, truly %.1f)%s", f.spanPx, truth.spanPx, f.lengthPx, truth.lengthPx,
+                            f.whole ? "" : "; said not all seen"));
+        } else {
+            check(name + ": says it wasn't all seen (its size can't be trusted)", !f.whole,
+                    String.format(Locale.US, "%.1f px, truly %.1f", f.spanPx, truth.spanPx));
+        }
+        check(name + ": " + (truth.opacity < 0 ? "lighter" : "darker") + " than the disk", f.bright == truth.opacity < 0, "");
+        // the strobe: one silhouette every k frames (the frames it takes to fly its own length) while its middle is well on the disk
         int[] count = new int[1];
         TransitSilhouette.strobe(src, res, f, count);
-        int k = Math.max(1, (int) Math.ceil(truth.lengthPx / (truth.speed() * dt))), want = 0, from = -1;
+        int k = Math.max(1, (int) Math.ceil(f.lengthPx / (f.speedPx * dt))), want = 0, from = -1;
         for (int i = 0; i < n; i++) {
             double t = i * dt, x = truth.px0 + truth.vx * t, y = truth.py0 + truth.vy * t, d = Math.hypot(x, y);
             if (d > sim.rPx + truth.lengthPx / 2) continue;
@@ -858,6 +869,24 @@ public final class PlaneTransitTest {
         check(name + ": the GIF from half a second before it touches to half a second after it leaves", Math.abs(gif.length - gifWant) <= 3,
                 gif.length + " frames, want about " + gifWant);
         return res;
+    }
+
+    /** Which side of its track (the sign of {@link #plane}'s miss) is towards the lit side ({@code litDeg}, counterclockwise from up). */
+    static double litSide(double dirDeg, double litDeg) {
+        return Math.sin(Math.toRadians(dirDeg - litDeg)) >= 0 ? 1 : -1;
+    }
+
+    /** The truth's shape: {its area (px²), where its area's middle is along its motion from its box's middle (px)}. */
+    static double[] shapeArea(Sil s) {
+        double area = 0, su = 0, step = 0.05;
+        for (double u = -s.lengthPx; u <= s.lengthPx; u += step) {
+            for (double v = -s.spanPx; v <= s.spanPx; v += step) {
+                if (!s.inside(u, v)) continue;
+                area += step * step;
+                su += u * step * step;
+            }
+        }
+        return new double[]{area, area > 0 ? su / area : 0};
     }
 
     /** How far the truth's track passes from the middle (px, signed). */
@@ -875,26 +904,31 @@ public final class PlaneTransitTest {
         MoonSim moon = new MoonSim(t, LAT, LON, SCALE, v.q - 20, 4);
         System.out.println(String.format(Locale.US, "  the Moon %.0f%% lit, %.1f px across [%.1f s to draw]", 100 * v.illum, 2 * moon.rPx, (System.nanoTime() - c0) / 1e9));
         double r = moon.rPx;
+        // the lit side's way in the picture (degrees counterclockwise from up): the planes whose size is checked pass on it
+        double lit = v.chi - moon.upPa;
         int[] found = new int[1], tried = new int[1];
         // a cruising airliner at night: 23 px across, 30 along, 198 px/s (the research notes' worked case at 40° up)
-        Sil a = plane(23, 30, 198, 250, 0.3 * r, 4.0, 1);
-        TransitSilhouette.Result ra = burst("an airliner at night", moon, spec, 240, 11, 1, 1600, a, null, hint(a, r, 4, 0.08, 0.4), found, tried);
-        Sil a2 = plane(23, 30, 198, 70, -0.55 * r, 3.6, 1);
+        Sil a = plane(23, 30, 198, 250, 0.3 * r * litSide(250, lit), 4.0, 1);
+        burst("an airliner at night", moon, spec, 240, 11, 1, 1600, a, null, hint(a, r, 4, 0.08, 0.4), found, tried);
+        Sil a2 = plane(23, 30, 198, 70, 0.45 * r * litSide(70, lit), 3.6, 1);
         burst("another, the other way, by a shakier hand", moon, spec, 240, 12, 2.5, 1600, a2, null, hint(a2, r, -6, -0.12, -0.6), found, tried);
         // by day: grey, and lighter than the Moon
-        Sil g = plane(30, 34, 160, 130, 0.1 * r, 3.8, 0.4);
+        Sil g = plane(30, 34, 160, 130, 0.1 * r * litSide(130, lit), 3.8, 0.4);
         burst("a grey plane by day", moon, spec, 240, 13, 1, 1600, g, null, hint(g, r, 3, 0.05, 0.3), found, tried);
-        Sil li = plane(26, 31, 230, 300, 0.2 * r, 4.2, -0.3);
+        Sil li = plane(26, 31, 230, 300, 0.2 * r * litSide(300, lit), 4.2, -0.3);
         burst("a sunlit plane lighter than the Moon", moon, spec, 240, 14, 1, 1600, li, null, hint(li, r, -3, 0.1, -0.3), found, tried);
-        // flying straight at the Moon: slow, short along its way
-        Sil s = plane(16, 7, 36, 180, 0.15 * r, 4.5, 1);
+        // flying straight at the Moon: slow, short along its way, its wings seen edge-on a pixel thin
+        Sil s = plane(16, 7, 36, 180, 0.15 * r * litSide(180, lit), 4.5, 1);
         burst("flying at the Moon (slow and short)", moon, spec, 330, 15, 1, 1600, s, null, hint(s, r, 5, -0.1, 0.5), found, tried);
         // a faint Moon: a quarter of the light
-        Sil fa = plane(20, 26, 210, 20, -0.25 * r, 3.5, 1);
+        Sil fa = plane(20, 26, 210, 20, 0.25 * r * litSide(20, lit), 3.5, 1);
         burst("a noisy burst (a quarter of the light)", moon, spec, 240, 16, 1.5, 400, fa, null, hint(fa, r, 2, 0.05, 0.2), found, tried);
         // coming in to land: bigger than the Moon along its way, 11 px a frame
-        Sil big = plane(54, 175, 331, 95, 0.12 * r, 4.0, 1);
+        Sil big = plane(54, 175, 331, 95, 0.12 * r * litSide(95, lit), 4.0, 1);
         burst("a plane coming in to land, longer than the Moon", moon, spec, 240, 17, 1, 1600, big, null, hint(big, r, -4, 0.1, 0.3), found, tried);
+        // grazing the edge: a wing off the disk, so its size can't be told
+        Sil gr = plane(23, 30, 198, 160, 0.86 * r * litSide(160, lit), 3.9, 1);
+        burst("grazing the edge (a wing off the disk)", moon, spec, 240, 19, 1, 1600, gr, null, hint(gr, r, 3, 0.05, 0.2), found, tried, false);
         // the Sun through its filter, with spots
         long ts = when(SUN, 25, from(), true);
         SunGeo.View sv = SunGeo.view(ts, LAT, LON);
@@ -969,12 +1003,13 @@ public final class PlaneTransitTest {
                 sy += k / st.w;
             }
         }
-        double[] p = f.at(f.midS);
-        double wantX = st.cx + st.gridS * (p[0] - res.cx), wantY = st.cy + st.gridS * (p[1] - res.cy);
-        double area = 0.3 * a.spanPx * a.lengthPx * st.gridS * st.gridS;
-        System.out.println(String.format(Locale.US, "  the photo: %d frames stacked, %d px darkened (the plane's shape about %.0f) around %.1f,%.1f (want %.1f,%.1f) [%.1f s]",
+        // where its shape's area is: its box's middle, then back along its way (the swept wings and the tail are behind it)
+        double[] sa = shapeArea(a), p = f.at(f.midS);
+        double wantX = st.cx + st.gridS * (p[0] + sa[1] * f.ux - res.cx), wantY = st.cy + st.gridS * (p[1] + sa[1] * f.uy - res.cy);
+        double area = sa[0] * st.gridS * st.gridS;
+        System.out.println(String.format(Locale.US, "  the photo: %d frames stacked, %d px darkened (the plane's shape %.0f) around %.1f,%.1f (want %.1f,%.1f) [%.1f s]",
                 st.used, dark, area, dark > 0 ? sx / dark : -1, dark > 0 ? sy / dark : -1, wantX, wantY, secs));
-        check("the plane laid on the stacked photo: its size", dark > 0.5 * area && dark < 2 * area, dark + " px");
+        check("the plane laid on the stacked photo: its size", dark > 0.6 * area && dark < 1.5 * area, dark + " px");
         check("... at its place", dark > 0 && Math.hypot(sx / dark - wantX, sy / dark - wantY) < 3,
                 String.format(Locale.US, "%.1f px off", dark > 0 ? Math.hypot(sx / dark - wantX, sy / dark - wantY) : -1));
     }

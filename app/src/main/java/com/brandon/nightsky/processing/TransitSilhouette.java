@@ -45,6 +45,8 @@ public final class TransitSilhouette {
     static final int MAX_SPOTS = 6;
     /** A flyer found freely moves this fast (the disk's radii a second): a bird near by can be very fast. */
     static final double[] FREE_SPEED = {0.2, 40};
+    /** The shape's length is measured where it's past this share of its strongest, its span past this. */
+    static final double LENGTH_LEVEL = 0.33, SPAN_LEVEL = 0.15;
     /** Along a track, the share of the frames with its place well on the disk that must show it. */
     static final double MIN_SHARE = 0.6;
     /** Frames apart that pairs of candidates are taken from for the tracks to try. */
@@ -119,6 +121,8 @@ public final class TransitSilhouette {
         public boolean predicted;
         /** Lighter than the disk (a sunlit plane by day) rather than darker. */
         public boolean bright;
+        /** All of it was seen against the lit disk (not a wing over the Moon's dark side or off its edge): its size can be trusted. */
+        public boolean whole;
         /** Its track on the reference frame: where its middle was at the first frame (px) and how fast it went (px a second). */
         public double x0, y0, vx, vy;
         /** Which way it went (degrees counterclockwise from the picture's up) and how fast (px a second). */
@@ -145,9 +149,9 @@ public final class TransitSilhouette {
 
         @Override
         public String toString() {
-            return String.format(Locale.US, "%s%s flyer in %d frames, nearest the middle at %.3f s (%.1f px off), %.0f px/s towards %.1f°, %.1f x %.1f px, %.0f%% %s",
-                    predicted ? "the predicted" : "a mystery", "", frames.length, midS, missPx, speedPx, dirDeg, spanPx, lengthPx, 100 * depth,
-                    bright ? "lighter" : "darker");
+            return String.format(Locale.US, "%s flyer in %d frames, nearest the middle at %.3f s (%.1f px off), %.0f px/s towards %.1f°, %.1f x %.1f px%s, %.0f%% %s",
+                    predicted ? "the predicted" : "a mystery", frames.length, midS, missPx, speedPx, dirDeg, spanPx, lengthPx, whole ? "" : " (not all seen)",
+                    100 * depth, bright ? "lighter" : "darker");
         }
     }
 
@@ -615,9 +619,12 @@ public final class TransitSilhouette {
             }
         }
         if (best == null || bestN < MIN_FRAMES) return null;
-        // least squares on its own spots (those cut off by the edge count less), and again
+        // least squares on its own spots (those cut off by the edge count less), and again; a plane longer than the
+        // disk is cut off in every frame, and what shows of it moves slower than it does: its speed is the hypothesis's
         for (int pass = 0; pass < 3; pass++) {
-            if (!fit(best)) return null;
+            int whole = 0;
+            for (Spot s : best.spots) if (!s.clipped) whole++;
+            if (!fit(best, whole < 3)) return null;
             collect(best, byFrame, res);
             if (best.spots.size() < MIN_FRAMES) return null;
         }
@@ -678,8 +685,21 @@ public final class TransitSilhouette {
         return tr.rms;
     }
 
-    /** Least squares of the track on its spots: x and y each straight in time. */
-    static boolean fit(Track tr) {
+    /** Least squares of the track on its spots: x and y each straight in time ({@code keepV}: its speed kept, only its place). */
+    static boolean fit(Track tr, boolean keepV) {
+        if (keepV) {
+            double sw = 0, sx = 0, sy = 0;
+            for (Spot s : tr.spots) {
+                double wt = s.clipped ? 0.15 : 1;
+                sw += wt;
+                sx += wt * (s.x - tr.vx * s.t);
+                sy += wt * (s.y - tr.vy * s.t);
+            }
+            if (sw <= 0) return false;
+            tr.x0 = sx / sw;
+            tr.y0 = sy / sw;
+            return true;
+        }
         double sw = 0, st = 0, stt = 0, sx = 0, sxt = 0, sy = 0, syt = 0;
         for (Spot s : tr.spots) {
             double wt = s.clipped ? 0.15 : 1;
@@ -722,6 +742,7 @@ public final class TransitSilhouette {
         double x0 = tr.x0, y0 = tr.y0, vx = tr.vx, vy = tr.vy;
         float[] W = new float[w * h], D = new float[w * h];
         float[] shape = null;
+        int[] seen = null;
         double[][] at = new double[res.t.length][];
         double[] wt = new double[res.t.length];
         int[] frames = null;
@@ -750,6 +771,7 @@ public final class TransitSilhouette {
                 }
             }
             shape = new float[sum.length];
+            seen = cnt;
             for (int k = 0; k < sum.length; k++) shape[k] = cnt[k] >= 2 ? sum[k] / cnt[k] : 0;
             if (tr.bright) for (int k = 0; k < shape.length; k++) shape[k] = -shape[k];
             if (pass == 2) break;
@@ -792,16 +814,20 @@ public final class TransitSilhouette {
             y0 = (sy - vy * st) / sw;
         }
         if (shape == null) return null;
-        // its size: the shape past a third of its strongest, the part joined to its middle
+        // its size: its length where the shape is past a third of its strongest (the body, long and solid), its span
+        // where it's past a seventh (the wings are thin: seen from behind, a pixel or less, and the blur greys them)
         double peak = 0;
         for (float v : shape) peak = Math.max(peak, v);
         if (peak <= MIN_D * 0.5) return null;
-        double[] ext = extents(shape, na, nc, 0.33 * peak);
-        if (ext == null) return null;
+        double[] ext = extents(shape, na, nc, LENGTH_LEVEL * peak), wide = extents(shape, na, nc, SPAN_LEVEL * peak);
+        if (ext == null || wide == null) return null;
+        ext[2] = wide[2];
+        ext[3] = wide[3];
         Flyer f = new Flyer();
         f.predicted = predicted;
         f.bright = tr.bright;
         f.depth = peak;
+        f.whole = whole(shape, seen, na, nc, SPAN_LEVEL * peak);
         // the middle: the shape's box's middle
         double ca = 0.5 * (ext[0] + ext[1]), cc = 0.5 * (ext[2] + ext[3]);
         f.x0 = x0 + ca * ux + cc * nx;
@@ -839,6 +865,48 @@ public final class TransitSilhouette {
         }
         if (f.frames.length < MIN_FRAMES) return null;
         return f;
+    }
+
+    /**
+     * Whether all of the shape was seen: none of it (past {@code thr}, joined to its strongest pixel near the middle)
+     * borders a place never on the lit disk (a wing over the Moon's dark side or off its edge) or the box's edge.
+     */
+    static boolean whole(float[] shape, int[] seen, int na, int nc, double thr) {
+        int W = 2 * na + 1, H = 2 * nc + 1;
+        int seed = -1;
+        float best = 0;
+        for (int c = -nc / 2; c <= nc / 2; c++) {
+            for (int a = -na / 2; a <= na / 2; a++) {
+                int k = (c + nc) * W + a + na;
+                if (shape[k] > best) {
+                    best = shape[k];
+                    seed = k;
+                }
+            }
+        }
+        if (seed < 0 || seen == null) return false;
+        boolean[] in = new boolean[W * H];
+        int[] queue = new int[W * H];
+        int qh = 0, qt = 0;
+        queue[qt++] = seed;
+        in[seed] = true;
+        while (qh < qt) {
+            int k = queue[qh++];
+            int a = k % W, c = k / W;
+            for (int dc = -1; dc <= 1; dc++) {
+                for (int da = -1; da <= 1; da++) {
+                    int aa = a + da, cc = c + dc;
+                    if (aa < 0 || cc < 0 || aa >= W || cc >= H) return false;
+                    int kk = cc * W + aa;
+                    if (seen[kk] < 2) return false;
+                    if (!in[kk] && shape[kk] >= thr) {
+                        in[kk] = true;
+                        queue[qt++] = kk;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     /** The frames a track's shape (half-size {@code reach}) can touch the lit disk in. */
