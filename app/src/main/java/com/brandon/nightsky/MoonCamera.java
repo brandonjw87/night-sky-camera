@@ -835,7 +835,7 @@ final class MoonCamera {
             // the Sunset Lab's watch (3.9): every frame is kept, the last five seconds of them, where the Sun was last
             // seen once it's lost (the last sliver is too thin to find); a second and a half lost, and it has set
             if (lost >= 5) {
-                if (burst.lostFrames == 0) burst.lostMs = System.currentTimeMillis();
+                if (burst.lostFrames == 0) burst.lostMs = wallMs();
                 burst.lostFrames++;
             } else {
                 burst.lostFrames = 0;
@@ -1255,6 +1255,14 @@ final class MoonCamera {
                 if (!closed) listener.onLive(l);
             }
         });
+    }
+
+    /**
+     * The wall clock (Unix ms), read here only: the robots' stand-in camera gives the real one, as Robolectric's own
+     * clock in the class it stands in for starts in 1970 and moves only when the test moves it.
+     */
+    long wallMs() {
+        return System.currentTimeMillis();
     }
 
     private void problem(final String why) {

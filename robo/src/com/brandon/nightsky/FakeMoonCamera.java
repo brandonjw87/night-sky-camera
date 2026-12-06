@@ -25,6 +25,12 @@ public class FakeMoonCamera {
     static volatile MoonCamera opened;
     static volatile int opens;
 
+    /** The real wall clock: Robolectric's, inside the class this stands in for, is its fake one from 1970. */
+    @Implementation
+    protected long wallMs() {
+        return System.currentTimeMillis();
+    }
+
     @Implementation
     protected String open(SurfaceTexture st) {
         CameraManager cm = (CameraManager) RuntimeEnvironment.getApplication().getSystemService(Context.CAMERA_SERVICE);
