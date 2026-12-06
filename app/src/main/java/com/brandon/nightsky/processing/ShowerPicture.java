@@ -926,7 +926,8 @@ public final class ShowerPicture {
         List<MeteorLog.Meteor> ms = night.meteors;
         p.title = p.shower != null ? "The " + p.shower.name : "The night's meteors";
         p.subtitle = night.startMs > 0 ? "Night of " + date(night.startMs - 12 * 3600_000L, p.zone) : "";
-        p.caption = caption(ms, p.shower, p.zone);
+        // the shower's count only when some of the meteors were put down to it (the lines may meet at its radiant without)
+        p.caption = caption(ms, p.members > 0 ? p.shower : null, p.zone);
         Fit f = p.fit;
         int n = ms.size();
         if (f.usable < MIN_LINES) {
@@ -943,7 +944,7 @@ public final class ShowerPicture {
             p.verdict = "Your meteors point back to one spot, in " + con + ": " + f.lines + " of the " + n + " lines meet there.";
         }
         StringBuilder key = new StringBuilder();
-        if (p.shower != null) key.append("Gold: ").append(p.shower.name).append(". Grey: other meteors.");
+        if (p.shower != null && p.members > 0) key.append("Gold: ").append(p.shower.name).append(". Grey: other meteors.");
         else key.append("Each line is a meteor, where it crossed the stars.");
         if (p.listed != null) key.append(" Ring: the ").append(p.shower.member).append(" radiant.");
         if (f.clear) key.append(" Cross: where your lines meet.");
