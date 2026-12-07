@@ -147,6 +147,20 @@ public final class SunGeo {
         return v;
     }
 
+    /** Carrington's frame (3.10): its turn against the stars, 360° in 25.38 days (degrees a day). */
+    public static final double CARRINGTON_RATE = 360 / 25.38;
+
+    /**
+     * The Earth's own motion as the Sun's turn sees it (3.10, the Sun's spin; degrees a day, at a TT Julian date). The
+     * Earth goes round the Sun the same way the Sun turns, so a spot has to turn a little more than once to face us again:
+     * the Earth's 0.986° a day round its orbit, laid onto the Sun's tipped equator ({@code cos 7.25° / cos² B0}) and
+     * quicker in January, when the Earth is nearest the Sun and fastest: 0.948 in early July to 1.018 in February. Worked
+     * out from Meeus 29 itself, as Carrington's turn less how fast the disk's middle moves through his frame over a day.
+     */
+    public static double earthRate(double jdTt) {
+        return CARRINGTON_RATE + MoonGeo.norm180(physical(jdTt + 0.5)[2] - physical(jdTt - 0.5)[2]);
+    }
+
     /** How fast the Sun's surface turns at a latitude, against the stars (degrees a day; the sunspots' rate). */
     public static double siderealRate(double latDeg) {
         double s = Math.sin(latDeg * DEG);
