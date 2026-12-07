@@ -145,7 +145,7 @@ spin** (its turning measured from sunspots, as Galileo did), **star-hop tours** 
     the Sky Window's own Sky Hunt banner showed (which happens while you hold the phone up to swipe); they now move
     under it.
   - **The shower picture** (29 checks), **the Day tab** (86, with the new Rainbow Lab button), **the Sky Window and
-    Sky Hunt** (116, with Family Hunt's chip), **the Sunset Lab** (66) and **the field trips** (63): all passed.
+    Sky Hunt** (116, with Family Hunt in), **the Sunset Lab** (66) and **the field trips** (63): all passed.
   - **Every button on the main screens:** 40 screens, 1,093 taps, nothing broken. **A whole night** (5 minutes): no
     problems.
   - Not run: the Moonshot and Jupiter robots (3.10 doesn't touch them).
