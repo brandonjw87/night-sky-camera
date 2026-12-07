@@ -96,8 +96,8 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
     /** {@link PlaneTransits#MOON} or {@link PlaneTransits#SUN}. */
     int body = PlaneTransits.MOON;
     Locator.Place place;
-    /** The place when the plane was chosen (for the walker's card). */
-    private Locator.Place placeAtArm;
+    /** The place when the plane was chosen (for the walker's card: walked from there to its line). */
+    private Locator.Place placeAtChoice;
     private LocationManager lm;
     private LocationListener gps;
     private boolean gpsOn, askedFix;
@@ -342,7 +342,6 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                     armed = true;
                     fired = false;
                     beepedAt = -1;
-                    placeAtArm = place;
                 }
                 showChosen();
                 tick();
@@ -692,7 +691,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             say("The " + body() + " slipped out of the picture: only " + b.frames.size() + " frames. Brace the phone against something and try the next one.");
             return;
         }
-        double walked = walked(placeAtArm, place);
+        double walked = walked(placeAtChoice, place);
         boolean inside = due != null && due.inside();
         // the planes that were due: their last passes worked out (each has left the list once it crossed)
         List<PlaneTransits.Pass> around = new ArrayList<PlaneTransits.Pass>(lastPass.values());
@@ -889,6 +888,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             if (b != null) {
                 chosen = b;
                 chosenHex = b.plane.hex;
+                placeAtChoice = place;
             }
         }
         boolean up = up(body);
@@ -950,7 +950,10 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                 @Override
                 public void onClick(View v) {
                     if (fired) return;
-                    if (chosen == null || !s.plane.hex.equalsIgnoreCase(chosen.plane.hex)) armed = false;
+                    if (chosen == null || !s.plane.hex.equalsIgnoreCase(chosen.plane.hex)) {
+                        armed = false;
+                        placeAtChoice = place;
+                    }
                     chosen = s;
                     chosenHex = s.plane.hex;
                     showPasses();
@@ -1275,7 +1278,9 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             }
         });
         // the networks' lag, learned from a well-timed catch of the plane chosen
-        if (p != null && timed && !Double.isNaN(p.rawEarlyS) && Math.abs(p.rawEarlyS) < 5 && network != null) learnLag(network, p.rawEarlyS);
+        String net = p != null && p.pass.plane != null ? networkOf.get(p.pass.plane.hex.toLowerCase(Locale.US)) : null;
+        if (net == null) net = network;
+        if (p != null && timed && !Double.isNaN(p.rawEarlyS) && Math.abs(p.rawEarlyS) < 5 && net != null) learnLag(net, p.rawEarlyS);
         catches(k.cards(walkedM, inside, sunspot), strobe, app);
     }
 
