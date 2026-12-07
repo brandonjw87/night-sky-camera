@@ -15,13 +15,13 @@ import java.util.TimeZone;
  * recognised by where it is on the Sun itself: the same latitude and Carrington longitude (the Sun's own map, which
  * turns with it).
  * <p>
- * Version 2 (3.10, the Sun's spin) keeps what measuring the Sun's turn needs: each day's disk in the photo, its up
+ * Version 2 (3.11, the Sun's spin) keeps what measuring the Sun's turn needs: each day's disk in the photo, its up
  * (after NOAA's regions put it right) and the Sun's own tilt and turn then (P, B0, L0), how high the Sun was, and its
  * spin frame (the Sun north-up, the same size every day, for the movie); and for each group, how near the disk's middle
  * it was (mu), its area, its spots, how long it is east to west, and its leading part's place (its dark pixels within
  * {@link #LEAD_DEG} of its west end: when a group's trailing spots die, its middle jumps west, but its leader keeps
  * going steadily; worked out from the pixels, as two spots that run together near the edge are still one patch with
- * a west end). A diary written before 3.10 is read as it is, the new numbers missing (NaN).
+ * a west end). A diary written before 3.11 is read as it is, the new numbers missing (NaN).
  */
 public final class SunDiary {
     private SunDiary() {}
@@ -31,10 +31,10 @@ public final class SunDiary {
     /** A group come back round is this near where one was (degrees of latitude and of Carrington longitude). */
     static final double BACK_LAT = 6, BACK_LON = 15;
     /**
-     * Where each number is in a group's {@link Entry#regions} line (3.10): NOAA's number (0: none), latitude and
-     * Carrington longitude (degrees) as before 3.10, then mu, the area (millionths of the hemisphere), the spots, the
+     * Where each number is in a group's {@link Entry#regions} line (3.11): NOAA's number (0: none), latitude and
+     * Carrington longitude (degrees) as before 3.11, then mu, the area (millionths of the hemisphere), the spots, the
      * east-west length of its dark pixels (degrees) and its leading part's latitude and Carrington longitude. Lines from
-     * before 3.10 have the first three only: read them with {@link #get}.
+     * before 3.11 have the first three only: read them with {@link #get}.
      */
     public static final int NUM = 0, LAT = 1, LON = 2, MU = 3, MSH = 4, SPOTS = 5, EXTENT = 6, LEAD_LAT = 7, LEAD_LON = 8, FIELDS = 9;
     /** A group's leading part: its dark pixels this near its west end (degrees on the Sun: about a big spot's width). */
@@ -48,21 +48,21 @@ public final class SunDiary {
         public int count, groups, spots, noaa = -1;
         /** The biggest group's size (Earths' disks). */
         public double biggestEarths;
-        /** Its groups: {NOAA's number (0: none), latitude, Carrington longitude, and since 3.10 the rest of {@link #FIELDS}}. */
+        /** Its groups: {NOAA's number (0: none), latitude, Carrington longitude, and since 3.11 the rest of {@link #FIELDS}}. */
         public final List<double[]> regions = new ArrayList<double[]>();
         /** The labelled photo in the gallery ("" if it wasn't saved). */
         public String photo = "";
-        /** 3.10: the disk in the stacked photo (px; NaN in a diary from before). */
+        /** 3.11: the disk in the stacked photo (px; NaN in a diary from before). */
         public double cx = Double.NaN, cy = Double.NaN, r = Double.NaN;
-        /** 3.10: the photo's up (a position angle, degrees, as NOAA's regions put it right) and that correction (NaN: none made). */
+        /** 3.11: the photo's up (a position angle, degrees, as NOAA's regions put it right) and that correction (NaN: none made). */
         public double upPa = Double.NaN, turnDeg = Double.NaN;
-        /** 3.10: the Sun's P, B0 and L0 at the photo (degrees), and how high it was (NaN: not known). */
+        /** 3.11: the Sun's P, B0 and L0 at the photo (degrees), and how high it was (NaN: not known). */
         public double p = Double.NaN, b0 = Double.NaN, l0 = Double.NaN, alt = Double.NaN;
-        /** 3.10: the day's spin frame's file name in the app's sunspin folder ("" if none). */
+        /** 3.11: the day's spin frame's file name in the app's sunspin folder ("" if none). */
         public String spin = "";
     }
 
-    /** A number of a group's line, NaN when the line hasn't got it (a diary from before 3.10). */
+    /** A number of a group's line, NaN when the line hasn't got it (a diary from before 3.11). */
     public static double get(double[] g, int k) {
         return g != null && k >= 0 && k < g.length ? g[k] : Double.NaN;
     }
@@ -93,7 +93,7 @@ public final class SunDiary {
         return e;
     }
 
-    /** A group's line (3.10: all of {@link #FIELDS}; no places on the Sun without {@code v}). */
+    /** A group's line (3.11: all of {@link #FIELDS}; no places on the Sun without {@code v}). */
     static double[] line(SunSpots.Group g, SunSpots.Result sp, SunGeo.View v) {
         double[] out = new double[FIELDS];
         out[NUM] = g.region != null ? g.region.number : 0;
@@ -213,8 +213,8 @@ public final class SunDiary {
     // kept as JSON
 
     /**
-     * The diary as JSON: version 2 since 3.10. Each group is a line of numbers joined by colons, "4302:-14.0:212.3" before
-     * 3.10 and the rest of {@link #FIELDS} after them since (-999 where a number isn't known).
+     * The diary as JSON: version 2 since 3.11. Each group is a line of numbers joined by colons, "4302:-14.0:212.3" before
+     * 3.11 and the rest of {@link #FIELDS} after them since (-999 where a number isn't known).
      */
     public static String toJson(List<Entry> d) {
         Json j = new Json().obj();
@@ -265,7 +265,7 @@ public final class SunDiary {
                 e.photo = x.str("photo", "");
                 for (String g : x.str("regions", "").split(";")) {
                     String[] f = g.split(":");
-                    // a line from before 3.10 has three numbers; one from since, nine
+                    // a line from before 3.11 has three numbers; one from since, nine
                     if (f.length != 3 && f.length != FIELDS) continue;
                     try {
                         double[] line = new double[f.length];
@@ -279,7 +279,7 @@ public final class SunDiary {
                         // a damaged group is left out
                     }
                 }
-                // 3.10's numbers (absent from a diary written before: NaN)
+                // 3.11's numbers (absent from a diary written before: NaN)
                 e.cx = x.num("cx", Double.NaN);
                 e.cy = x.num("cy", Double.NaN);
                 e.r = x.num("r", Double.NaN);

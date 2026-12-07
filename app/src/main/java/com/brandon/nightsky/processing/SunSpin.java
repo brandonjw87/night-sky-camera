@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * The Sun's spin (3.10): Galileo's sunspot experiment of 1612-13, done with the phone. Galileo traced the Sun's image
+ * The Sun's spin (3.11): Galileo's sunspot experiment of 1612-13, done with the phone. Galileo traced the Sun's image
  * on paper every clear day for five weeks and saw the spots ride across it, slow down and squeeze thin near the edge,
  * and come back: the Sun turns, "in about one lunar month", and the spots are on its face, not little moons going round
  * it. The sunspot diary ({@link SunDiary}) keeps each day's groups where they are on the Sun's own map (latitude and
@@ -405,7 +405,7 @@ public final class SunSpin {
         return all;
     }
 
-    /** {P, B0, L0} of a day: as kept (3.10's diary) or worked out from its moment (an older one). */
+    /** {P, B0, L0} of a day: as kept (3.11's diary) or worked out from its moment (an older one). */
     static double[] sunOf(SunDiary.Entry e) {
         if (!Double.isNaN(e.l0) && !Double.isNaN(e.b0)) return new double[]{e.p, e.b0, e.l0};
         return SunGeo.physical(Astro.jdTt(Astro.jdUtc(e.ms)));

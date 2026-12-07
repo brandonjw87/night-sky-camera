@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Sun spinning (3.10): a movie of the Sun turning, made from your own Sunshots. Each Sunshot keeps a spin frame:
+ * The Sun spinning (3.11): a movie of the Sun turning, made from your own Sunshots. Each Sunshot keeps a spin frame:
  * the stacked Sun redrawn {@link #SIDE} px square with the Sun's own north up and its west on the right (the way its
  * turn carries the spots), its middle in the same place and its radius {@link #R} px every day (the Sun looks 3% bigger
  * in January than in July, as the Earth is nearer it; and the phone was held at a different turn each day). Its

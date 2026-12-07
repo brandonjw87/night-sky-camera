@@ -60,6 +60,8 @@ public final class DayActivity extends Activity {
     private TextView sunNow, sunLines, sunshotLine, haloLine, venusLine, huntLine, dateLine, planeLine, contrailLine, cloudLine, moonLine;
     /** The Sunset Lab's, the Snowflake Catcher's and Measure the Earth's lines (3.9). */
     private TextView sunsetLine, sunsetColourLine, snowLine, earthLine;
+    /** The Rainbow Lab's line (3.10). */
+    private TextView rainbowLine;
     private SunPathView pathView;
     private Button venusFind, venusShoot, moonFind;
     /** The tab bar (for the robots). */
@@ -208,6 +210,26 @@ public final class DayActivity extends Activity {
         });
         halo.addView(hunt, ui.gap(10));
         col.addView(halo, ui.gap(14));
+
+        // the Rainbow Lab (3.10)
+        LinearLayout bow = ui.card();
+        bow.addView(ui.kicker("RAINBOW LAB", DayUi.SKY));
+        bow.addView(ui.text("Make a rainbow and measure it", 21, DayUi.INK, true), ui.gap(4));
+        bow.addView(ui.text("Stand with the Sun at your back and spray a hose's mist. The wide camera finds the bow, measures how big it is and "
+                + "reads its colours, and works out from them how much water bends light and how big your drops are, each beside the "
+                + "textbook's.", 14, DayUi.SUB, false), ui.gap(4));
+        rainbowLine = ui.text("", 15, DayUi.INK, false);
+        bow.addView(rainbowLine, ui.gap(8));
+        Button bowLab = ui.button("Open the Rainbow Lab", true);
+        bowLab.setTag("day:rainbowlab");
+        bowLab.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, RainbowActivity.class));
+            }
+        });
+        bow.addView(bowLab, ui.gap(10));
+        col.addView(bow, ui.gap(14));
 
         // the Plane Spotter (3.8)
         LinearLayout plane = ui.card();
@@ -529,6 +551,7 @@ public final class DayActivity extends Activity {
             sunsetLine.setText(sunsetWords(place.latDeg, place.lonDeg, now, tz));
             earthLine.setText(earthWords(Eratosthenes.advice(place.latDeg, place.lonDeg, now, tz), tz));
         }
+        rainbowLine.setText(RainbowActivity.dayWords(this, place, now, tz)); // the Rainbow Lab (3.10)
         huntWords();
         if (sunshotLine.getText().length() == 0) sunshotWords(SolarReport.kept(this));
     }
@@ -664,7 +687,7 @@ public final class DayActivity extends Activity {
         String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d. Sunsets and twilight: %d of %d. Snow crystals: %d of %d.",
                 planes, SkyHunt.PLANE_CARDS.length, clouds, SkyHunt.CLOUD_CARDS.length, sunsets, SkyHunt.SUNSET_CARDS.length, snow,
                 SkyHunt.SNOW_CARDS.length);
-        // the Sun's spin (3.10)
+        // the Sun's spin (3.11)
         int spin = 0;
         for (String[] c : SkyHunt.SPIN_CARDS) if (h.has(c[0])) spin++;
         more += String.format(Locale.US, " The Sun's spin: %d of %d.", spin, SkyHunt.SPIN_CARDS.length);

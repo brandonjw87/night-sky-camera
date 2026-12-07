@@ -32,11 +32,19 @@ final class Hunt {
     private Hunt() {}
 
     static SkyHunt load(Context c) {
-        return SkyHunt.fromJson(prefs(c).getString(KEY, ""));
+        return load(c, Hunters.active(c)); // Family Hunt (3.10): the album of whoever's hunting
+    }
+
+    /** Family Hunt (3.10): a hunter's album (hunter 1's is the one kept under "hunt" since 3.4). */
+    static SkyHunt load(Context c, int hunter) {
+        SkyHunt h = SkyHunt.fromJson(prefs(c).getString(com.brandon.nightsky.processing.Family.albumKey(hunter), ""));
+        h.hunter = hunter;
+        return h;
     }
 
     static void save(Context c, SkyHunt h) {
-        prefs(c).edit().putString(KEY, h.toJson()).apply();
+        // Family Hunt (3.10): under its own hunter's key, whoever's hunting now
+        prefs(c).edit().putString(com.brandon.nightsky.processing.Family.albumKey(h.hunter), h.toJson()).apply();
     }
 
     private static SharedPreferences prefs(Context c) {
@@ -115,6 +123,7 @@ final class Hunt {
                 }
             }
             save(c, h);
+            Hunters.afterCatch(c, h, o); // Family Hunt (3.10): the family's goal, met maybe
             return o;
         }
     }
@@ -131,8 +140,13 @@ final class Hunt {
 
     /** Keeps a snapshot for a card; its file name, or "" if it couldn't be written. */
     static String keepSnap(Context c, String id, Bitmap b) {
+        return keepSnap(c, Hunters.active(c), id, b); // Family Hunt (3.10): in the hunter's own folder
+    }
+
+    /** Family Hunt (3.10): a snapshot kept in a hunter's folder ("2/con_ori.jpg"; hunter 1's in the hunt folder itself, as always). */
+    static String keepSnap(Context c, int hunter, String id, Bitmap b) {
         if (b == null) return "";
-        String name = snapName(id);
+        String name = com.brandon.nightsky.processing.Family.snapFolder(hunter) + snapName(id);
         File f = snapFile(c, name);
         //noinspection ResultOfMethodCallIgnored
         f.getParentFile().mkdirs();

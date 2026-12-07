@@ -46,7 +46,7 @@ public final class SunSim {
     }
 
     /**
-     * The same Sun drawn straight onto a {@code w} x {@code h} grid (3.10, the Sun's spin: as the stack would give it,
+     * The same Sun drawn straight onto a {@code w} x {@code h} grid (3.11, the Sun's spin: as the stack would give it,
      * without the camera): its middle at ({@code cx}, {@code cy}) in pixel indices, {@code rPx} in radius, each pixel the
      * mean of {@code os} x {@code os} samples. {r, g, b}.
      */
@@ -76,7 +76,7 @@ public final class SunSim {
         return out;
     }
 
-    /** The disk's light at a point (3.10: shared by both drawings): limb darkening in each colour, and the spots. */
+    /** The disk's light at a point (3.11: shared by both drawings): limb darkening in each colour, and the spots. */
     static final class Shader {
         final double phi, bb;
         final double[][] spots, sv;

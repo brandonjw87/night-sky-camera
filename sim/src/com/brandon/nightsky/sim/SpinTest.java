@@ -28,8 +28,8 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * The Sun's spin (3.10) checked. The sums first: the Earth's share of the turn against Meeus, Howard, Gilman and
- * Gilman's law against its table; NOAA's real AR 4579 of November 2026 read from a diary written before 3.10 (its
+ * The Sun's spin (3.11) checked. The sums first: the Earth's share of the turn against Meeus, Howard, Gilman and
+ * Gilman's law against its table; NOAA's real AR 4579 of November 2026 read from a diary written before 3.11 (its
  * period, the glitch of 21 November left out, the words, when it comes back round); the trap, AR 4581, whose middle
  * jumped west as its trailing spots died; the research note's Monte Carlo of two photos and of a whole passage, run
  * through the app's own fits; a season's diary of twelve groups for Carrington's curve.
@@ -127,7 +127,7 @@ public final class SpinTest {
     static final int[] AR4579_AREA = {20, 170, 180, 250, 240, 180, 160, 160, 130, 130, 130, 60, 60};
 
     static void ar4579() {
-        System.out.println("== AR 4579, November 2026 (NOAA's places), in a diary written before 3.10");
+        System.out.println("== AR 4579, November 2026 (NOAA's places), in a diary written before 3.11");
         StringBuilder js = new StringBuilder("{\"v\":1,\"days\":[");
         double worst = 0;
         for (int k = 0; k < 13; k++) {
@@ -135,14 +135,14 @@ public final class SpinTest {
             double L = MoonGeo.norm360(sun(ms)[2] + AR4579_CMD[k]);
             worst = Math.max(worst, Math.abs(MoonGeo.norm180(L - AR4579_L[k])));
             if (k > 0) js.append(',');
-            // as the diary wrote it before 3.10: three numbers a group
+            // as the diary wrote it before 3.11: three numbers a group
             js.append(String.format(Locale.US, "{\"day\":\"%s\",\"ms\":%d,\"count\":12,\"groups\":1,\"spots\":2,\"noaa\":%d,\"big\":%.1f,"
                     + "\"regions\":\"4579:%.1f:%.1f\",\"photo\":\"\"}", SunDiary.day(ms, NY), ms, 60 + k, SunGeo.earths(AR4579_AREA[k]), (double) AR4579_LAT[k], L));
         }
         js.append("]}");
         check("the Sun's map as the research note's: each day's Carrington longitude within 0.15°", worst < 0.15, String.format(Locale.US, "%.2f° at most", worst));
         List<SunDiary.Entry> d = SunDiary.fromJson(js.toString());
-        check("the old diary read: 13 days, three numbers a group, 3.10's numbers unknown", d.size() == 13 && d.get(0).regions.get(0).length == 3
+        check("the old diary read: 13 days, three numbers a group, 3.11's numbers unknown", d.size() == 13 && d.get(0).regions.get(0).length == 3
                 && Double.isNaN(d.get(0).l0) && Double.isNaN(SunDiary.get(d.get(0).regions.get(0), SunDiary.MU)), d.size() + " days");
         SunSpin.Report r = SunSpin.report(d);
         SunSpin.Track k = r.track("AR 4579");
@@ -198,7 +198,7 @@ public final class SpinTest {
             e.l0 = ph[2];
             boolean dro = k < 6;
             double cmd = MoonGeo.norm180(AR4581_L[k] - e.l0);
-            // 3.10's diary: mu, the area, the spots, the length; no leading spot known
+            // 3.11's diary: mu, the area, the spots, the length; no leading spot known
             e.regions.add(new double[]{4581, -7, AR4581_L[k], mu(-7, cmd, e.b0), dro ? 90 : 50, dro ? 6 : 1, dro ? 7 : 1.5, Double.NaN, Double.NaN});
             e.count = dro ? 16 : 11;
             e.groups = 1;

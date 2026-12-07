@@ -51,7 +51,9 @@ final class HuntArt {
                 return "sunset";
             case SNOW:
                 return "snowflake";
-            // the Sun's spin (3.10)
+            case RAINBOW:
+                return "bow"; // the Rainbow Lab (3.10)
+            // the Sun's spin (3.11)
             case SPIN:
                 return "spin";
             default:
@@ -348,6 +350,10 @@ final class HuntArt {
             beak.lineTo(cx, cy + r * 0.65f);
             beak.close();
             cv.drawPath(beak, p);
+        } else if ("team".equals(shape)) {
+            // Family Hunt (3.10), the Sky Team and the family's patches: a big star and a small one, side by side
+            cv.drawPath(star(cx - r * 0.28f, cy + r * 0.12f, r * 0.68f, 5), p);
+            cv.drawPath(star(cx + r * 0.55f, cy - r * 0.3f, r * 0.42f, 5), p);
         } else if ("sun".equals(shape)) {
             // the Sun (3.7): a disk and eight rays
             cv.drawCircle(cx, cy, r * 0.46f, p);
@@ -450,7 +456,7 @@ final class HuntArt {
             cv.drawPath(in, p);
             p.setColor(col);
         } else if ("spin".equals(shape)) {
-            // the Sun's spin (3.10): the disk with two spots, and an arrow round it the way it turns
+            // the Sun's spin (3.11): the disk with two spots, and an arrow round it the way it turns
             float dr = r * 0.62f;
             cv.drawCircle(cx, cy, dr, p);
             p.setColor(bg);
@@ -480,6 +486,37 @@ final class HuntArt {
             f.cubicTo(cx + r * 0.2f, cy - r * 0.5f, cx, cy - r * 0.8f, cx, cy - r);
             f.close();
             cv.drawPath(f, p);
+        } else if ("drop".equals(shape)) {
+            // a raindrop and Descartes's ray through it (the Rainbow Lab, 3.10): in, bounced once inside, out
+            float dr = r * 0.62f, dy = cy + r * 0.2f;
+            Path dp = new Path();
+            dp.addCircle(cx, dy, dr, Path.Direction.CW);
+            dp.moveTo(cx - dr * 0.72f, dy - dr * 0.69f);
+            dp.lineTo(cx, cy - r);
+            dp.lineTo(cx + dr * 0.72f, dy - dr * 0.69f);
+            dp.close();
+            cv.drawPath(dp, p);
+            p.setColor(bg);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.6f);
+            cv.drawLine(cx - r, dy - dr * 0.35f, cx - dr * 0.85f, dy - dr * 0.35f, p);
+            cv.drawLine(cx - dr * 0.85f, dy - dr * 0.35f, cx + dr * 0.55f, dy + dr * 0.75f, p);
+            cv.drawLine(cx + dr * 0.55f, dy + dr * 0.75f, cx - dr * 0.6f, dy + dr * 0.5f, p);
+            p.setColor(col);
+        } else if ("waves".equals(shape)) {
+            // light's waves adding up (the Rainbow Lab, 3.10): three wavy lines
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.9f);
+            for (int k = -1; k <= 1; k++) {
+                Path wv = new Path();
+                float y0 = cy + k * r * 0.5f;
+                wv.moveTo(cx - r, y0);
+                for (int q = 1; q <= 24; q++) {
+                    float x = cx - r + 2 * r * q / 24f;
+                    wv.lineTo(x, y0 - (float) Math.sin(q * Math.PI / 6) * r * 0.18f);
+                }
+                cv.drawPath(wv, p);
+            }
         } else {
             // a meteor: a streak and its head
             p.setStyle(Paint.Style.STROKE);
