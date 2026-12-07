@@ -490,6 +490,8 @@ public final class SkyHunt {
         public boolean fresh, mission, upgrade;
         /** The Moon's phase card, when it's the Moon (null otherwise, or too new to see). */
         public String phase;
+        /** foils (3.10): the foil a catch would make (the sky doing something rare), or null. */
+        public Foils.Foil foil;
     }
 
     /** {@link #aim(Deck, SkyWindow.Sky, List, double[], double[], boolean)} without the stars' lock. */
@@ -530,7 +532,8 @@ public final class SkyHunt {
                 fresh |= !has(phase);
                 upgrade |= locked && has(phase) && !caught.get(phase).locked;
             }
-            if (!mission && !fresh && !upgrade) continue;
+            Foils.Foil foil = Foils.offer(this, d, c.id, phase != null && d.get(phase) != null ? phase : null, s.utcMs); // foils (3.10)
+            if (!mission && !fresh && !upgrade && foil == null) continue;
             double score = off + (mission ? 0 : fresh ? 100 : 200);
             if (score < bestScore) {
                 bestScore = score;
@@ -541,6 +544,7 @@ public final class SkyHunt {
                 best.mission = mission;
                 best.upgrade = upgrade && !fresh;
                 best.phase = phase;
+                best.foil = foil; // foils (3.10)
             }
         }
         // the constellation the middle is in: when nothing else is there, or when it's a mission and the thing isn't
@@ -575,6 +579,7 @@ public final class SkyHunt {
         Card ph = a.phase != null ? d.get(a.phase) : null;
         if (ph != null) n += gain(ph, locked);
         for (Mission m : missions) if (!m.done && (m.id.equals(a.card.id) || ph != null && m.id.equals(ph.id))) n += m.points;
+        n += Foils.worth(a); // foils (3.10): half the card's points again for its first foil
         return n;
     }
 
@@ -628,6 +633,9 @@ public final class SkyHunt {
         public long firstMs, lastMs;
         public int times, points;
         public boolean locked;
+        /** foils (3.10): why it's a foil ({@link Foils#KINDS}; "" none) and when it turned foil. */
+        public String foil = "";
+        public long foilMs;
     }
 
     /** One of a night's missions. */
@@ -666,6 +674,11 @@ public final class SkyHunt {
             new Badge("holes", "Black Hole Detective", "Catch three black holes.", 0xFFE040FB, "hole"),
             new Badge("voyager", "Voyager", "Catch both Voyagers, the farthest spacecraft.", 0xFF26C6DA, "dish"),
             new Badge("station", "Station Spotter", "Catch a space station with people on board.", 0xFFEF5350, "station"),
+            // foils (3.10): cards caught while the sky does something rare
+            new Badge(Foils.BADGE_SHINY, "Shiny Hunter", "Catch 5 foils: cards caught while the sky does something rare.", 0xFFFF80AB, "sparkle"),
+            new Badge(Foils.BADGE_KINDS, "Rare Sky", "Catch foils in 4 kinds of rare sky: a supermoon, a planet at opposition, Algol at its faintest...",
+                    0xFFB388FF, "hexagon"),
+            new Badge(Foils.BADGE_ECLIPSE, "Eclipse Chaser", "Catch the Moon while it's in the Earth's shadow: an eclipse of the Moon.", 0xFFFF7043, "moon"),
             new Badge("locked", "Locked On", "Make 10 catches the stars checked (the labels locked onto them).", 0xFF69F0AE, "lock"),
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
             new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
@@ -770,6 +783,8 @@ public final class SkyHunt {
     public static final class Outcome {
         public Card card, phase;
         public boolean fresh, locked, lockUpgrade, phaseFresh;
+        /** foils (3.10): the foil the catch made, or null. */
+        public Foils.Foil foil;
         public int points;
         public final List<Mission> missions = new ArrayList<Mission>();
         public boolean allMissions;
@@ -786,6 +801,7 @@ public final class SkyHunt {
             else if (newPhase) l.add("New card: " + phaseWords(phase));
             else if (lockUpgrade) l.add(card.title() + ", checked by the stars this time");
             else l.add(card.title());
+            if (foil != null) l.add(Foils.line(foil)); // foils (3.10)
             if ((fresh || newPhase) && locked) l.add("Checked by the stars: points doubled");
             if (newPhase && fresh) l.add("And a phase card: " + phaseWords(phase));
             for (Mission m : missions) l.add("Mission done: " + m.words);
@@ -819,6 +835,7 @@ public final class SkyHunt {
             Outcome po = new Outcome();
             gain += take(ph, nowMs, locked, po);
         }
+        gain += Foils.take(this, c, ph, nowMs, o); // foils (3.10): a card caught in a rare sky turns foil
         if (locked) lockedCatches++;
         String today = nightOf(nowMs, tz);
         if (today.equals(night)) {
@@ -890,6 +907,7 @@ public final class SkyHunt {
         if ("holes".equals(id)) return count(d, Set.HOLES) >= 3;
         if ("voyager".equals(id)) return all("craft:Voyager 1", "craft:Voyager 2");
         if ("station".equals(id)) return has("sat:" + ISS) || has("sat:" + TIANGONG);
+        if (Foils.isBadge(id)) return Foils.earned(this, id); // foils (3.10)
         if ("locked".equals(id)) return lockedCatches >= 10;
         if ("owl".equals(id)) return owl && !caught.isEmpty();
         if ("streak3".equals(id)) return bestStreak >= 3;
@@ -1063,7 +1081,9 @@ public final class SkyHunt {
         j.arr("cards");
         for (Caught k : caught.values()) {
             j.obj().put("id", k.id).put("first", k.firstMs).put("last", k.lastMs).put("times", k.times).put("pts", k.points)
-                    .put("lock", k.locked).put("snap", k.snap).end();
+                    .put("lock", k.locked).put("snap", k.snap);
+            if (Foils.isFoil(k)) j.put("foil", k.foil).put("foilAt", k.foilMs); // foils (3.10)
+            j.end();
         }
         j.end();
         j.arr("missions");
@@ -1102,6 +1122,8 @@ public final class SkyHunt {
                 k.points = Math.max(0, e.integer("pts", 0));
                 k.locked = e.bool("lock", false);
                 k.snap = e.str("snap", "");
+                k.foil = e.str("foil", ""); // foils (3.10): none in older albums
+                k.foilMs = e.lng("foilAt", 0);
                 h.caught.put(k.id, k);
             }
             for (JsonTree.Obj e : o.objs("missions")) {
