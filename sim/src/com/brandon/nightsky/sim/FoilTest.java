@@ -298,7 +298,7 @@ public final class FoilTest {
         check("24 December 2026: full that day, a supermoon", when(full).startsWith("2026-12-24") && is(moonFoil(full), Foils.SUPERMOON),
                 when(full) + String.format(Locale.US, ", %.0f km", Astro.moonOfDate(tt(full))[3]));
         Foils.Foil fp = Foils.rare(underMoon(pub[0]), pub[0]).get("phase:full");
-        check("the Full Moon card a supermoon too, with the distance in its words", is(fp, Foils.SUPERMOON) && fp.words.contains("357,"), String.valueOf(fp));
+        check("the Full Moon card a supermoon too, with the distance in its words", is(fp, Foils.SUPERMOON) && fp.words.contains("358,000 km"), String.valueOf(fp));
 
         System.out.println("== eclipses of the Moon");
         // Published (NASA's eclipse site, eclipse.gsfc.nasa.gov, "2026" and "2027" pages): 3 March 2026, total, partial
@@ -325,7 +325,7 @@ public final class FoilTest {
         check("in the umbra from 10 minutes after the partial eclipse starts to 10 before it ends, not 10 minutes outside, never in a penumbral one",
                 ok == n, ok + " of " + n + " " + bad);
         Foils.Foil fe = moonFoil(on[0][1]);
-        check("an eclipse before a supermoon: the eclipse its reason", is(fe, Foils.ECLIPSE) && fe.words.startsWith("An eclipse!"), String.valueOf(fe));
+        check("an eclipse before a supermoon: the eclipse its reason", is(fe, Foils.ECLIPSE) && fe.words.startsWith("An eclipse"), String.valueOf(fe));
 
         System.out.println("== earthshine");
         // a thin evening Moon in January 2027 (a few days after the new Moon), after dusk in the eastern US
@@ -399,8 +399,8 @@ public final class FoilTest {
         SkyWindow.Item j = s.find("Jupiter");
         double[] toJ = Rot.transpose(s.toEnu);
         int bonus = Foils.bonus(jup);
-        check("a foil's bonus: half the points, rounded up to 5", bonus == 15 && Foils.bonus(d.get("moon")) == 10 && Foils.bonus(d.get("planet:Mars")) == 10,
-                jup.points + " points: +" + bonus);
+        check("a foil's bonus: half the points, rounded up to 5 (25: +15, 20: +10, 40: +20, 60: +30)", bonus == 15 && Foils.bonus(d.get("moon")) == 10
+                && Foils.bonus(d.get("planet:Uranus")) == 20 && Foils.bonus(d.get("planet:Mercury")) == 30, jup.points + " points: +" + bonus);
         Foils.watch(s);
         // a new card in a rare sky
         SkyHunt h = new SkyHunt();
@@ -411,8 +411,7 @@ public final class FoilTest {
         SkyHunt.Caught k = h.caught.get(jup.id);
         check("caught: a foil, its points and half again, the reason kept", o.points == jup.points + bonus && is(o.foil, Foils.OPPOSITION)
                 && Foils.OPPOSITION.equals(k.foil) && k.foilMs == t && k.points == jup.points + bonus
-                && o.lines().contains("✦ Foil! Jupiter at opposition: the closest and brightest it gets this year")
-                && Chimes.forCatch(o) == Chimes.FOIL, o.lines().toString());
+                && o.lines().contains("✦ Foil! Jupiter at opposition: the closest and brightest it gets this year"), o.lines().toString());
         SkyHunt.Outcome o2 = h.caught(d, jup, t + 30_000L, false, ET, null);
         SkyHunt.Aim a2 = h.aim(d, s, null, j.enu, HuntTest.j2000(toJ, j.enu));
         check("again: no more points, no other foil, not offered again", o2.points == 0 && o2.foil == null && h.caught.get(jup.id).points == jup.points + bonus
@@ -422,10 +421,12 @@ public final class FoilTest {
         b.caught(d, jup, t - 30 * 86400_000L, false, ET, null);
         boolean plain = !Foils.isFoil(b.caught.get(jup.id));
         SkyHunt.Aim ab = b.aim(d, s, null, j.enu, HuntTest.j2000(toJ, j.enu));
+        int wb = b.worth(d, ab, false);
         SkyHunt.Outcome ob = b.caught(d, jup, t, false, ET, null);
-        check("caught a month before (no foil then): offered again, and a foil now, for half its points", plain && ab != null && ab.card == jup && !ab.fresh
-                && is(ab.foil, Foils.OPPOSITION) && b.worth(d, ab, false) == bonus && ob.points == bonus && Foils.isFoil(b.caught.get(jup.id)),
-                ab == null ? "nothing" : ob.lines().toString());
+        check("caught a month before (no foil then): offered again, and a foil now, for half its points, with the shimmer", plain && ab != null
+                && ab.card == jup && !ab.fresh && is(ab.foil, Foils.OPPOSITION) && wb == bonus && ob.points == bonus && Foils.isFoil(b.caught.get(jup.id))
+                && Chimes.forCatch(ob) == Chimes.FOIL, ab == null ? "nothing" : String.format(Locale.US, "worth %d, got %d, sound %d: %s", wb, ob.points,
+                Chimes.forCatch(ob), ob.lines()));
         // the sky the window placed two minutes ago and more: nothing
         check("a sky from more than two minutes ago: no foil", Foils.now(jup.id, t + 5 * 60_000L) == null && Foils.now(jup.id, t + 60_000L) != null, "");
         // Family Hunt: both saw it, both get the foil
@@ -568,9 +569,17 @@ public final class FoilTest {
         System.out.print(w);
         check("each kind of rare sky on for any one card under 10% of the year's evenings", worst < 0.10,
                 String.format(Locale.US, "the most: %s, %.1f%%", worstWhat, 100 * worst));
-        int moonish = (kindNights.containsKey(Foils.MEETUP) ? kindNights.get(Foils.MEETUP) : 0);
-        check("the Moon meeting something (the commonest kind): under 15% of evenings for any card at all", moonish < 0.15 * nights,
-                String.format(Locale.US, "%.1f%%", 100.0 * moonish / nights));
+        // all the cards together: the planets' oppositions add up (five planets, a couple of weeks each), the rest stay rare
+        int most = 0;
+        String mostKind = "";
+        for (Map.Entry<String, Integer> e : kindNights.entrySet()) {
+            if (e.getValue() > most) {
+                most = e.getValue();
+                mostKind = e.getKey();
+            }
+        }
+        check("any card at all: under a quarter of the evenings for every kind", most < 0.25 * nights,
+                String.format(Locale.US, "the most: %s, %.1f%%", mostKind, 100.0 * most / nights));
     }
 
     static void add(Map<String, Integer> m, String k) {

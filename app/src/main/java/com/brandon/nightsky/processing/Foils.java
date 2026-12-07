@@ -197,8 +197,8 @@ public final class Foils {
         boolean moonUp = moon != null && moon.altDeg > 0;
         if (moonUp) {
             if (inUmbra(m, sn)) {
-                r.put("moon", ECLIPSE, "An eclipse! The Moon is in the Earth's shadow");
-                r.put("phase:full", ECLIPSE, "An eclipse! The Moon is in the Earth's shadow");
+                r.put("moon", ECLIPSE, "An eclipse: the Moon in the Earth's shadow");
+                r.put("phase:full", ECLIPSE, "An eclipse: the Moon in the Earth's shadow");
             }
             if (lit >= SUPER_LIT && m[3] < SUPER_KM) {
                 String w = String.format(Locale.US, "A supermoon: the full Moon at its closest, %,d km away", Math.round(m[3] / 1000) * 1000);

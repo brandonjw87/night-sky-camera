@@ -534,7 +534,7 @@ public final class SkyHunt {
             }
             Foils.Foil foil = Foils.offer(this, d, c.id, phase != null && d.get(phase) != null ? phase : null, s.utcMs); // foils (3.11)
             if (!mission && !fresh && !upgrade && foil == null) continue;
-            double score = off + (mission ? 0 : fresh ? 100 : 200);
+            double score = off + (mission ? 0 : fresh || foil != null ? 100 : 200); // foils (3.11): a foil as good as a new card
             if (score < bestScore) {
                 bestScore = score;
                 best = new Aim();
