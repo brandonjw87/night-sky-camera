@@ -38,7 +38,9 @@ public final class SkyHunt {
         // the Rainbow Lab (3.10)
         RAINBOW("The Rainbow Lab"),
         // the Sun's spin (3.11)
-        SPIN("The Sun's spin");
+        SPIN("The Sun's spin"),
+        // (3.11, the Plane Transit Hunter)
+        TRANSITS("Planes across the Moon and Sun");
 
         public final String title;
 
@@ -338,6 +340,12 @@ public final class SkyHunt {
             c.about = sc[2];
             d.add(c);
         }
+        // (3.11, the Plane Transit Hunter)
+        for (String[] tc : TRANSIT_CARDS) {
+            Card c = new Card(tc[0], tc[1], Set.TRANSITS, Integer.parseInt(tc[3]));
+            c.about = tc[2];
+            d.add(c);
+        }
         return d;
     }
 
@@ -355,6 +363,25 @@ public final class SkyHunt {
             {"day:race", "The equator wins", "a group near the equator outrunning one far from it", "200"},
             {"day:carrington", "Carrington's curve", "eight or more groups: the Sun turns slower away from its equator", "300"},
             {"day:spinmovie", "The Sun spinning", "a movie of your own Sunshots, five days or more over a week", "40"},
+    };
+
+    /**
+     * The Plane Transit Hunter's cards (3.11): caught by its own screen (a plane predicted, shot and found in front of the
+     * Moon or the Sun), but for the station's, which the Moonshot catches. {id, name, about, points}.
+     */
+    public static final String[][] TRANSIT_CARDS = {
+            {"transit:moonplane", "A plane across the Moon", "a plane's silhouette in front of the Moon, caught when it was due", "100"},
+            {"transit:sunplane", "A plane across the Sun", "the same in front of the Sun, through the solar filter", "150"},
+            {"transit:bullseye", "Right through the middle", "a plane crossing within a fifth of the radius of the middle", "120"},
+            {"transit:giant", "A jumbo across the Moon or Sun", "a wide-body jet or a jumbo in front of the disk", "150"},
+            {"transit:lander", "Bigger than the Moon", "a low plane, coming in to land, bigger than the disk", "60"},
+            {"transit:walker", "Walked to the line", "walked 50 m or more into the strip, and it crossed", "80"},
+            {"transit:ontime", "On the dot", "crossing within half a second of when it was said", "50"},
+            {"transit:measured", "Plane measured", "how far away it was, from its size, within 10%", "100"},
+            {"transit:sunspot", "Plane meets a sunspot", "a plane's silhouette passing a sunspot", "200"},
+            {"transit:double", "Two in one", "two planes in front of the disk in one burst", "300"},
+            {"transit:mystery", "A mystery flyer", "something crossing that no plane was due for: a bird, a bat?", "15"},
+            {"transit:station", "A space station across the Moon", "the station's shape in front of the Moon, on the Moonshot", "300"},
     };
 
     /**
@@ -716,6 +743,9 @@ public final class SkyHunt {
             // the Sun's spin (3.11)
             new Badge("galileo", "Galileo's Apprentice", "Measure the Sun's turn, prove its spots are on it, and follow one across it, as Galileo did in 1612.",
                     0xFFFFA000, "spin"),
+            // (3.11, the Plane Transit Hunter)
+            new Badge("transits", "Transit Hunter", "Catch a plane across the Moon, a plane across the Sun, and a space station across either.", 0xFF4FC3F7,
+                    "transit"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -945,6 +975,8 @@ public final class SkyHunt {
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         // the Sun's spin (3.11)
         if ("galileo".equals(id)) return all("day:spin", "day:galileo", "day:crossing");
+        // (3.11, the Plane Transit Hunter) the station across the Sun is the Sunshot's card
+        if ("transits".equals(id)) return all("transit:moonplane", "transit:sunplane") && (has("transit:station") || has("day:transit"));
         return false;
     }
 

@@ -628,6 +628,18 @@ final class Prefs {
         sp.edit().putInt("sunSafetyAgreed", sunSafetyAgreed() + 1).apply();
     }
 
+    /**
+     * (3.11, the Plane Transit Hunter) How much earlier than their positions as they came said the planes crossed, the
+     * last few catches, by the network that gave them ("0.8,1.1"): their lag, learned.
+     */
+    String transitLags(String network) {
+        return sp.getString("transitLag." + network, "");
+    }
+
+    void setTransitLags(String network, String v) {
+        sp.edit().putString("transitLag." + network, v == null ? "" : v).apply();
+    }
+
     /** How many times the Sunset Lab's safety rules have been read and agreed to (3.9: the long version the first three times). */
     int sunsetAgreed() {
         return sp.getInt("sunsetAgreed", 0);

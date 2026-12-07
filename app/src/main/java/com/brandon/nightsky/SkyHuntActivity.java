@@ -512,6 +512,9 @@ public final class SkyHuntActivity extends Activity {
                 else if (c.set == SkyHunt.Set.RAINBOW) startActivity(new Intent(SkyHuntActivity.this, RainbowActivity.class)); // 3.10
                 // the Sun's spin (3.11)
                 else if (c.set == SkyHunt.Set.SPIN) startActivity(new Intent(SkyHuntActivity.this, SunSpinActivity.class));
+                // (3.11, the Plane Transit Hunter; the station's card is the Moonshot's)
+                else if (c.set == SkyHunt.Set.TRANSITS) startActivity(new Intent(SkyHuntActivity.this,
+                        "transit:station".equals(c.id) ? MoonActivity.class : PlaneTransitActivity.class));
                 else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)

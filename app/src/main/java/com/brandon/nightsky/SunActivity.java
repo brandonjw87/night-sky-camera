@@ -939,6 +939,16 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         catchIt = ui.button("", true);
         catchIt.setVisibility(View.GONE);
         transitBox.addView(catchIt, ui.gap(10));
+        // the Plane Transit Hunter (3.11): airliners across the Sun, through the same filter
+        Button planes = ui.button("Planes across the Sun", false);
+        planes.setTag("sun:planetransit");
+        planes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SunActivity.this, PlaneTransitActivity.class).putExtra(PlaneTransitActivity.EXTRA_BODY, "sun"));
+            }
+        });
+        transitBox.addView(planes, ui.gap(8));
         final Locator.Place pl = place;
         new Thread(new Runnable() {
             @Override

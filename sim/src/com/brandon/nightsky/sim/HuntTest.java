@@ -77,6 +77,8 @@ public final class HuntTest {
             // the Sun's spin's (3.11): caught by its own screen
             if (c.set == SkyHunt.Set.SPIN) continue;
             if (c.set == SkyHunt.Set.TOURS) continue; // 3.11 star-hop tours: earned by finishing a tour, not on the window's list
+            // (3.11) the plane transits': caught by the Plane Transit Hunter and the Moonshot
+            if (c.set == SkyHunt.Set.TRANSITS) continue;
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {

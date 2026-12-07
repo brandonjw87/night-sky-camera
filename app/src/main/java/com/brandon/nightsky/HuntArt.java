@@ -57,6 +57,9 @@ final class HuntArt {
             // the Sun's spin (3.11)
             case SPIN:
                 return "spin";
+            case TRANSITS:
+                // (3.11, the Plane Transit Hunter)
+                return "transit";
             default:
                 return "meteor";
         }
@@ -376,6 +379,15 @@ final class HuntArt {
         } else if ("plane".equals(shape)) {
             // a plane seen from below (3.8), flying up the card
             cv.drawPath(plane(cx, cy, r), p);
+        } else if ("transit".equals(shape)) {
+            // a plane across the Moon (3.11, the Plane Transit Hunter): the disk, the plane's silhouette dark on it
+            cv.drawCircle(cx, cy, r * 0.92f, p);
+            cv.save();
+            cv.rotate(-62, cx, cy);
+            p.setColor(bg);
+            cv.drawPath(plane(cx, cy, r * 0.62f), p);
+            p.setColor(col);
+            cv.restore();
         } else if ("cloud".equals(shape)) {
             // a cumulus (3.8): three heaps on a flat base
             Path cl = new Path();
