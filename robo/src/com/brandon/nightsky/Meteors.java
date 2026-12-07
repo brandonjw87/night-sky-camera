@@ -1508,6 +1508,9 @@ public class Meteors {
     }
 
     void screen(String name) throws Exception {
+        // red at night is a layer over the whole screen; drawn here in software, its cached picture would stay the first
+        // one, so every screen after Start looked the same: drawn afresh each time
+        if (a.root != null && a.root.getLayerType() != View.LAYER_TYPE_NONE) a.root.destroyDrawingCache();
         Window.screenOf(a, name);
     }
 
