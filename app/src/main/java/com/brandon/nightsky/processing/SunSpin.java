@@ -17,8 +17,9 @@ import java.util.TimeZone;
  * <ul>
  * <li><b>Tracks.</b> A group seen on several days is followed by NOAA's number for it when both days have one (the same
  * number is the same group, different numbers never are), else by where it should be: carried on by the Sun's turn at
- * its latitude, within 4° of latitude and 4° + 0.4° a day of longitude, nearest pairs first, each once. A group comes
- * back round the far side 20 to 34 days later within 5° and 12° of where the turn puts it.</li>
+ * its latitude, within 4° of latitude and 4° + 0.4° a day of longitude (and half the group's length more, as its middle
+ * shifts when spots are born or die; or its leading spot's place, which keeps going), nearest pairs first, each once. A
+ * group comes back round the far side 20 to 34 days later within 5° and 12° of where the turn puts it.</li>
  * <li><b>The turn.</b> On Carrington's map, which turns once in 25.38 days, a group drifts slowly: the line fitted to its
  * longitude day by day (weighted, as a group's own changes give about 0.7° of scatter and a place near the edge is less
  * sure, 0.25°/mu; two passes of 3-sigma clipping) gives its turn against the stars, 360/25.38 plus the drift a day, and
@@ -417,7 +418,9 @@ public final class SunSpin {
 
     /**
      * How well a sighting continues a track (smaller nearer; NaN: it can't): the same NOAA number within 16 days first
-     * (-1), different numbers never; else the angle on the Sun from where the track's last sighting is carried by the law.
+     * (-1), different numbers never; else the angle on the Sun from where the track's last sighting is carried by the law,
+     * for the group's middle (which may shift by up to half the group's length as its spots are born or die) or for its
+     * leading spot (which keeps going), whichever is nearer.
      */
     static double distance(Track k, Sighting s) {
         Sighting last = k.last();
@@ -425,10 +428,20 @@ public final class SunSpin {
         if (dt <= 0.02) return Double.NaN;
         if (s.noaa > 0 && k.noaa > 0) return s.noaa == k.noaa && dt <= NOAA_DAYS ? -1 + dt / 100 : Double.NaN;
         if (dt > MATCH_DAYS) return Double.NaN;
+        double lim = MATCH_LON + MATCH_GROW * dt, half = 0;
+        if (!Double.isNaN(last.extent)) half = Math.max(half, last.extent / 2);
+        if (!Double.isNaN(s.extent)) half = Math.max(half, s.extent / 2);
+        double d = Double.NaN;
         double pred = last.lon + (law(last.lat) - SunGeo.CARRINGTON_RATE) * dt;
-        double dLat = Math.abs(s.lat - last.lat), dLon = Math.abs(MoonGeo.norm180(s.lon - pred));
-        if (dLat > MATCH_LAT || dLon > MATCH_LON + MATCH_GROW * dt) return Double.NaN;
-        return SunSpots.sep(s.lat, s.lon, last.lat, pred);
+        if (Math.abs(s.lat - last.lat) <= MATCH_LAT && Math.abs(MoonGeo.norm180(s.lon - pred)) <= lim + half) d = SunSpots.sep(s.lat, s.lon, last.lat, pred);
+        if (!Double.isNaN(s.leadLon) && !Double.isNaN(s.leadLat) && !Double.isNaN(last.leadLon) && !Double.isNaN(last.leadLat)) {
+            double lead = last.leadLon + (law(last.leadLat) - SunGeo.CARRINGTON_RATE) * dt;
+            if (Math.abs(s.leadLat - last.leadLat) <= MATCH_LAT && Math.abs(MoonGeo.norm180(s.leadLon - lead)) <= lim) {
+                double dl = SunSpots.sep(s.leadLat, s.leadLon, last.leadLat, lead);
+                if (Double.isNaN(d) || dl < d) d = dl;
+            }
+        }
+        return d;
     }
 
     /** A sighting onto a track: its longitude unwrapped along it, its clock the track's. */
