@@ -664,6 +664,10 @@ public final class DayActivity extends Activity {
         String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d. Sunsets and twilight: %d of %d. Snow crystals: %d of %d.",
                 planes, SkyHunt.PLANE_CARDS.length, clouds, SkyHunt.CLOUD_CARDS.length, sunsets, SkyHunt.SUNSET_CARDS.length, snow,
                 SkyHunt.SNOW_CARDS.length);
+        // the Sun's spin (3.10)
+        int spin = 0;
+        for (String[] c : SkyHunt.SPIN_CARDS) if (h.has(c[0])) spin++;
+        more += String.format(Locale.US, " The Sun's spin: %d of %d.", spin, SkyHunt.SPIN_CARDS.length);
         huntLine.setText((got == 0 ? String.format(Locale.US, "%d daytime cards to catch: the Sun and its spots, halos, sundogs, rainbows, Venus at "
                 + "noon, and a space station crossing the Sun (300 points).", SkyHunt.DAYTIME.length)
                 : String.format(Locale.US, "%d of %d daytime cards caught: %s.", got, SkyHunt.DAYTIME.length, names)) + more);

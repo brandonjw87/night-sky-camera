@@ -51,6 +51,9 @@ final class HuntArt {
                 return "sunset";
             case SNOW:
                 return "snowflake";
+            // the Sun's spin (3.10)
+            case SPIN:
+                return "spin";
             default:
                 return "meteor";
         }
@@ -446,6 +449,28 @@ final class HuntArt {
             in.close();
             cv.drawPath(in, p);
             p.setColor(col);
+        } else if ("spin".equals(shape)) {
+            // the Sun's spin (3.10): the disk with two spots, and an arrow round it the way it turns
+            float dr = r * 0.62f;
+            cv.drawCircle(cx, cy, dr, p);
+            p.setColor(bg);
+            cv.drawCircle(cx - dr * 0.3f, cy - dr * 0.18f, dr * 0.13f, p);
+            cv.drawCircle(cx + dr * 0.25f, cy + dr * 0.22f, dr * 0.1f, p);
+            p.setColor(col);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.8f);
+            float ar = r * 0.88f;
+            cv.drawArc(new RectF(cx - ar, cy - ar, cx + ar, cy + ar), 200, 250, false, p);
+            // the arrow's head at the arc's end (90°, below the disk), pointing on round the way the arc goes
+            p.setStyle(Paint.Style.FILL);
+            Path head = new Path();
+            double end = Math.toRadians(90);
+            float hx = cx + (float) Math.cos(end) * ar, hy = cy + (float) Math.sin(end) * ar, hs = r * 0.2f;
+            head.moveTo(hx - hs * 0.9f, hy);
+            head.lineTo(hx + hs * 0.5f, hy - hs * 0.75f);
+            head.lineTo(hx + hs * 0.5f, hy + hs * 0.75f);
+            head.close();
+            cv.drawPath(head, p);
         } else if ("flame".equals(shape)) {
             Path f = new Path();
             f.moveTo(cx, cy - r);
