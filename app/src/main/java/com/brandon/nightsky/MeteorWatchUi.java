@@ -430,7 +430,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
 
         for (View x : new View[]{chipRow, counter, result, orion, panel}) x.setVisibility(View.GONE);
 
-        // the Sky Window's own panels and banner come first: these step aside for them, and keep under its top bar
+        // the Sky Window's own panels come first: these step aside for them, keep under its top bar and under its banner
         a.overlay.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
             public void onGlobalLayout() {
@@ -445,7 +445,10 @@ final class MeteorWatchUi implements View.OnTouchListener {
         });
     }
 
-    /** Which of these views show, and where: under the top bar, above the bottom's chips and tabs. */
+    /**
+     * Which of these views show, and where: under the top bar (and the window's Sky Hunt banner while it shows), above the
+     * bottom's chips and tabs.
+     */
     void layoutMine() {
         boolean other = shows(a.findBox) || shows(a.inViewBox);
         if (other && panelMode != CLOSED) {
@@ -454,16 +457,20 @@ final class MeteorWatchUi implements View.OnTouchListener {
         }
         if (other && counting) endCounting();
         boolean on = watch != null && watch.on(), open = panelMode != CLOSED;
-        show(column, !other && !shows(a.banner));
+        // not hidden by the window's banner: it catches a card whenever the middle rests on a new one for a moment, as it
+        // does while you hold the phone up to swipe a meteor or count Orion, and the meteor's words, Fireball! and Oops,
+        // the tally or Orion's card went with it for its five seconds and more; they go under it instead
+        show(column, !other);
         show(chipRow, !open && !on && !counting && !showers.isEmpty() && a.place != null);
         show(counter, on && !open && !counting);
         show(result, resultUp && !open && !counting);
         show(orion, counting);
         show(panel, open && !other);
         int top = a.topMargin(4, 58), bottom = (a.dock != null && a.dock.getHeight() > 0 ? a.dock.getHeight() : a.dp(150 + Tabs.HEIGHT_DP)) + a.dp(8);
+        int under = shows(a.banner) && a.banner.getHeight() > 0 ? Math.max(top, a.banner.getBottom() + a.dp(6)) : top;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) column.getLayoutParams();
-        if (lp.topMargin != top) {
-            lp.topMargin = top;
+        if (lp.topMargin != under) {
+            lp.topMargin = under;
             column.setLayoutParams(lp);
         }
         lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
