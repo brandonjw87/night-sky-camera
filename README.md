@@ -46,11 +46,17 @@ Day tab has **the Plane Spotter** (every plane flying near you, from the open ne
 what, from where to where and how high, drawn in the Sky tab and found on the 5x, which then puts the compass right),
 **the Cloud Collector** (the ten kinds of cloud, measured from the camera's picture the way weather observers do and
 weighed with the forecast, and how blue the sky is on de Saussure's cyanometer of 1789), **contrails today** and **the
-Moon by day**.
+Moon by day**. Since 3.9 it has **the Sunset Lab** (the low Sun's squashed shape and green rim measured on the 5x, a
+watch for the green flash, and the Earth's own shadow rising after sunset), **the Snowflake Catcher**, **the sunset
+colour forecast** and **Measure the Earth**, as Eratosthenes did. Since 3.10 every tab has something new: **Meteor
+Watch** on the Sky tab (swipe each meteor you see: it names its shower and works out the night's rate the way the
+International Meteor Organization's observers do), **the shower picture** on the Photos tab (a whole night's meteors on
+one sky, traced back to where they came from), **the Rainbow Lab** on the Day tab (a rainbow measured, and from it how
+much water bends light) and **Family Hunt** (two to four hunters, an album each, a race every week and a family goal).
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.8.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.10.
 
 ## What it does
 
@@ -231,7 +237,7 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
-## The Day tab (3.7 to 3.9)
+## The Day tab (3.7 to 3.10)
 
 The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location the first time.
 
@@ -305,8 +311,14 @@ The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location 
     upside down and do it again (that cancels the camera sitting a little crooked in the phone). Look at the screen,
     never at the Sun. It says how big the Earth is, how far off you are, and where on Earth the Sun is straight
     overhead right now.
-12. **Daytime Sky Hunt:** 56 cards: 12 of the Sun's sky, from the Sun (20 points) to a space station across the Sun
-    (300); 11 planes, from an airliner (20) to a jumbo jet (120); the ten clouds and a deep blue sky, from cumulus (20)
+12. **The Rainbow Lab** (3.10). With the Sun behind you, find a rainbow or make one with the garden hose, and fit it
+    between the dashed rings round the cross (the shadow of your head; an arrow points to it when it's off the
+    picture). Tap **Measure the rainbow**: it finds the bow, reads its colours and fits the textbook's rainbow to it,
+    and says how much water bends light (its refractive index), from your bow alone, with the size of your drops when
+    the faint extra stripes show. A double rainbow gives the best answer. Pointed within 60° of the Sun, the camera
+    shuts until you turn away. It needs your location and the compass; nothing goes over the internet.
+13. **Daytime Sky Hunt:** 70 cards: 14 of the Rainbow Lab, from your own rainbow (30 points) to a moonbow or a
+    reflection rainbow (300); 12 of the Sun's sky, from the Sun (20) to a space station across the Sun (300); 11 planes, from an airliner (20) to a jumbo jet (120); the ten clouds and a deep blue sky, from cumulus (20)
     to cumulonimbus (100); 7 of the sunset and twilight, from the last of the Sun (30) to the green flash (300); 13
     snow crystals, from a clump (15) to a triangular crystal (200); and the Earth measured (100) and to 2% (150).
 
@@ -413,6 +425,13 @@ A collecting game in the Sky Window. Tap **Open Sky Hunt** on the main screen (u
 4. **The collection** shows your rank (nine of them, from Stargazer to Galactic Legend), tonight's missions with
    **Find**, the 16 badges, and all 242 cards set by set. A card still out there is a silhouette that says when it's
    up (a Moon phase's shows the Moon in that phase); tap it and the Sky Window turns you to it. Tap a caught card for its snapshot and when you caught it.
+5. **Family Hunt** (3.10). The Hunt tab asks **Add a second hunter?** once (later, **Add a hunter ›**). Up to four
+   hunters, each with a colour and an album of their own; tap a name at the top to make it their turn, hold it to
+   rename, recolour or remove them (the first hunter's album, the one from before, stays). **This week** races
+   everyone's points from Monday night to Sunday night and sets a **family goal** of catches made together (10 the
+   first week, then a little more than last week's): meeting it gives everyone +100 and a patch, and four weeks met
+   earns the **Sky Team** badge. On the Sky tab the Hunt chip shows whose turn it is (tap it to change), and after a
+   catch **Both saw it? ✓** gives the same card to another hunter who saw it too.
 
 Nothing counts below the horizon, in time travel, or near the Sun. By day only the Moon can be caught.
 
@@ -734,6 +753,19 @@ Under the photo:
 - **Meteor highlights** (3.6): after a session that kept its meteors in the photo, the result screen has a picture
   of the 12 brightest, each in its own tile in the order they flew, with the time, the shower and how bright.
   **Share the meteors** sends it; it's in the gallery next to the photo.
+- **The shower picture** (3.10): **Shower picture** on a meteor night's session (or its photo's meteor card) puts
+  every meteor of that night, from all its sessions, on one map of the sky, drawn so that each meteor's path is a
+  straight line as it was in the sky. **Trace them back** runs the lines on backwards to where they meet: the shower's
+  radiant, found from your meteors alone and set against the shower's own. **Make the replay** plays the night's
+  meteors one by one as an animated picture. A big shower's Sky Hunt card is caught when your lines meet at its
+  radiant.
+- **Meteor Watch** (3.10), on the Sky tab: the **Meteors** chip opens it. Count meteors by eye the way the
+  International Meteor Organization's observers do: say how dark the sky is (or count the stars in Orion's box) and how
+  cloudy, **Start watching**, and swipe each meteor on the window the way it flew. It names the shower (or "lone",
+  sporadic), keeps a Sky Hunt card for it, marks fireballs, and works out the night's Zenithal Hourly Rate against the
+  IMO's. **End** (two taps) saves your night's chart to `Pictures/NightSky` and its meteors as a table in
+  `Documents/NightSky`. The camera stays on during a watch to keep the star lock: about a third of the battery in two
+  hours.
 - Each meteor caught is in the **Session report** (its time, its shower or "sporadic", about how bright it was,
   how long and where in the sky), in the session log, and in a table that opens in Excel or Sheets:
   `NightSky_..._meteors.csv` in `Documents/NightSky` (its `faint` column is 1 for the faint ones).
@@ -1068,6 +1100,13 @@ app/src/main/java/com/brandon/nightsky/
     SunsetForecasts     the sunset colour forecast fetched and kept (3.9): Open-Meteo for nine places, CAMS's haze
     SnowActivity        the Snowflake Catcher (3.9): the macro camera, the crystal measured, the three guesses, Snap
     EarthActivity       Measure the Earth (3.9): the Sun in the ring, readings upright and upside down, the answer
+    RainbowActivity     the Rainbow Lab (3.10): the 0.5x camera, the rings round your head's shadow, the bow measured,
+                        water's index, the chart, the Sun shut out, your rainbows, the cards
+    ShowerActivity      the shower picture (3.10): a night's meteors on one sky, traced back, saved, shared, the replay
+    MeteorWatchUi       Meteor Watch on the Sky tab (3.10): the chip, the panel, Orion's box, the swipes, the tally,
+                        the fireball and Oops, the end card and its table
+    Hunters, FamilyViews, FamilyBanner  Family Hunt (3.10): the hunters and their albums; the Hunt tab's chips, This
+                        week and the goal; the Sky tab's chip, Who's hunting? and Both saw it
     SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
     Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
                         cards, silhouettes and badges drawn
@@ -1131,6 +1170,15 @@ app/src/main/java/com/brandon/nightsky/
         EarthShadow     the Earth's shadow and the Belt of Venus (3.9): where they are, found in a picture
         SnowLook, Snowflakes  a snow crystal measured, and the 13 kinds weighed with where it grew (3.9)
         Eratosthenes    Measure the Earth (3.9): where the Sun is overhead, the distances, the readings, the answer
+        RainbowOptics   the rainbow from the physics (3.10): water's index, Descartes's angles, Airy's theory, the
+                        drops' size, the Sun's width, the colours
+        RainbowLook     a rainbow measured (3.10): the bow found, its circle, its colours, the textbook's fitted, the
+                        index from the bow and from the gap between two, the refusals, the words and cards
+        ShowerPicture   the shower picture (3.10): the night's meteors, the gnomonic chart, the radiant measured from
+                        the meteors alone, the drawing and the replay
+        MeteorWatch     Meteor Watch's sums (3.10): a swipe's shower, the hourly rate and the ZHR, the darkness
+                        from Orion's box, the watch kept, its table
+        Family          Family Hunt (3.10): the hunters, the weeks, the race, Both saw it, the family goal
         MeteorReel      the meteor highlights picture (3.6)
         Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks
