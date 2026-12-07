@@ -23,11 +23,12 @@ import java.util.Locale;
  * {@link #SIGMA_WIDE} times the grain anywhere, or {@link #SIGMA_NEAR} times within {@link #NEAR_SEARCH_DEG} of where
  * the target should be, are measured: small (not the edge of a cloud or of the Moon), and how bright against the sky.
  * <p>
- * Sure only when two of three chunks show it in the same place in the sky ({@link #SAME_PLACE}), about as bright
+ * Sure only when two of the last three chunks, at least {@link #BASELINE} frames apart, show it in the same place in
+ * the sky ({@link #SAME_PLACE}, or as far as the gyro can drift meanwhile: {@link #DRIFT}), about as bright
  * ({@link #FLUX_RATIO}), as bright as the target should be ({@link #C_LO} to {@link #C_HI} times), not too far from
  * where it should be, and the hand moved the picture meanwhile ({@link #MOVED_SP}): a speck fixed on the sensor (a hot
  * pixel, a speck of dust) would move with the phone, while a planet stays put in the sky; and a bird, a plane or a
- * drifting balloon is somewhere else a second later. One thread.
+ * drifting balloon is somewhere else a few seconds later. One thread.
  */
 public final class DayStack {
     /** The sky's blocks (superpixels a side). */
@@ -40,6 +41,13 @@ public final class DayStack {
     public static final double NEAR_SEARCH_DEG = 1;
     /** The same place in the sky in two chunks (superpixels); lights this near count as one thing (superpixels). */
     public static final double SAME_PLACE = 1.5, LINK = 4;
+    /**
+     * The gyro's drift the stack allows for (superpixels a frame: 1.5 px a second at 30 frames a second): a planet seems
+     * to creep across the stack that fast at most, a balloon faster.
+     */
+    public static final double DRIFT = 0.025;
+    /** Two looks this many frames apart at least (2 seconds), so that something creeping faster than the gyro has moved off. */
+    public static final int BASELINE = 60;
     /** About as bright from chunk to chunk (the most one may be over another). */
     public static final double FLUX_RATIO = 2;
     /** As bright as the target should be: this share of it to this many times it. */
@@ -48,6 +56,10 @@ public final class DayStack {
     public static final double RING_MAX = 0.6;
     /** Small, measured on the brightest only (at least {@link #SHAPE_SNR} times the grain): half its light within 0.5 to 3 px, not drawn out more than 2.5 to 1. */
     public static final double HALF_LO = 0.5, HALF_HI = 3, MOMENT_MAX = 2.5, SHAPE_SNR = 25;
+    /** Not sharper than the lens can draw a point: at most this share of the middle's light in one superpixel (a hot pixel has nearly all of it). */
+    public static final double SHARP_MAX = 0.6;
+    /** A chunk this many times the frames to be sure ({@link DayGuide#frames}): the stack isn't quite as good as the sums. */
+    public static final double CHUNK_SPARE = 1.25;
     /** A chunk's frames: at least a second's, at most five seconds' (the gyro drifts: longer smears the point). */
     public static final int CHUNK_MIN = 30, CHUNK_MAX = 150;
     /** The hand must move the picture at least this far in a chunk (superpixels) to tell a light in the sky from a speck on the sensor. */
@@ -86,17 +98,19 @@ public final class DayStack {
         public boolean still;
         /** The strongest light near where the target should be in the last chunk (times the grain; 0 none). */
         public double bestNear;
+        /** The middle frame (counted from the start) of the looks it was found in: where it is in the stack then. */
+        public double atFrame = Double.NaN;
         /** The last chunk's lights. */
         public List<Candidate> last = new ArrayList<Candidate>();
         /** What happened last, for the log. */
         public String why = "";
     }
 
-    /** One chunk's lights, and how far the hand moved the picture during it. */
+    /** One chunk's lights, how far the hand moved the picture during it, and its middle frame (counted from the start). */
     static final class Chunk {
         final List<Candidate> cands = new ArrayList<Candidate>();
         double span;
-        int index;
+        int index, mid, frames;
     }
 
     private final int fw, fh, rawW, rawH;
@@ -169,8 +183,8 @@ public final class DayStack {
 
     /** A chunk's frames for a target that needs {@code frames} to be sure of ({@link DayGuide#frames}): each chunk alone about that sure. */
     public static int chunkFor(double frames) {
-        if (Double.isNaN(frames) || frames > CHUNK_MAX) return CHUNK_MAX;
-        return Math.max(CHUNK_MIN, (int) Math.ceil(frames));
+        if (Double.isNaN(frames) || CHUNK_SPARE * frames > CHUNK_MAX) return CHUNK_MAX;
+        return Math.max(CHUNK_MIN, (int) Math.ceil(CHUNK_SPARE * frames));
     }
 
     public void setChunk(int frames) {
@@ -221,6 +235,7 @@ public final class DayStack {
         chunks.clear();
         haveLast = false;
         res.found = false;
+        res.atFrame = Double.NaN;
         res.frames = res.chunks = res.inChunk = 0;
         res.still = false;
         res.bestNear = 0;
@@ -378,6 +393,8 @@ public final class DayStack {
         double ratio = ratioSum / Math.max(1, frames);
         Chunk ch = new Chunk();
         ch.index = chunkNo++;
+        ch.frames = frames;
+        ch.mid = res.frames - frames / 2;
         ch.span = Math.max(maxX - minX, maxY - minY);
         // the lights: places sure enough, brighter than all round them
         double near = NEAR_SEARCH_DEG * pxPerDeg;
@@ -441,7 +458,7 @@ public final class DayStack {
         c.y = y + dy;
         // its middle's light and the ring's (grain units)
         double core = 0, ring = 0;
-        int nRing = 0;
+        int nRing = 0, nCore = 0;
         double sxx = 0, syy = 0, sxy = 0, sw = 0;
         for (int j = -RING; j <= RING; j++) {
             int yy = y + j;
@@ -455,6 +472,7 @@ public final class DayStack {
                 if (z != z) continue;
                 if (r2 <= CORE * CORE) {
                     core += z;
+                    nCore++;
                     sxx += z * rx * rx;
                     syy += z * ry * ry;
                     sxy += z * rx * ry;
@@ -468,10 +486,14 @@ public final class DayStack {
         c.core = core;
         c.ring = ring;
         int n = cnt[o];
-        // its light in pixels' worth of sky: each superpixel holds a quarter of a pixel's share (two greens of four)
-        c.c = n > 0 ? 4 * ratio * core / Math.sqrt(n) : Double.NaN;
+        // its light in pixels' worth of sky, over the ring's (each superpixel holds a quarter of a pixel's share: two greens of four)
+        double net = core - (nRing > 0 ? ring / nRing * nCore : 0);
+        c.c = n > 0 ? 4 * ratio * net / Math.sqrt(n) : Double.NaN;
         c.compact = core > 0 && ring <= RING_MAX * core + 2 * Math.sqrt(Math.max(1, nRing));
         if (c.snr >= SHAPE_SNR && sw > 0) {
+            // sharper than a point can be: a hot pixel, a cosmic ray
+            float peak = sum[o];
+            c.compact &= peak == peak && peak <= SHARP_MAX * core;
             // bright enough to measure its shape: how drawn out (the moments' axes) and half its light's radius
             double a = sxx / sw, b = syy / sw, h = sxy / sw;
             double tr = a + b, det = a * b - h * h, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
@@ -527,26 +549,39 @@ public final class DayStack {
         return true;
     }
 
-    /** After a chunk: sure of something yet? (Once sure, each chunk that shows it again puts its place right.) */
+    /** How far apart (superpixels) two looks {@code frames} apart may see the same thing in the sky: the same place, or as far as the gyro drifts meanwhile. */
+    public static double allowed(double frames) {
+        return Math.max(SAME_PLACE, DRIFT * Math.abs(frames));
+    }
+
+    private Chunk chunkOf(int index) {
+        for (Chunk ch : chunks) if (ch.index == index) return ch;
+        return null;
+    }
+
+    /** After a chunk: sure of something yet? (Once sure, each chunk that shows it again moves its place on.) */
     private void judge() {
+        Chunk now = chunks.get(chunks.size() - 1);
         if (res.found) {
-            // following it: a light again where it was
+            // following it: a light again where it was, or where the gyro's drift could have carried it
+            double reach = 2 * SAME_PLACE + DRIFT * Math.abs(now.mid - res.atFrame);
             Candidate best = null;
-            for (Candidate c : chunks.get(chunks.size() - 1).cands) {
-                if (c.snr < SIGMA_NEAR || !c.compact || Math.hypot(c.x - res.x, c.y - res.y) > 2 * SAME_PLACE) continue;
+            for (Candidate c : now.cands) {
+                if (c.snr < SIGMA_NEAR || !c.compact || Math.hypot(c.x - res.x, c.y - res.y) > reach) continue;
                 if (best == null || c.snr > best.snr) best = c;
             }
             if (best != null) {
-                res.x = 0.5 * (res.x + best.x);
-                res.y = 0.5 * (res.y + best.y);
+                res.x = best.x;
+                res.y = best.y;
+                res.atFrame = now.mid;
                 res.snr = best.snr;
                 res.c = best.c;
                 res.why = "seen again: " + best;
             }
             return;
         }
-        if (chunks.size() < 3) {
-            res.why = "chunk " + chunks.size() + " of 3";
+        if (chunks.size() < 2) {
+            res.why = "first look";
             return;
         }
         // the lights of the last three chunks fit to be it, put together by place
@@ -555,14 +590,15 @@ public final class DayStack {
             for (Candidate c : ch.cands) {
                 if (!fit(c)) continue;
                 List<Candidate> join = null;
-                for (List<Candidate> t : things) {
-                    for (Candidate m : t) {
-                        if (Math.hypot(m.x - c.x, m.y - c.y) <= LINK) {
-                            join = t;
+                for (int k = 0; k < things.size() && join == null; k++) {
+                    for (Candidate m : things.get(k)) {
+                        Chunk mc = chunkOf(m.chunk);
+                        double df = mc == null ? 0 : Math.abs(mc.mid - ch.mid);
+                        if (Math.hypot(m.x - c.x, m.y - c.y) <= LINK + DRIFT * df) {
+                            join = things.get(k);
                             break;
                         }
                     }
-                    if (join != null) break;
                 }
                 if (join == null) things.add(join = new ArrayList<Candidate>());
                 join.add(c);
@@ -570,7 +606,7 @@ public final class DayStack {
         }
         List<Candidate> sure = null;
         double sureOff = Double.MAX_VALUE;
-        String why = "nothing in two chunks";
+        String why = "nothing seen twice";
         for (List<Candidate> t : things) {
             // the strongest in each chunk
             List<Candidate> per = new ArrayList<Candidate>();
@@ -581,18 +617,26 @@ public final class DayStack {
                 else if (c.snr > same.snr) per.set(per.indexOf(same), c);
             }
             if (per.size() < 2) continue;
-            boolean together = true, alike = true, moved = true;
+            boolean together = true, moved = true;
+            int apart = 0;
             double cMin = Double.MAX_VALUE, cMax = 0;
             for (int a = 0; a < per.size(); a++) {
                 Candidate p = per.get(a);
-                for (int b = 0; b < a; b++) together &= Math.hypot(p.x - per.get(b).x, p.y - per.get(b).y) <= SAME_PLACE;
+                Chunk pc = chunkOf(p.chunk);
+                for (int b = 0; b < a; b++) {
+                    Candidate q = per.get(b);
+                    Chunk qc = chunkOf(q.chunk);
+                    int df = pc == null || qc == null ? 0 : Math.abs(pc.mid - qc.mid);
+                    together &= Math.hypot(p.x - q.x, p.y - q.y) <= allowed(df);
+                    apart = Math.max(apart, df);
+                }
                 if (p.c > 0) {
                     cMin = Math.min(cMin, p.c);
                     cMax = Math.max(cMax, p.c);
                 }
-                for (Chunk ch : chunks) if (ch.index == p.chunk) moved &= ch.span >= MOVED_SP;
+                moved &= pc != null && pc.span >= MOVED_SP;
             }
-            alike = cMax <= 0 || cMax <= FLUX_RATIO * cMin;
+            boolean alike = cMax <= 0 || cMax <= FLUX_RATIO * cMin;
             if (!together) {
                 why = "a light that moved: " + per;
                 continue;
@@ -605,12 +649,13 @@ public final class DayStack {
                 why = "the phone too still to tell: " + per;
                 continue;
             }
-            double mx = 0, my = 0;
-            for (Candidate p : per) {
-                mx += p.x;
-                my += p.y;
+            if (apart < BASELINE) {
+                why = "seen twice, looking once more: " + per;
+                continue;
             }
-            double off = Math.hypot(mx / per.size() - predX, my / per.size() - predY);
+            Candidate latest = per.get(0);
+            for (Candidate p : per) if (p.chunk > latest.chunk) latest = p;
+            double off = Math.hypot(latest.x - predX, latest.y - predY);
             if (off < sureOff) {
                 sureOff = off;
                 sure = per;
@@ -620,20 +665,23 @@ public final class DayStack {
             res.why = why;
             return;
         }
-        double mx = 0, my = 0, cs = 0, best = 0;
+        // its place now: the latest look's (the gyro's drift moves it on a little each chunk); its light: the looks' average
+        Candidate latest = sure.get(0);
+        double cs = 0, best = 0;
         int nc = 0;
         for (Candidate p : sure) {
-            mx += p.x;
-            my += p.y;
+            if (p.chunk > latest.chunk) latest = p;
             if (p.c > 0) {
                 cs += p.c;
                 nc++;
             }
             best = Math.max(best, p.snr);
         }
+        Chunk lc = chunkOf(latest.chunk);
         res.found = true;
-        res.x = mx / sure.size();
-        res.y = my / sure.size();
+        res.x = latest.x;
+        res.y = latest.y;
+        res.atFrame = lc == null ? res.frames : lc.mid;
         res.snr = best;
         res.c = nc > 0 ? cs / nc : Double.NaN;
         res.why = "sure: " + sure;

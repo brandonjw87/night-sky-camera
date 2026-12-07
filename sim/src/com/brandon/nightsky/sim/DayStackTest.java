@@ -1,0 +1,547 @@
+package com.brandon.nightsky.sim;
+
+import com.brandon.nightsky.processing.Astro;
+import com.brandon.nightsky.processing.DayGuide;
+import com.brandon.nightsky.processing.DayStack;
+import com.brandon.nightsky.processing.SensorSpec;
+import com.brandon.nightsky.processing.Tonight;
+
+import java.io.File;
+import java.nio.ShortBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.TimeZone;
+
+/**
+ * Planets and stars by day (3.10) checked. The daytime sky's brightness (Schaefer's model) against the research note's
+ * check and its worked table for 40°N 75°W; when each target can be found (Jupiter's daytime stretches this season
+ * against the note's; never Mercury); then the stacker on a simulated 5x: a patch of blue sky with a gradient, the lens's
+ * darker corners, the pixels' own small differences in sensitivity and the photons' grain, a hand that shakes, a gyro
+ * that tells the truth give or take a little and drifts, and in it a faint point at a given contrast. The point found
+ * where it was drawn, after about the frames the guide promised; nothing found in an empty sky, nor in hot pixels (the
+ * phone shaken or held still), a plane with its contrail, a bird, or a balloon drifting through.
+ * <p>
+ * Usage: DayStackTest [out dir]
+ */
+public final class DayStackTest {
+    static int failed;
+
+    static void check(String what, boolean ok, String detail) {
+        System.out.println("  " + (ok ? "PASS" : "FAIL") + ": " + what + (detail.isEmpty() ? "" : " (" + detail + ")"));
+        if (!ok) failed++;
+    }
+
+    static final double LAT = 40, LON = -75;
+    static final TimeZone NY = TimeZone.getTimeZone("America/New_York");
+
+    public static void main(String[] args) throws Exception {
+        File out = new File(args.length > 0 ? args[0] : "/tmp/daystacktest");
+        out.mkdirs();
+        skyModel();
+        worked();
+        findable();
+        windows();
+        stacker();
+        System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // the sky's brightness
+
+    static void skyModel() {
+        System.out.println("== the daytime sky's brightness (Schaefer 1993)");
+        double mu = DayGuide.skyMu(30, 90, 30, 0.25);
+        double cd = DayGuide.candela(mu);
+        // the note's check says about 4.1 (2,500 cd/m²); its own formula gives 4.3 there (4.1 at k 0.30, or 60° from the Sun)
+        check("the note's check: 90° from the Sun, the Sun 30° up, 60° up, k 0.25: about 4.1 mag/arcsec²", Math.abs(mu - 4.1) < 0.25,
+                String.format(Locale.US, "%.2f, %.0f cd/m²; at k 0.30 %.2f; 60° from the Sun %.2f", mu, cd, DayGuide.skyMu(30, 90, 30, 0.30),
+                        DayGuide.skyMu(30, 60, 30, 0.25)));
+        check("a clear blue sky 60° to 120° from the Sun: 1,600 to 5,000 cd/m² (as measured)", inRange(30, 60, 30) && inRange(30, 120, 30)
+                && inRange(45, 90, 45), String.format(Locale.US, "%.0f, %.0f, %.0f cd/m²", DayGuide.candela(DayGuide.skyMu(30, 60, 30, 0.25)),
+                DayGuide.candela(DayGuide.skyMu(30, 120, 30, 0.25)), DayGuide.candela(DayGuide.skyMu(45, 90, 45, 0.25))));
+        check("brighter nearer the Sun, in haze and low down", DayGuide.skyMu(30, 30, 30, 0.25) < DayGuide.skyMu(30, 90, 30, 0.25)
+                && DayGuide.skyMu(30, 90, 30, 0.45) < DayGuide.skyMu(30, 90, 30, 0.25) && DayGuide.skyMu(80, 90, 30, 0.25) < DayGuide.skyMu(30, 90, 30, 0.25), "");
+        check("darker as the Sun goes down: 15°, 5°, 1° up, -3°", DayGuide.skyMu(40, 90, 15, 0.25) < DayGuide.skyMu(40, 90, 5, 0.25)
+                && DayGuide.skyMu(40, 90, 5, 0.25) < DayGuide.skyMu(40, 90, 1, 0.25) && DayGuide.skyMu(40, 90, 1, 0.25) < DayGuide.skyMu(40, 90, -3, 0.25),
+                String.format(Locale.US, "%.1f, %.1f, %.1f, %.1f", DayGuide.skyMu(40, 90, 15, 0.25), DayGuide.skyMu(40, 90, 5, 0.25),
+                        DayGuide.skyMu(40, 90, 1, 0.25), DayGuide.skyMu(40, 90, -3, 0.25)));
+        check("the air's thickness: 1 overhead, 2 at 30° up, finite (40) at the horizon", Math.abs(DayGuide.airmass(0) - 1) < 0.001
+                && Math.abs(DayGuide.airmass(60) - 2) < 0.01 && Math.abs(DayGuide.airmass(90) - 40) < 0.01, "");
+        double s1 = DayGuide.snr1(0.61, 600, 1.3);
+        check("one frame of Jupiter at c 0.61: 2.4 times the grain, 8 or 9 frames to 7 (the note's sums)", Math.abs(s1 - 2.4) < 0.1
+                && Math.abs(DayGuide.frames(0.61, 600, 1.3) - 8.5) < 0.8, String.format(Locale.US, "%.2f, %.1f frames", s1, DayGuide.frames(0.61, 600, 1.3)));
+        check("at 2,000 electrons a third of the frames", Math.abs(DayGuide.frames(0.61, 600, 1.3) / DayGuide.frames(0.61, 2000, 1.3) - 3.33) < 0.05, "");
+    }
+
+    static boolean inRange(double z, double rho, double sun) {
+        double cd = DayGuide.candela(DayGuide.skyMu(z, rho, sun, 0.25));
+        return cd >= 1600 && cd <= 5000;
+    }
+
+    /** A row of the note's worked table: a target at a moment (UTC), the air's k; the note's sky, contrast and frames. */
+    static void row(String what, String id, long ms, double k, double mu, double c, double frames) {
+        DayGuide.Sight s = DayGuide.sight(DayGuide.target(id), LAT, LON, ms, k);
+        boolean ok = Math.abs(s.mu - mu) < (mu > 5 ? 0.35 : 0.2) && s.contrast > c / 1.5 && s.contrast < c * 1.5 && s.frames < frames * 2.1
+                && s.frames > frames / 2.1;
+        check(what, ok, String.format(Locale.US, "%.0f° up, %.0f° from the Sun, the Sun %.1f° up: μ %.2f (note %.2f), c %.2f (%.2f), %.0f frames (%.0f)",
+                s.alt, s.elong, s.sunAlt, s.mu, mu, s.contrast, c, s.frames, frames));
+    }
+
+    /** The first minute after {@code from} the Sun is {@code deg} up. */
+    static long sunAt(long from, double deg) {
+        for (long t = from; t < from + 12 * 3600_000L; t += 60_000L) {
+            if (Tonight.sunAlt(t, LAT * Astro.DEG, LON * Astro.DEG) >= deg) return t;
+        }
+        return from;
+    }
+
+    /** The first minute after {@code from} the Sun is lower than {@code deg}. */
+    static long sunBelow(long from, double deg) {
+        for (long t = from; t < from + 12 * 3600_000L; t += 60_000L) {
+            if (Tonight.sunAlt(t, LAT * Astro.DEG, LON * Astro.DEG) < deg) return t;
+        }
+        return from;
+    }
+
+    static void worked() {
+        System.out.println("== the note's worked numbers, 40°N 75°W (k 0.25 unless said, 600 electrons)");
+        long dec1 = MoonshotTest.utc(2026, 12, 1, 11, 0);
+        row("Jupiter at sunrise December 1 (the Sun 1° up): one frame", "jupiter", sunAt(dec1, 1), 0.25, 6.1, 5.2, 1);
+        row("Jupiter December 1 8:50 a.m.: 8 frames", "jupiter", MoonshotTest.utc(2026, 12, 1, 13, 50), 0.25, 3.85, 0.61, 8);
+        row("Jupiter April 15 6:10 p.m.: 5 frames", "jupiter", MoonshotTest.utc(2027, 4, 15, 22, 10), 0.25, 4.06, 0.83, 5);
+        row("the same in haze (k 0.45): 23 frames", "jupiter", MoonshotTest.utc(2027, 4, 15, 22, 10), 0.45, 3.45, 0.37, 23);
+        row("Mars April 15 6 p.m., a deep blue sky (k 0.20): 105 frames", "mars", MoonshotTest.utc(2027, 4, 15, 22, 0), 0.20, 4.2, 0.15, 105);
+        row("the same, a paler sky (k 0.30): 304 frames", "mars", MoonshotTest.utc(2027, 4, 15, 22, 0), 0.30, 3.8, 0.09, 304);
+        row("Sirius April 5 5:50 p.m.: 24 frames", "sirius", MoonshotTest.utc(2027, 4, 5, 21, 50), 0.25, 3.9, 0.31, 24);
+        row("Vega overhead December 5 1:20 p.m.: 91 frames", "vega", MoonshotTest.utc(2026, 12, 5, 18, 20), 0.25, 4.4, 0.16, 91);
+        row("Saturn January 1 2:50 p.m.: 1,600 frames (not findable)", "saturn", MoonshotTest.utc(2027, 1, 1, 19, 50), 0.25, 3.8, 0.04, 1600);
+        row("Saturn at sunset January 1 (4:40 p.m.): 21 frames", "saturn", MoonshotTest.utc(2027, 1, 1, 21, 40), 0.25, 6.0, 0.34, 21);
+        row("Venus on a December morning, the Sun 15° up: one frame", "venus", sunAt(dec1, 15), 0.25, 3.6, 4.4, 1);
+    }
+
+    static void findable() {
+        System.out.println("== what can be found when");
+        DayGuide.Target jup = DayGuide.target("jupiter");
+        DayGuide.Sight a = DayGuide.sight(jup, LAT, LON, MoonshotTest.utc(2026, 12, 1, 13, 50));
+        DayGuide.Sight b = DayGuide.sight(jup, LAT, LON, MoonshotTest.utc(2027, 4, 15, 22, 10));
+        DayGuide.Sight c = DayGuide.sight(jup, LAT, LON, MoonshotTest.utc(2027, 2, 11, 17, 0));
+        check("Jupiter findable December 1 8:50 a.m. and April 15 6:10 p.m.; not at noon on February 11 (below the horizon at opposition)",
+                a.findable && b.findable && !c.findable, String.format(Locale.US, "%.0f°, %.0f°, %.0f° up", a.alt, b.alt, c.alt));
+        check("hold still about 3 seconds for Jupiter on December 1", DayGuide.holdWords(DayGuide.holdSeconds(a.frames, 30)).equals("about 3 seconds"),
+                DayGuide.holdWords(DayGuide.holdSeconds(a.frames, 30)));
+        DayGuide.Sight sat = DayGuide.sight(DayGuide.target("saturn"), LAT, LON, MoonshotTest.utc(2027, 1, 1, 19, 50));
+        DayGuide.Sight satSet = DayGuide.sight(DayGuide.target("saturn"), LAT, LON, MoonshotTest.utc(2027, 1, 1, 21, 40));
+        check("Saturn: not in the afternoon (too many frames), yes at sunset", !sat.findable && satSet.findable,
+                String.format(Locale.US, "%.0f and %.0f frames", sat.frames, satSet.frames));
+        // Mercury: never 30° from the Sun this season, so never offered
+        DayGuide.Target mercury = DayGuide.Target.planet(0);
+        double most = 0;
+        boolean ever = false;
+        for (long t = MoonshotTest.utc(2026, 12, 1, 0, 0); t < MoonshotTest.utc(2027, 5, 1, 0, 0); t += 3600_000L) {
+            DayGuide.Sight m = DayGuide.sight(mercury, LAT, LON, t);
+            most = Math.max(most, m.elong);
+            ever |= m.findable;
+        }
+        check("Mercury never (at most 28° from the Sun, December to April), and not on the list", !ever && most < 30 && DayGuide.target("mercury") == null,
+                String.format(Locale.US, "at most %.1f°", most));
+        boolean near = false;
+        for (DayGuide.Target t : DayGuide.TARGETS) {
+            for (long ms = MoonshotTest.utc(2026, 12, 1, 0, 0); ms < MoonshotTest.utc(2027, 5, 1, 0, 0); ms += 3 * 3600_000L) {
+                DayGuide.Sight s = DayGuide.sight(t, LAT, LON, ms);
+                if (s.findable && s.elong < DayGuide.TARGET_ELONG) near = true;
+            }
+        }
+        check("nothing is ever offered closer than 30° to the Sun", !near, "");
+        List<DayGuide.Today> list = DayGuide.todays(LAT, LON, MoonshotTest.utc(2026, 12, 1, 13, 50), NY, false);
+        StringBuilder names = new StringBuilder();
+        for (DayGuide.Today d : list) names.append(names.length() == 0 ? "" : ", ").append(d.target.name);
+        check("December 1 at 8:50 a.m.: Venus and Jupiter findable now, the experts' stars left out",
+                list.size() >= 2 && list.get(0).now.findable && list.get(1).now.findable && names.indexOf("Jupiter") >= 0 && names.indexOf("Venus") >= 0
+                        && names.indexOf("Vega") < 0, names.toString());
+        for (DayGuide.Today d : list) System.out.println("    " + DayGuide.todayWords(d, MoonshotTest.utc(2026, 12, 1, 13, 50), NY));
+        List<DayGuide.Today> experts = DayGuide.todays(LAT, LON, MoonshotTest.utc(2026, 12, 5, 18, 20), NY, true);
+        boolean vega = false;
+        for (DayGuide.Today d : experts) vega |= d.target.id.equals("vega") && d.now.findable;
+        check("December 5 at 1:20 p.m., for experts: Vega overhead", vega, "");
+    }
+
+    /** Jupiter's findable stretches on a day (local), against the note's (local clock, minutes after midnight); -1, -1: none. */
+    static void window(int y, int mo, int d, int from, int to, String note) {
+        long noon = MoonshotTest.utc(y, mo, d, 17, 0);
+        DayGuide.Today t = DayGuide.today(DayGuide.target("jupiter"), LAT, LON, noon, NY);
+        StringBuilder sb = new StringBuilder();
+        for (long[] w : t.windows) sb.append(sb.length() == 0 ? "" : ", ").append(Tonight.clock(w[0], NY)).append("-").append(Tonight.clock(w[1], NY));
+        long midnight = DayGuide.midnight(noon, NY);
+        boolean ok;
+        if (from < 0) {
+            ok = t.windows.isEmpty() || (to > 0 && t.windows.get(t.windows.size() - 1)[1] <= midnight + to * 60_000L);
+        } else {
+            ok = false;
+            for (long[] w : t.windows) {
+                double a = (w[0] - midnight) / 60_000.0, b = (w[1] - midnight) / 60_000.0;
+                if (Math.abs(a - from) <= 20 && Math.abs(b - to) <= 20) ok = true;
+            }
+        }
+        check(String.format(Locale.US, "Jupiter %d-%02d-%02d: %s", y, mo, d, note), ok, sb.length() == 0 ? "none" : sb.toString());
+    }
+
+    static void windows() {
+        System.out.println("== Jupiter by day, 2026-27 (the note's stretches, to 20 minutes)");
+        window(2026, 12, 1, 7 * 60 + 10, 10 * 60 + 40, "7:10 to 10:40 a.m.");
+        window(2026, 12, 15, 7 * 60 + 20, 9 * 60 + 40, "7:20 to 9:40 a.m.");
+        window(2027, 1, 1, 7 * 60 + 30, 8 * 60 + 30, "7:30 to 8:30 a.m.");
+        window(2027, 1, 15, -1, 7 * 60 + 45, "gone by 7:40 a.m.");
+        window(2027, 2, 11, -1, -1, "none (opposite the Sun)");
+        window(2027, 3, 15, 17 * 60 + 20, 19 * 60, "5:20 to 7 p.m.");
+        window(2027, 4, 1, 16 * 60 + 10, 19 * 60 + 20, "4:10 to 7:20 p.m.");
+        window(2027, 4, 15, 15 * 60 + 10, 19 * 60 + 30, "3:10 to 7:30 p.m.");
+        window(2027, 4, 30, 14 * 60 + 20, 19 * 60 + 50, "2:20 to 7:50 p.m.");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // the stacker on a simulated 5x
+
+    /** Something in the simulated sky: a point (a planet, a star, a plane, a balloon), a blob (a bird) or a line (a contrail). */
+    static final class Thing {
+        /** Where in the sky at frame 0 (px of the first frame), and its own motion (px a frame). */
+        double u, v, du, dv;
+        /** Its light: a point's or a blob's whole light in pixels' worth of the sky round it; a line's at its middle, as a share of the sky. */
+        double c;
+        /** Its blur (px). */
+        double sigma;
+        int from, to = Integer.MAX_VALUE;
+        boolean line;
+
+        static Thing point(double u, double v, double c, double sigma) {
+            Thing t = new Thing();
+            t.u = u;
+            t.v = v;
+            t.c = c;
+            t.sigma = sigma;
+            return t;
+        }
+    }
+
+    /**
+     * The 5x on a patch of blue sky: RGGB 10-bit RAW, black 64, the sky at 0.40 of the range in the middle, the corners
+     * 35% darker (the lens), a gradient across the sky (brighter toward the Sun's side), each pixel's sensitivity 0.7%
+     * its own, the photons' grain (600 electrons a green pixel in the middle) and the read noise; a hand that shakes it
+     * about 15 px a frame round where it's held and turns it a little; a gyro that says where it went, half a pixel out
+     * each frame and drifting 1 px a second.
+     */
+    static final class Sky5x {
+        static final int W = 1024, H = 768;
+        final SensorSpec spec = new SensorSpec();
+        final double level = 0.40 * (1023 - 64), ne, gain, read = 1.5;
+        final double cx = (W - 1) / 2.0, cy = (H - 1) / 2.0;
+        final float[] vp = new float[W * H];
+        final float[] extra = new float[W * H];
+        final short[] frame = new short[W * H];
+        final Random rnd;
+        final float[] gauss = new float[1 << 22];
+        /** The hand: how much of the last frame's place it keeps, how far it moves each frame (px), its turn (radians). */
+        double keep = 0.95, shake = 15, turn = 0.0003;
+        double gyroNoise = 0.5, driftX, driftY;
+        /** The sky's gradient: this much brighter across half the frame, toward this direction (radians). */
+        double grad = 0.25, gradDir = 0.4;
+        double tx, ty, th, gtx, gty, gth;
+        int n = -1;
+        final List<Thing> things = new ArrayList<Thing>();
+        /** Hot pixels: {x, y, DN over the rest}. */
+        final List<int[]> hot = new ArrayList<int[]>();
+
+        Sky5x(long seed, double electrons) {
+            rnd = new Random(seed);
+            ne = electrons;
+            gain = ne / level;
+            for (int i = 0; i < gauss.length; i++) gauss[i] = (float) rnd.nextGaussian();
+            double r2c = cx * cx + cy * cy;
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < W; x++) {
+                    double r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                    double ch = ((x & 1) == 0 && (y & 1) == 0) ? 0.55 : ((x & 1) == 1 && (y & 1) == 1) ? 1.25 : 1;
+                    vp[y * W + x] = (float) ((1 - 0.35 * r2 / r2c) * (1 + 0.007 * rnd.nextGaussian()) * ch);
+                }
+            }
+            double a = rnd.nextDouble() * 2 * Math.PI;
+            driftX = Math.cos(a) / 30.0;
+            driftY = Math.sin(a) / 30.0;
+        }
+
+        /** Held still (on a wall, say): the hand barely moves it. */
+        void still() {
+            shake = 0.03;
+            turn = 0;
+        }
+
+        /** The next frame. */
+        ShortBuffer next() {
+            n++;
+            tx = keep * tx + shake * rnd.nextGaussian();
+            ty = keep * ty + shake * rnd.nextGaussian();
+            th = keep * th + turn * rnd.nextGaussian();
+            gtx = tx + gyroNoise * rnd.nextGaussian() + driftX * n;
+            gty = ty + gyroNoise * rnd.nextGaussian() + driftY * n;
+            gth = th + 0.0001 * rnd.nextGaussian();
+            java.util.Arrays.fill(extra, 0);
+            double cs = Math.cos(th), sn = Math.sin(th);
+            // the sky's gradient on the sensor: the sky's direction turned with the phone
+            double ex = Math.cos(gradDir) * cs - Math.sin(gradDir) * sn, ey = Math.cos(gradDir) * sn + Math.sin(gradDir) * cs;
+            double gk = grad / (W / 2.0);
+            for (Thing t : things) {
+                if (n < t.from || n >= t.to) continue;
+                double su = t.u + t.du * n, sv = t.v + t.dv * n;
+                double x = cs * (su - cx) - sn * (sv - cy) + cx + tx, y = sn * (su - cx) + cs * (sv - cy) + cy + ty;
+                if (t.line) drawLine(x, y, t.du, t.dv, t.c, t.sigma, cs, sn, ex, ey, gk);
+                else drawPoint(x, y, t.c, t.sigma, ex, ey, gk);
+            }
+            int start = rnd.nextInt(gauss.length), stride = 2 * rnd.nextInt(1 << 20) + 1, mask = gauss.length - 1;
+            int k = start;
+            double r2 = read * read;
+            for (int y = 0; y < H; y++) {
+                double g0 = 1 + gk * ((0 - cx - tx) * ex + (y - cy - ty) * ey);
+                int o = y * W;
+                for (int x = 0; x < W; x++, o++) {
+                    double sky = level * (g0 + gk * x * ex);
+                    double s = vp[o] * (sky + extra[o]);
+                    double v = s + Math.sqrt(Math.max(0, s) / gain + r2) * gauss[k & mask];
+                    k += stride;
+                    int dn = (int) Math.round(64 + v);
+                    frame[o] = (short) Math.max(0, Math.min(1023, dn));
+                }
+            }
+            for (int[] h : hot) {
+                int o = h[1] * W + h[0];
+                frame[o] = (short) Math.min(1023, frame[o] + h[2]);
+            }
+            return ShortBuffer.wrap(frame);
+        }
+
+        /** The sky's level (DN) at a place on the sensor, without the pixels' own sensitivity. */
+        double skyAt(double x, double y, double ex, double ey, double gk) {
+            double r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+            return level * (1 + gk * ((x - cx - tx) * ex + (y - cy - ty) * ey)) * (1 - 0.35 * r2 / (cx * cx + cy * cy));
+        }
+
+        /** A Gaussian point of light {@code c} pixels' worth of the sky round it, at (x, y) on the sensor. */
+        void drawPoint(double x, double y, double c, double sigma, double ex, double ey, double gk) {
+            double f = c * skyAt(x, y, ex, ey, gk) / (1 - 0.35 * ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (cx * cx + cy * cy));
+            // (the lens darkens the point as much as the sky: vp has it per pixel)
+            int r = (int) Math.ceil(5 * sigma);
+            int x0 = (int) Math.round(x), y0 = (int) Math.round(y);
+            double[] wx = new double[2 * r + 1], wy = new double[2 * r + 1];
+            for (int i = -r; i <= r; i++) {
+                wx[i + r] = phi((x0 + i + 0.5 - x) / sigma) - phi((x0 + i - 0.5 - x) / sigma);
+                wy[i + r] = phi((y0 + i + 0.5 - y) / sigma) - phi((y0 + i - 0.5 - y) / sigma);
+            }
+            for (int j = -r; j <= r; j++) {
+                int yy = y0 + j;
+                if (yy < 0 || yy >= H) continue;
+                for (int i = -r; i <= r; i++) {
+                    int xx = x0 + i;
+                    if (xx < 0 || xx >= W) continue;
+                    double col = ((xx & 1) == 0 && (yy & 1) == 0) ? 1.4 : ((xx & 1) == 1 && (yy & 1) == 1) ? 0.6 : 1;
+                    extra[yy * W + xx] += (float) (f * wx[i + r] * wy[j + r] * col);
+                }
+            }
+        }
+
+        /** A line through (x, y) on the sensor along the sky's (du, dv), {@code share} of the sky at its middle, {@code sigma} px wide. */
+        void drawLine(double x, double y, double du, double dv, double share, double sigma, double cs, double sn, double ex, double ey, double gk) {
+            double len = Math.hypot(du, dv);
+            double lx = (cs * du - sn * dv) / len, ly = (sn * du + cs * dv) / len;
+            for (int yy = 0; yy < H; yy++) {
+                for (int xx = 0; xx < W; xx++) {
+                    double d = (xx - x) * ly - (yy - y) * lx;
+                    if (Math.abs(d) > 5 * sigma) continue;
+                    extra[yy * W + xx] += (float) (share * level * (1 + gk * ((xx - cx - tx) * ex + (yy - cy - ty) * ey)) * Math.exp(-d * d / (2 * sigma * sigma)));
+                }
+            }
+        }
+
+        /** The gyro's map for this frame: the stack's superpixels (the first frame's sky) to this frame's. */
+        double[] stackToFrame() {
+            double cs = Math.cos(gth), sn = Math.sin(gth);
+            double ax = 0.5 - cx, ay = 0.5 - cy;
+            double bx = (cs * ax - sn * ay + cx + gtx - 0.5) / 2, by = (sn * ax + cs * ay + cy + gty - 0.5) / 2;
+            return new double[]{cs, -sn, bx, sn, cs, by, 0, 0, 1};
+        }
+
+        /** Where a still point of the sky (px of the first frame) is in the stack at frame {@code at} (superpixels): the gyro's drift moves it. */
+        double[] inStack(double u, double v, double at) {
+            return new double[]{DayStack.superOf(u - driftX * at), DayStack.superOf(v - driftY * at)};
+        }
+    }
+
+    static double phi(double z) {
+        return 0.5 * (1 + erf(z / Math.sqrt(2)));
+    }
+
+    /** Abramowitz and Stegun 7.1.26 (to 1.5e-7). */
+    static double erf(double x) {
+        double t = 1 / (1 + 0.3275911 * Math.abs(x));
+        double y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+        return x >= 0 ? y : -y;
+    }
+
+    /** A run: frames until found (or {@code max}); the stack's result. */
+    static final class Run {
+        DayStack.Result res;
+        int foundAt = -1;
+        double errPx = Double.NaN;
+        String log = "";
+    }
+
+    static Run run(Sky5x sky, DayStack st, int max, Thing truth) {
+        Run r = new Run();
+        StringBuilder log = new StringBuilder();
+        int chunks = 0;
+        for (int f = 0; f < max; f++) {
+            ShortBuffer b = sky.next();
+            DayStack.Result res = st.add(b, Sky5x.W, sky.stackToFrame());
+            if (res.chunks != chunks) {
+                chunks = res.chunks;
+                log.append(String.format(Locale.US, "      chunk %d (%d frames): %s; best near %.1f%s%n", chunks, res.frames, res.why, res.bestNear,
+                        res.still ? "; too still" : ""));
+            }
+            if (res.found && r.foundAt < 0) {
+                r.foundAt = res.frames;
+                if (truth != null) {
+                    double[] at = sky.inStack(truth.u + truth.du * res.atFrame, truth.v + truth.dv * res.atFrame, res.atFrame);
+                    r.errPx = 2 * Math.hypot(res.x - at[0], res.y - at[1]);
+                }
+                break;
+            }
+        }
+        r.res = st.result();
+        r.log = log.toString();
+        return r;
+    }
+
+    static DayStack stackFor(Sky5x sky, double predU, double predV, double cPred, double framesPred, double nearDeg) {
+        DayStack st = new DayStack(Sky5x.W, Sky5x.H, sky.spec);
+        st.setChunk(DayStack.chunkFor(framesPred));
+        st.setPrediction(DayStack.superOf(predU), DayStack.superOf(predV), 3600 / (2 * DayGuide.ARCSEC_PX), nearDeg, cPred);
+        return st;
+    }
+
+    /** A target of contrast {@code c} and radius {@code radiusPx} drawn {@code offPx} from where it's predicted: found where drawn, about when promised? */
+    static void target(String what, long seed, double c, double radiusPx, double offX, double offY, int slackChunks) {
+        Sky5x sky = new Sky5x(seed, DayGuide.NE_REF);
+        double sigma = Math.sqrt(DayGuide.PSF_SIGMA * DayGuide.PSF_SIGMA + radiusPx * radiusPx / 4);
+        double u = sky.cx + 0.37 - offX / 2, v = sky.cy - 0.21 - offY / 2;
+        Thing t = Thing.point(u, v, c, sigma);
+        sky.things.add(t);
+        double predicted = DayGuide.frames(c, DayGuide.NE_REF, radiusPx);
+        int chunk = DayStack.chunkFor(predicted), promised = (int) Math.round(DayGuide.holdSeconds(predicted, 30) * 30);
+        DayStack st = stackFor(sky, u + offX, v + offY, c, predicted, 12);
+        Run r = run(sky, st, promised + slackChunks * chunk, t);
+        System.out.print(r.log);
+        double measured = r.res.found ? st.result().snr : Double.NaN;
+        double simFrames = chunk * (DayGuide.SURE / measured) * (DayGuide.SURE / measured);
+        check(what + ": found within 2 px of where it was drawn", r.foundAt > 0 && r.errPx <= 2, r.foundAt > 0 ? String.format(Locale.US,
+                "%.2f px off, after %d frames (promised %d: %s), c %.2f (drawn %.2f)", r.errPx, r.foundAt, promised,
+                DayGuide.holdWords(promised / 30.0), r.res.c, c) : "not found: " + r.res.why);
+        if (r.foundAt > 0) {
+            check(what + ": the frames to be sure as the guide works them out, to a factor of 2", simFrames < 2 * predicted && simFrames > predicted / 2,
+                    String.format(Locale.US, "%.1f times the grain in %d frames: %.0f frames to 7 (guide %.0f)", measured, chunk, simFrames, predicted));
+            check(what + ": its brightness measured to 40%", r.res.c > c / 1.4 && r.res.c < c * 1.4, String.format(Locale.US, "c %.2f (drawn %.2f)", r.res.c, c));
+            if (offX != 0 || offY != 0) {
+                double fixDeg = Math.hypot(r.res.x - DayStack.superOf(u + offX), r.res.y - DayStack.superOf(v + offY)) / (3600 / (2 * DayGuide.ARCSEC_PX));
+                double drawn = Math.hypot(offX, offY) * DayGuide.ARCSEC_PX / 3600;
+                check(what + ": the compass's error measured to 0.05°", Math.abs(fixDeg - drawn) < 0.05,
+                        String.format(Locale.US, "%.2f° (drawn %.2f°)", fixDeg, drawn));
+            }
+            check(what + ": found within the promised time" + (slackChunks > 0 ? " (or a chunk more)" : ""), r.foundAt <= promised + (slackChunks > 0 ? chunk : 0),
+                    r.foundAt + " frames, promised " + promised);
+        }
+    }
+
+    /** Nothing that should be found: not found in {@code frames}. */
+    static Run nothing(String what, Sky5x sky, double cPred, double framesPred, int frames, String extra) {
+        DayStack st = stackFor(sky, sky.cx + 40, sky.cy - 30, cPred, framesPred, 12);
+        Run r = run(sky, st, frames, null);
+        System.out.print(r.log.length() > 2000 ? r.log.substring(r.log.length() - 2000) : r.log);
+        double strongest = 0;
+        for (DayStack.Candidate c : r.res.last) strongest = Math.max(strongest, c.snr);
+        check(what, !r.res.found, String.format(Locale.US, "%d frames, %d chunks; %s%s", r.res.frames, r.res.chunks,
+                r.res.found ? "found: " + r.res.why : "last: " + r.res.why, extra));
+        return r;
+    }
+
+    static void stacker() {
+        System.out.println("== the stacker on a simulated 5x (1024 x 768 of the sensor, 600 electrons of sky)");
+        long t0 = System.currentTimeMillis();
+        check("a chunk a second at least, five seconds at most", DayStack.chunkFor(1) == 30 && DayStack.chunkFor(8.5) == 30 && DayStack.chunkFor(104) == 130
+                && DayStack.chunkFor(1e6) == 150 && DayStack.chunkFor(Double.NaN) == 150, "");
+        target("Jupiter (c 0.6, a 1.3 px disk)", 11, 0.6, 1.3, 0, 0, 0);
+        target("Venus-bright (c 5, one frame's worth)", 12, 5, 1.0, 0, 0, 0);
+        target("Mars in a deep blue sky (c 0.15)", 13, 0.15, 0.3, 0, 0, 1);
+        target("Sirius (c 0.3), the compass 1.5° out", 14, 0.3, 0, 337, 0, 1);
+        // an empty sky with a steep gradient: nothing
+        Sky5x blank = new Sky5x(21, DayGuide.NE_REF);
+        blank.grad = 0.6;
+        nothing("an empty sky, a steep gradient, 1,000 frames as for Jupiter: nothing", blank, 0.6, 8.5, 1000, "");
+        Sky5x blank2 = new Sky5x(22, DayGuide.NE_REF);
+        blank2.grad = 0.6;
+        nothing("the same, 600 frames in five-second chunks as for a faint star: nothing", blank2, 0.1, 300, 600, "");
+        // hot pixels, fixed on the sensor: smeared away when the phone moves; when it's held still they'd look like stars, so nothing is sure
+        Sky5x hot = new Sky5x(31, DayGuide.NE_REF);
+        addHot(hot);
+        nothing("hot pixels, the phone in the hand: nothing", hot, 0.6, 8.5, 300, "");
+        Sky5x hotStill = new Sky5x(32, DayGuide.NE_REF);
+        addHot(hotStill);
+        hotStill.still();
+        Run rs = nothing("hot pixels, the phone held still: nothing taken for the target", hotStill, 0.6, 8.5, 300, "");
+        check("... and the screen told the phone is too still to tell", rs.res.still, rs.res.why);
+        // a plane (a bright point crossing in a second) and its contrail (a faint line left in the sky)
+        Sky5x plane = new Sky5x(41, DayGuide.NE_REF);
+        Thing p = Thing.point(plane.cx - 330, plane.cy - 120, 5, 1.2);
+        p.du = 10;
+        p.dv = 3.6;
+        p.from = 20;
+        p.to = 85;
+        plane.things.add(p);
+        Thing trail = new Thing();
+        trail.line = true;
+        trail.u = p.u;
+        trail.v = p.v;
+        trail.du = 1e-9 * p.du;
+        trail.dv = 1e-9 * p.dv;
+        trail.c = 0.03;
+        trail.sigma = 1.5;
+        trail.from = 40;
+        plane.things.add(trail);
+        nothing("a plane crossing in a second and its contrail staying: nothing", plane, 0.6, 8.5, 300, "");
+        // a bird: an 8 px blob crossing at 100 px a second
+        Sky5x bird = new Sky5x(51, DayGuide.NE_REF);
+        Thing b = Thing.point(bird.cx - 200, bird.cy + 60, 3, 3.4);
+        b.du = 100 / 30.0;
+        b.dv = -1;
+        bird.things.add(b);
+        nothing("a bird crossing at 100 px a second: nothing", bird, 0.6, 8.5, 240, "");
+        // a balloon: a Jupiter-bright point drifting 3 px a second, the same way as the gyro's drift (the hardest case: it seems to creep only 2 px a second)
+        Sky5x balloon = new Sky5x(61, DayGuide.NE_REF);
+        Thing bl = Thing.point(balloon.cx + 30, balloon.cy - 20, 0.6, 1.3);
+        double dl = Math.hypot(balloon.driftX, balloon.driftY);
+        bl.du = 3 / 30.0 * balloon.driftX / dl;
+        bl.dv = 3 / 30.0 * balloon.driftY / dl;
+        balloon.things.add(bl);
+        nothing("a balloon drifting 3 px a second: nothing (a light that moved)", balloon, 0.6, 8.5, 300, "");
+        System.out.println(String.format(Locale.US, "  (the stacker's runs took %.0f s)", (System.currentTimeMillis() - t0) / 1000.0));
+    }
+
+    /** Forty hot pixels, from barely there to 30% of the range, some of them near where the target is looked for. */
+    static void addHot(Sky5x sky) {
+        Random r = new Random(7);
+        for (int i = 0; i < 40; i++) {
+            int x = i < 8 ? (int) sky.cx + 40 + r.nextInt(60) - 30 : 20 + r.nextInt(Sky5x.W - 40);
+            int y = i < 8 ? (int) sky.cy - 30 + r.nextInt(60) - 30 : 20 + r.nextInt(Sky5x.H - 40);
+            int dn = i % 4 == 0 ? 3 : i % 4 == 1 ? 30 : i % 4 == 2 ? 100 : 300;
+            sky.hot.add(new int[]{x, y, dn});
+        }
+    }
+}
