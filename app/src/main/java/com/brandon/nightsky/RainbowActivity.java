@@ -647,6 +647,8 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
 
     @Override
     public void onProblem(String why) {
+        // a stopped camera is closed, so the words every ten seconds don't say it's ready (it opens again on the next visit)
+        closeCamera();
         say(why);
     }
 
@@ -904,8 +906,9 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
     // ------------------------------------------------------------------------------------------------
     // saving, the cards, the diary
 
+    /** Saves a picture in Pictures/NightSky (off the main thread); a result's ({@code share} not null) is the one Share sends. */
     private void saveJpeg(Bitmap bm, final String name, final String what, final long ms, final Button share) {
-        saved = null;
+        if (share != null) saved = null;
         final Bitmap copy = bm.copy(Bitmap.Config.ARGB_8888, false);
         if (copy == null) return;
         new Thread(new Runnable() {
