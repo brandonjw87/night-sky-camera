@@ -6642,6 +6642,17 @@ public final class MainActivity extends Activity {
             });
             r1.addView(m, weight());
         }
+        if (ShowerActivity.offered(e.store.dir)) {
+            // the shower picture (3.10): this night's meteors, from all its sessions, on one map of the sky
+            Button sp = smallButton("Shower picture", false);
+            sp.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ShowerActivity.open(MainActivity.this, e.folder());
+                }
+            });
+            r1.addView(sp, weight());
+        }
         if (r1.getChildCount() > 0) c.addView(r1, gap(10));
         LinearLayout r2 = row();
         if (e.developed() && e.hasFrames) {
@@ -7641,6 +7652,17 @@ public final class MainActivity extends Activity {
         extraPicture(card, r.meteors, r.meteorsUri, "Meteor highlights: " + r.meteorsWords);
         LinearLayout row = extraShare(card, r.meteorsUri, "Share the meteors", "Share the meteor highlights");
         if (row.getChildCount() > 0) card.addView(row, gap(8));
+        // the shower picture (3.10): the whole night's meteors on one map of the sky, pointing back to where they came from
+        if (ShowerActivity.offered(this, r.session)) {
+            Button sp = smallButton("Make the shower picture", false);
+            sp.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ShowerActivity.open(MainActivity.this, r.session);
+                }
+            });
+            card.addView(sp, gap(8));
+        }
         col.addView(card, gap(12));
     }
 

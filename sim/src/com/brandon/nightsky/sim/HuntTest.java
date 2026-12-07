@@ -72,7 +72,8 @@ public final class HuntTest {
             // the daytime sky's (3.7), the planes' and the clouds' (3.8), the sunsets' and the snowflakes' (3.9): caught by
             // the Day tab's screens, not the window
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
-                    || c.set == SkyHunt.Set.SNOW) continue;
+                    || c.set == SkyHunt.Set.SNOW || c.set == SkyHunt.Set.RAINBOW) continue; // the Rainbow Lab's (3.10) too
+            if (c.set == SkyHunt.Set.METEORS) continue; // 3.10 Meteor Watch: swiped, not on the window's list
             // (3.11) the plane transits': caught by the Plane Transit Hunter and the Moonshot
             if (c.set == SkyHunt.Set.TRANSITS) continue;
             boolean found = false;

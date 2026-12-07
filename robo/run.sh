@@ -24,6 +24,10 @@
 #   robo/run.sh Sunset               the Sunset Lab (3.9) with the phone moved round the world so the Sun is where each part
 #                                    needs it: shut while the Sun is high, the bare-Sun stop, the low Sun's shape measured, the
 #                                    green-flash watch and its GIF; then the Earth's shadow and the Belt of Venus caught
+#   robo/run.sh Shower               the shower picture (3.10) over a Geminid night's sessions: offered on the Photos tab, made,
+#                                    traced back, saved, shared, its replay, the Sky Hunt card; a sporadic night and a cloudy one
+#   robo/run.sh Meteors              Meteor Watch (3.10) on the Geminids' night: the chip and its panel, Orion's box, a watch
+#                                    with swipes through the window along meteors drawn on the sky, the night's card and files
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
