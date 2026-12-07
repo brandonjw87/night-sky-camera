@@ -59,13 +59,17 @@ public final class DayStack {
     /** Not sharper than the lens can draw a point: at most this share of the middle's light in one superpixel (a hot pixel has nearly all of it). */
     public static final double SHARP_MAX = 0.6;
     /** A chunk this many times the frames to be sure ({@link DayGuide#frames}): the stack isn't quite as good as the sums. */
-    public static final double CHUNK_SPARE = 1.25;
+    public static final double CHUNK_SPARE = 1.6;
     /** A chunk's frames: at least a second's, at most five seconds' (the gyro drifts: longer smears the point). */
     public static final int CHUNK_MIN = 30, CHUNK_MAX = 150;
     /** The hand must move the picture at least this far in a chunk (superpixels) to tell a light in the sky from a speck on the sensor. */
     public static final double MOVED_SP = 3;
     /** A place in the stack counts once this share of the chunk's frames covered it. */
     static final double COVER = 0.6;
+    /** The stack's leftover sky is taken away in squares this many superpixels a side, each with the eight round it. */
+    static final int TILE = 8;
+    /** A line (a contrail, a cloud's thin edge): the ring's light along one direction more than this many times its grain, and this share of the middle's. */
+    static final double LINE_SIGMA = 3, LINE_SHARE = 0.3;
     /** The middle and the ring round it (superpixels), and the most lights measured in a chunk. */
     static final int CORE = 2, RING = 4, MAX_CAND = 48;
 
@@ -78,12 +82,14 @@ public final class DayStack {
         /** Half its light within this radius (px), and how drawn out it is (NaN: too faint to measure). */
         public double halfPx = Double.NaN, moments = Double.NaN;
         public boolean compact;
+        /** A line through it (a contrail, a thin cloud's edge), not a point. */
+        public boolean line;
         /** Which chunk (counted from the start). */
         public int chunk;
 
         @Override
         public String toString() {
-            return String.format(Locale.US, "(%.1f, %.1f) %.1fσ c %.2f%s", x, y, snr, c, compact ? "" : " not small");
+            return String.format(Locale.US, "(%.1f, %.1f) %.1fσ c %.2f%s", x, y, snr, c, line ? " a line" : compact ? "" : " not small");
         }
     }
 
@@ -118,9 +124,15 @@ public final class DayStack {
     private final int g1x, g1y, g2x, g2y;
     private final float black1, black2;
     private final int nbx, nby;
-    private final float[] bg, sig, rowBg, rowSig, tmp;
-    private final int[] colBlock;
-    private final float[] colT;
+    private final float[] bg, sig, rowBg, rowSig, tmp, diff;
+    /** Each column's and row's four blocks and their shares in the smooth blend between the blocks' middles. */
+    private final int[] colIdx, rowIdx;
+    private final float[] colW, rowW;
+    /** The stack's leftover sky: sums and counts in {@link #TILE}-superpixel squares, and their neighbourhoods' averages. */
+    private final int ntx, nty;
+    private final double[] tileSum;
+    private final int[] tileCnt;
+    private final float[] tileMean;
     /** This frame's light over its sky in grain units; the chunk's sum and frame count; the last chunk's sum over √count. */
     private float[] zf, sum, zLast;
     private final short[] cnt;
@@ -162,15 +174,18 @@ public final class DayStack {
         rowBg = new float[nbx];
         rowSig = new float[nbx];
         tmp = new float[(BLOCK / 2 + 2) * (BLOCK / 2 + 2) * 4];
-        colBlock = new int[fw];
-        colT = new float[fw];
-        double bwx = fw / (double) nbx;
-        for (int i = 0; i < fw; i++) {
-            double fx = (i + 0.5) / bwx - 0.5;
-            int a = nbx == 1 ? 0 : Math.max(0, Math.min(nbx - 2, (int) Math.floor(fx)));
-            colBlock[i] = a;
-            colT[i] = nbx == 1 ? 0 : (float) Math.max(-0.5, Math.min(1.5, fx - a));
-        }
+        diff = new float[tmp.length];
+        colIdx = new int[4 * fw];
+        colW = new float[4 * fw];
+        rowIdx = new int[4 * fh];
+        rowW = new float[4 * fh];
+        blend(fw, nbx, colIdx, colW);
+        blend(fh, nby, rowIdx, rowW);
+        ntx = (fw + TILE - 1) / TILE;
+        nty = (fh + TILE - 1) / TILE;
+        tileSum = new double[ntx * nty];
+        tileCnt = new int[ntx * nty];
+        tileMean = new float[ntx * nty];
         zf = new float[fw * fh];
         sum = new float[fw * fh];
         zLast = new float[fw * fh];
@@ -179,6 +194,69 @@ public final class DayStack {
         predX = fw / 2.0;
         predY = fh / 2.0;
         resetSpan();
+    }
+
+    /** Block {@code b}'s first superpixel of {@code n} along a side of {@code size}. */
+    static int edge(int b, int n, int size) {
+        return (int) Math.round(b * (size / (double) n));
+    }
+
+    /** Where block {@code b}'s sky value sits (superpixels): the middle of the every-other superpixels it's taken from. */
+    static double centre(int b, int n, int size) {
+        int a = edge(b, n, size), e = edge(b + 1, n, size);
+        int k = (e - a + 1) / 2;
+        return a + (k - 1);
+    }
+
+    /**
+     * For each place along a side of {@code size} superpixels, the four blocks of {@code n} round it and their shares:
+     * Catmull and Rom's smooth curve through the blocks' middles (it follows the lens's darker corners, a curve, where a
+     * straight blend between them would leave a step-free but bent error that a deep stack shows); straight on past the
+     * first and last middles.
+     */
+    static void blend(int size, int n, int[] idx, float[] w) {
+        for (int i = 0; i < size; i++) {
+            int o = 4 * i;
+            if (n == 1) {
+                idx[o] = idx[o + 1] = idx[o + 2] = idx[o + 3] = 0;
+                w[o] = 1;
+                continue;
+            }
+            int a = 0;
+            while (a < n - 2 && centre(a + 1, n, size) <= i) a++;
+            double c0 = centre(a, n, size), c1 = centre(a + 1, n, size);
+            double t = (i - c0) / (c1 - c0);
+            double[] q = new double[4];
+            int[] k = {a - 1, a, a + 1, a + 2};
+            if (t < 0 || t > 1) {
+                t = Math.max(-0.5, Math.min(1.5, t));
+                q[1] = 1 - t;
+                q[2] = t;
+            } else {
+                double t2 = t * t, t3 = t2 * t;
+                q[0] = (-t3 + 2 * t2 - t) / 2;
+                q[1] = (3 * t3 - 5 * t2 + 2) / 2;
+                q[2] = (-3 * t3 + 4 * t2 + t) / 2;
+                q[3] = (t3 - t2) / 2;
+            }
+            // past the first or last block: carried on in a straight line from the two nearest
+            if (k[0] < 0) {
+                q[1] += 2 * q[0];
+                q[2] -= q[0];
+                q[0] = 0;
+                k[0] = a;
+            }
+            if (k[3] >= n) {
+                q[2] += 2 * q[3];
+                q[1] -= q[3];
+                q[3] = 0;
+                k[3] = a + 1;
+            }
+            for (int m = 0; m < 4; m++) {
+                idx[o + m] = k[m];
+                w[o + m] = (float) q[m];
+            }
+        }
     }
 
     /** A chunk's frames for a target that needs {@code frames} to be sure of ({@link DayGuide#frames}): each chunk alone about that sure. */
@@ -287,18 +365,27 @@ public final class DayStack {
         return 0.5f * ((raw.get((y + g1y) * rowStride + x + g1x) & 0xffff) - black1 + (raw.get((y + g2y) * rowStride + x + g2x) & 0xffff) - black2);
     }
 
-    /** Each block's sky (the middle value of every other superpixel in it) and grain (1.4826 times the middle of the spreads); the grain's share of the sky, the blocks' middle. */
+    /**
+     * Each block's sky (the middle value of every other superpixel in it) and grain (from the middle of the steps between
+     * neighbours: 1.4826 / √2 times it); the grain's share of the sky, the blocks' middle.
+     */
     private double blocks(ShortBuffer raw, int rowStride) {
-        double bwx = fw / (double) nbx, bwy = fh / (double) nby;
         float[] ratios = new float[nbx * nby];
         int nr = 0;
         for (int bj = 0; bj < nby; bj++) {
-            int j0 = (int) Math.round(bj * bwy), j1 = (int) Math.round((bj + 1) * bwy);
+            int j0 = edge(bj, nby, fh), j1 = edge(bj + 1, nby, fh);
             for (int bi = 0; bi < nbx; bi++) {
-                int i0 = (int) Math.round(bi * bwx), i1 = (int) Math.round((bi + 1) * bwx);
+                int i0 = edge(bi, nbx, fw), i1 = edge(bi + 1, nbx, fw);
                 int n = 0;
                 for (int j = j0; j < j1 && n < tmp.length; j += 2) {
-                    for (int i = i0; i < i1 && n < tmp.length; i += 2) tmp[n++] = green(raw, rowStride, i, j);
+                    for (int i = i0; i < i1 && n < tmp.length; i += 2) {
+                        float g = green(raw, rowStride, i, j);
+                        tmp[n] = g;
+                        // the grain from the step to the next superpixel along: the sky's slow slope (the lens's
+                        // darker corners, the gradient away from the Sun) cancels there, where a spread of the levels
+                        // themselves would count it as grain
+                        diff[n++] = Math.abs(g - green(raw, rowStride, i + 1 < fw ? i + 1 : i - 1, j));
+                    }
                 }
                 int b = bj * nbx + bi;
                 if (n == 0) {
@@ -307,36 +394,32 @@ public final class DayStack {
                     continue;
                 }
                 float med = select(tmp, n, n / 2);
-                for (int k = 0; k < n; k++) tmp[k] = Math.abs(tmp[k] - med);
-                float mad = select(tmp, n, n / 2);
+                float mad = select(diff, n, n / 2);
                 bg[b] = med;
-                sig[b] = Math.max(0.5f, 1.4826f * mad);
+                sig[b] = Math.max(0.5f, 1.4826f * mad / (float) Math.sqrt(2));
                 if (med > 1) ratios[nr++] = sig[b] / med;
             }
         }
         return nr == 0 ? 0 : select(ratios, nr, nr / 2);
     }
 
-    /** This frame's light over its sky, in grain units, every superpixel: the blocks' values blended between their middles. */
+    /** This frame's light over its sky, in grain units, every superpixel: the blocks' values blended smoothly between their middles. */
     private void zmap(ShortBuffer raw, int rowStride) {
-        double bwy = fh / (double) nby;
         for (int j = 0; j < fh; j++) {
-            double fy = (j + 0.5) / bwy - 0.5;
-            int b0 = nby == 1 ? 0 : Math.max(0, Math.min(nby - 2, (int) Math.floor(fy)));
-            float ty = nby == 1 ? 0 : (float) Math.max(-0.5, Math.min(1.5, fy - b0));
-            int b1 = nby == 1 ? 0 : b0 + 1;
+            int r = 4 * j;
+            int r0 = rowIdx[r] * nbx, r1 = rowIdx[r + 1] * nbx, r2 = rowIdx[r + 2] * nbx, r3 = rowIdx[r + 3] * nbx;
+            float w0 = rowW[r], w1 = rowW[r + 1], w2 = rowW[r + 2], w3 = rowW[r + 3];
             for (int bi = 0; bi < nbx; bi++) {
-                rowBg[bi] = bg[b0 * nbx + bi] * (1 - ty) + bg[b1 * nbx + bi] * ty;
-                rowSig[bi] = Math.max(0.5f, sig[b0 * nbx + bi] * (1 - ty) + sig[b1 * nbx + bi] * ty);
+                rowBg[bi] = w0 * bg[r0 + bi] + w1 * bg[r1 + bi] + w2 * bg[r2 + bi] + w3 * bg[r3 + bi];
+                rowSig[bi] = w0 * sig[r0 + bi] + w1 * sig[r1 + bi] + w2 * sig[r2 + bi] + w3 * sig[r3 + bi];
             }
             int row = j * fw;
             int y1 = (2 * j + g1y) * rowStride + g1x, y2 = (2 * j + g2y) * rowStride + g2x;
-            for (int i = 0; i < fw; i++) {
-                int a = colBlock[i];
-                float t = colT[i];
-                int a1 = nbx == 1 ? 0 : a + 1;
-                float b = rowBg[a] * (1 - t) + rowBg[a1] * t;
-                float s = Math.max(0.5f, rowSig[a] * (1 - t) + rowSig[a1] * t);
+            for (int i = 0, c = 0; i < fw; i++, c += 4) {
+                int a0 = colIdx[c], a1 = colIdx[c + 1], a2 = colIdx[c + 2], a3 = colIdx[c + 3];
+                float v0 = colW[c], v1 = colW[c + 1], v2 = colW[c + 2], v3 = colW[c + 3];
+                float b = v0 * rowBg[a0] + v1 * rowBg[a1] + v2 * rowBg[a2] + v3 * rowBg[a3];
+                float s = Math.max(0.5f, v0 * rowSig[a0] + v1 * rowSig[a1] + v2 * rowSig[a2] + v3 * rowSig[a3]);
                 float g = 0.5f * ((raw.get(y1 + 2 * i) & 0xffff) - black1 + (raw.get(y2 + 2 * i) & 0xffff) - black2);
                 zf[row + i] = (g - b) / s;
             }
@@ -376,6 +459,7 @@ public final class DayStack {
             int n = cnt[o];
             sum[o] = n >= minCnt ? sum[o] * (n < invSqrt.length ? invSqrt[n] : (float) (1 / Math.sqrt(n))) : Float.NaN;
         }
+        flatten();
         // through the matched filter (into the frame's scratch, free till the next frame)
         float[] f = zf;
         java.util.Arrays.fill(f, Float.NaN);
@@ -444,6 +528,59 @@ public final class DayStack {
         resetSpan();
     }
 
+    /**
+     * The stack's leftover sky taken away: what the frames' smooth sky missed adds up over a chunk (the lens's darker
+     * corners curve between the blocks' middles; a bright patch of haze drifts by), and the matched filter would read a
+     * small even rise as a light. Each place less the average of the {@link #TILE}-superpixel square it's in and the
+     * eight round it, blended smoothly between the squares' middles: a planet's own light hardly moves that average.
+     */
+    private void flatten() {
+        java.util.Arrays.fill(tileSum, 0);
+        java.util.Arrays.fill(tileCnt, 0);
+        for (int y = 0; y < fh; y++) {
+            int ty = (y / TILE) * ntx, o = y * fw;
+            for (int x = 0; x < fw; x++, o++) {
+                float v = sum[o];
+                if (v != v) continue;
+                tileSum[ty + x / TILE] += v;
+                tileCnt[ty + x / TILE]++;
+            }
+        }
+        for (int ty = 0; ty < nty; ty++) {
+            for (int tx = 0; tx < ntx; tx++) {
+                double s = 0;
+                int c = 0;
+                for (int dy = -1; dy <= 1; dy++) {
+                    int yy = ty + dy;
+                    if (yy < 0 || yy >= nty) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int xx = tx + dx;
+                        if (xx < 0 || xx >= ntx) continue;
+                        s += tileSum[yy * ntx + xx];
+                        c += tileCnt[yy * ntx + xx];
+                    }
+                }
+                tileMean[ty * ntx + tx] = c > 0 ? (float) (s / c) : 0;
+            }
+        }
+        for (int y = 0; y < fh; y++) {
+            double fy = (y + 0.5) / TILE - 0.5;
+            int y0 = Math.max(0, Math.min(nty - 1, (int) Math.floor(fy))), y1 = Math.min(nty - 1, y0 + 1);
+            float wy = (float) Math.max(0, Math.min(1, fy - y0));
+            int o = y * fw;
+            for (int x = 0; x < fw; x++, o++) {
+                float v = sum[o];
+                if (v != v) continue;
+                double fx = (x + 0.5) / TILE - 0.5;
+                int x0 = Math.max(0, Math.min(ntx - 1, (int) Math.floor(fx))), x1 = Math.min(ntx - 1, x0 + 1);
+                float wx = (float) Math.max(0, Math.min(1, fx - x0));
+                float top = tileMean[y0 * ntx + x0] * (1 - wx) + tileMean[y0 * ntx + x1] * wx;
+                float bot = tileMean[y1 * ntx + x0] * (1 - wx) + tileMean[y1 * ntx + x1] * wx;
+                sum[o] = v - (top * (1 - wy) + bot * wy);
+            }
+        }
+    }
+
     /** A light at (x, y) measured on the chunk's stack: where exactly, how sure, how bright, how small. */
     private Candidate measure(int x, int y, float[] f, double ratio) {
         int o = y * fw + x;
@@ -460,6 +597,9 @@ public final class DayStack {
         double core = 0, ring = 0;
         int nRing = 0, nCore = 0;
         double sxx = 0, syy = 0, sxy = 0, sw = 0;
+        // the ring in four directions (across, up the diagonal, up, down the diagonal), each both sides of the middle
+        double[] arc = new double[4];
+        int[] nArc = new int[4];
         for (int j = -RING; j <= RING; j++) {
             int yy = y + j;
             if (yy < 0 || yy >= fh) continue;
@@ -480,6 +620,11 @@ public final class DayStack {
                 } else {
                     ring += z;
                     nRing++;
+                    double ang = Math.atan2(ry, rx);
+                    if (ang < 0) ang += Math.PI;
+                    int dir = (int) ((ang + Math.PI / 8) / (Math.PI / 4)) & 3;
+                    arc[dir] += z;
+                    nArc[dir]++;
                 }
             }
         }
@@ -489,7 +634,14 @@ public final class DayStack {
         // its light in pixels' worth of sky, over the ring's (each superpixel holds a quarter of a pixel's share: two greens of four)
         double net = core - (nRing > 0 ? ring / nRing * nCore : 0);
         c.c = n > 0 ? 4 * ratio * net / Math.sqrt(n) : Double.NaN;
-        c.compact = core > 0 && ring <= RING_MAX * core + 2 * Math.sqrt(Math.max(1, nRing));
+        c.compact = core > 0 && ring <= RING_MAX * core + 1.5 * Math.sqrt(Math.max(1, nRing));
+        // a line through it: its ring's light all along one direction (a point's ring is dark all round)
+        int best = 0;
+        for (int d = 1; d < 4; d++) if (arc[d] > arc[best]) best = d;
+        int nOther = nRing - nArc[best];
+        double along = arc[best] - (nOther > 0 ? (ring - arc[best]) / nOther * nArc[best] : 0);
+        c.line = nArc[best] > 0 && along > LINE_SIGMA * Math.sqrt(nArc[best]) && along > LINE_SHARE * core;
+        c.compact &= !c.line;
         if (c.snr >= SHAPE_SNR && sw > 0) {
             // sharper than a point can be: a hot pixel, a cosmic ray
             float peak = sum[o];
