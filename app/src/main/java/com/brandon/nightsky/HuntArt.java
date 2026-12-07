@@ -30,6 +30,7 @@ final class HuntArt {
             case STARS:
                 return "sparkle";
             case CONSTELLATIONS:
+            case TOURS: // 3.11 star-hop tours: lines between stars too
                 return "lines";
             case DEEP:
                 return "galaxy";

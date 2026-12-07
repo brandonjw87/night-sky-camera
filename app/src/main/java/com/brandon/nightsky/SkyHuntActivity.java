@@ -197,6 +197,10 @@ public final class SkyHuntActivity extends Activity {
                     // 3.10 Meteor Watch: caught by swiping one in a watch
                     w = "Swipe one in a Meteor Watch (Sky tab)";
                     break;
+                case TOURS:
+                    // 3.11 star-hop tours: earned by finishing a tour
+                    w = "Take the tour: Sky tab, Tours";
+                    break;
                 case CONSTELLATIONS:
                     w = c.dir == null ? "" : upWords(s, c.dir, now, p, cat, tz);
                     break;
