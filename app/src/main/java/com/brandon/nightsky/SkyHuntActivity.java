@@ -297,6 +297,8 @@ public final class SkyHuntActivity extends Activity {
             col.addView(text("The star catalogue couldn't be read, so there are no cards to show.", 15, GREY, false), gap(16));
             return;
         }
+        // Family Hunt (3.10): the hunters and This week above the album of whoever's hunting (or "Add a second hunter?")
+        FamilyViews.add(this, col);
         int pts = hunt.points, r = SkyHunt.rank(pts);
         // the rank and the points
         LinearLayout you = card();

@@ -347,6 +347,10 @@ final class HuntArt {
             beak.lineTo(cx, cy + r * 0.65f);
             beak.close();
             cv.drawPath(beak, p);
+        } else if ("team".equals(shape)) {
+            // Family Hunt (3.10), the Sky Team and the family's patches: a big star and a small one, side by side
+            cv.drawPath(star(cx - r * 0.28f, cy + r * 0.12f, r * 0.68f, 5), p);
+            cv.drawPath(star(cx + r * 0.55f, cy - r * 0.3f, r * 0.42f, 5), p);
         } else if ("sun".equals(shape)) {
             // the Sun (3.7): a disk and eight rays
             cv.drawCircle(cx, cy, r * 0.46f, p);

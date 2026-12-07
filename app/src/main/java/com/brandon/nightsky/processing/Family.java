@@ -447,8 +447,8 @@ public final class Family {
     public static SkyHunt.Badge patch(Goal g) {
         Calendar c = date(g.week);
         int k = c == null ? 0 : (int) Math.floorMod(c.getTimeInMillis() / (7 * 86400_000L), (long) PATCH_COLOURS.length);
-        return new SkyHunt.Badge("patch:" + g.week, "Week of " + shortDate(g.week), String.format(Locale.US, "The family goal met: %d catches "
-                + "together.", g.got), PATCH_COLOURS[k], "team");
+        return new SkyHunt.Badge("patch:" + g.week, "Week of " + shortDate(g.week), String.format(Locale.US, "%d catches together, and the "
+                + "family goal met!", g.got), PATCH_COLOURS[k], "team");
     }
 
     /** The news of a goal met, as a catch's line ("Badge: Family goal met! +100 each"). */
