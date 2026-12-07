@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One plane followed closely (3.10, the Plane Transit Hunter). A plane due across the Moon or the Sun in the next three
+ * One plane followed closely (3.11, the Plane Transit Hunter). A plane due across the Moon or the Sun in the next three
  * minutes is asked for by itself every two seconds, by its radio address (so nothing about where you are is sent at
  * all), of adsb.fi, else airplanes.live, else adsb.lol (each allows a request a second), so the crossing is worked out
  * from a fix a second or two old rather than ten. Off with the forecast switch, as all the planes are.

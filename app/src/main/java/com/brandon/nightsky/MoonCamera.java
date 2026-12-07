@@ -161,7 +161,7 @@ final class MoonCamera {
         int lostFrames;
         long lostMs;
         /**
-         * A plane's crossing (3.10, the Plane Transit Hunter): the crop held still round (planeX, planeY), planeSide
+         * A plane's crossing (3.11, the Plane Transit Hunter): the crop held still round (planeX, planeY), planeSide
          * square, and a lost disk doesn't end it before holdMs (wall clock). A frame's wall clock is
          * (tNs + clockNs) / 1e6 when clockKnown (the sensor stamps the phone's uptime, which clockNs turns into the time).
          */
@@ -187,7 +187,7 @@ final class MoonCamera {
     /** Frames in a burst, and the stage's frame rate. */
     static final int BURST = 150, FPS = 30;
     /**
-     * A plane's crossing (3.10): its crop's side over the disk's width (the approach shows), how far the disk may drift
+     * A plane's crossing (3.11): its crop's side over the disk's width (the approach shows), how far the disk may drift
      * in it before it's moved (a share of the side), and the frames lost after the hold that end it (a second).
      */
     static final double PLANE_CROP = 2.5, PLANE_DRIFT = 0.25;
@@ -273,7 +273,7 @@ final class MoonCamera {
     double venusR = Double.NaN;
     /** Frames in a row with the bare Sun in them at the shortest exposure (3.7). */
     int bareFrames;
-    /** The sensor stamps its frames with the phone's uptime (3.10: so a frame's wall-clock moment can be told). */
+    /** The sensor stamps its frames with the phone's uptime (3.11: so a frame's wall-clock moment can be told). */
     boolean realtimeClock;
     /** Frames shot as asked at this step of the Sun's search (3.7). */
     int searchFrames;
@@ -529,7 +529,7 @@ final class MoonCamera {
             focusLens.max = Math.min(focusLens.max, focusLens.calibrated ? 0.4 : 20 * focusLens.fine);
         }
         if (spec.pixelPitchUm > 0 && spec.focalLengthMm > 0) arcsecPerPx = 206264.8 * spec.pixelPitchUm * 1e-3 / spec.focalLengthMm;
-        // (3.10, the Plane Transit Hunter) the frames' clock
+        // (3.11, the Plane Transit Hunter) the frames' clock
         Integer ts = cc.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
         realtimeClock = ts != null && ts == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
         if (target == SUN || target == SUNSET) {
@@ -729,7 +729,7 @@ final class MoonCamera {
     }
 
     /**
-     * A plane's crossing (3.10, the Plane Transit Hunter): {@code n} frames through a crop {@link #PLANE_CROP} times the
+     * A plane's crossing (3.11, the Plane Transit Hunter): {@code n} frames through a crop {@link #PLANE_CROP} times the
      * disk's width, held still where the disk is now (a plane in front splits or dims the patch the disk is found by;
      * the finder lines the frames up afterwards), moved only if the disk drifts a quarter of it away; a lost disk ends
      * it only after {@code holdMs} (wall clock: the last moment the plane may come).
@@ -764,7 +764,7 @@ final class MoonCamera {
         });
     }
 
-    /** A plane's crossing's frame (3.10): through the held crop, the disk found in it or not. */
+    /** A plane's crossing's frame (3.11): through the held crop, the disk found in it or not. */
     private void planeFrame(ShortBuffer raw, int rowStride, int w, int h, long tNs, long now) {
         Burst b = burst;
         if (spot != null && lost == 0 && Math.hypot(spot.x - b.planeX, spot.y - b.planeY) > PLANE_DRIFT * b.planeSide) {
@@ -935,7 +935,7 @@ final class MoonCamera {
             }
             return;
         }
-        // a plane's crossing (3.10): every frame through the held crop, whether the disk is found or not
+        // a plane's crossing (3.11): every frame through the held crop, whether the disk is found or not
         if (stage == Stage.SHOOTING && burst != null && burst.plane) {
             planeFrame(raw, rowStride, w, h, tNs, now);
             return;

@@ -73,7 +73,7 @@ public final class TransitFinder {
         public double sizeArcsec;
         /** How old the station's orbit will be at the crossing (days). */
         public double ageDays;
-        /** (3.10, the Plane Transit Hunter) A plane's ICAO address, for a plane's crossing ("" for a station). */
+        /** (3.11, the Plane Transit Hunter) A plane's ICAO address, for a plane's crossing ("" for a station). */
         public String hex = "";
 
         /** Whether it crosses the Moon as seen from right here. */

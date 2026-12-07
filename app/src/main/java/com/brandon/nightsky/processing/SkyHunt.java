@@ -33,7 +33,7 @@ public final class SkyHunt {
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
         CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
-        // (3.10, the Plane Transit Hunter)
+        // (3.11, the Plane Transit Hunter)
         TRANSITS("Planes across the Moon and Sun");
 
         public final String title;
@@ -320,7 +320,7 @@ public final class SkyHunt {
             c.about = sc[2];
             d.add(c);
         }
-        // (3.10, the Plane Transit Hunter)
+        // (3.11, the Plane Transit Hunter)
         for (String[] tc : TRANSIT_CARDS) {
             Card c = new Card(tc[0], tc[1], Set.TRANSITS, Integer.parseInt(tc[3]));
             c.about = tc[2];
@@ -330,7 +330,7 @@ public final class SkyHunt {
     }
 
     /**
-     * The Plane Transit Hunter's cards (3.10): caught by its own screen (a plane predicted, shot and found in front of the
+     * The Plane Transit Hunter's cards (3.11): caught by its own screen (a plane predicted, shot and found in front of the
      * Moon or the Sun), but for the station's, which the Moonshot catches. {id, name, about, points}.
      */
     public static final String[][] TRANSIT_CARDS = {
@@ -677,7 +677,7 @@ public final class SkyHunt {
             new Badge("eratosthenes", "Eratosthenes", "Measure the Earth to within 2%, as Eratosthenes did with a stick in 240 BC.", 0xFF4DB6AC, "globe"),
             new Badge("bentley", "Snowflake Bentley", "Collect five kinds of snowflake (Wilson Bentley photographed 5,000).", 0xFFB3E5FC, "snowflake"),
             new Badge("nakaya", "Nakaya's Diagram", "Collect a plate, a column and a star: the three shapes the cold makes.", 0xFF81D4FA, "hexagon"),
-            // (3.10, the Plane Transit Hunter)
+            // (3.11, the Plane Transit Hunter)
             new Badge("transits", "Transit Hunter", "Catch a plane across the Moon, a plane across the Sun, and a space station across either.", 0xFF4FC3F7,
                     "transit"),
     };
@@ -897,7 +897,7 @@ public final class SkyHunt {
         if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
-        // (3.10, the Plane Transit Hunter) the station across the Sun is the Sunshot's card
+        // (3.11, the Plane Transit Hunter) the station across the Sun is the Sunshot's card
         if ("transits".equals(id)) return all("transit:moonplane", "transit:sunplane") && (has("transit:station") || has("day:transit"));
         return false;
     }

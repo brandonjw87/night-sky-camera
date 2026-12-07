@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A plane's silhouette across the Moon or the Sun (3.10, the Plane Transit Hunter), found in a burst of frames.
+ * A plane's silhouette across the Moon or the Sun (3.11, the Plane Transit Hunter), found in a burst of frames.
  * <p>
  * A space station is a speck three or four pixels across ({@link MoonStack}'s crossing is made for that); a plane is
  * 14 to 40 pixels on the Moon, a plane coming in to land bigger than the Moon, and by day it can be grey or even

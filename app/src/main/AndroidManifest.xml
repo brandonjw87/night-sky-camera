@@ -128,7 +128,7 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
-        <!-- the Plane Transit Hunter (3.10): an airliner across the Moon or the Sun, predicted, where to stand, shot by itself -->
+        <!-- the Plane Transit Hunter (3.11): an airliner across the Moon or the Sun, predicted, where to stand, shot by itself -->
         <activity
             android:name=".PlaneTransitActivity"
             android:exported="false"

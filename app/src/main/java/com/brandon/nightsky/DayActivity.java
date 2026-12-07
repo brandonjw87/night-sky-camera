@@ -242,7 +242,7 @@ public final class DayActivity extends Activity {
         plane.addView(pr, ui.gap(10));
         col.addView(plane, ui.gap(14));
 
-        // the Plane Transit Hunter (3.10)
+        // the Plane Transit Hunter (3.11)
         LinearLayout transit = ui.card();
         transit.addView(ui.kicker("PLANE TRANSITS", DayUi.SKY));
         transit.addView(ui.text("A plane across the Moon or the Sun", 21, DayUi.INK, true), ui.gap(4));

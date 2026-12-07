@@ -499,7 +499,7 @@ public final class SkyHuntActivity extends Activity {
                 else if (c.set == SkyHunt.Set.CLOUDS) startActivity(new Intent(SkyHuntActivity.this, CloudActivity.class));
                 else if (c.set == SkyHunt.Set.SUNSET) startActivity(new Intent(SkyHuntActivity.this, SunsetActivity.class));
                 else if (c.set == SkyHunt.Set.SNOW) startActivity(new Intent(SkyHuntActivity.this, SnowActivity.class));
-                // (3.10, the Plane Transit Hunter; the station's card is the Moonshot's)
+                // (3.11, the Plane Transit Hunter; the station's card is the Moonshot's)
                 else if (c.set == SkyHunt.Set.TRANSITS) startActivity(new Intent(SkyHuntActivity.this,
                         "transit:station".equals(c.id) ? MoonActivity.class : PlaneTransitActivity.class));
                 else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));

@@ -236,7 +236,7 @@ public class Day {
                 {"day:hunt", SkyHuntActivity.class.getName()}, {"day:plane", PlaneActivity.class.getName()},
                 {"day:planesky", SkyWindowActivity.class.getName()}, {"day:cloud", CloudActivity.class.getName()},
                 {"day:moonfind", SkyWindowActivity.class.getName()},
-                // the Plane Transit Hunter (3.10)
+                // the Plane Transit Hunter (3.11)
                 {"day:planetransit", PlaneTransitActivity.class.getName()}};
         for (String[] g : goes) {
             View b = d.findViewById(android.R.id.content).findViewWithTag(g[0]);

@@ -73,7 +73,7 @@ public final class HuntTest {
             // the Day tab's screens, not the window
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
                     || c.set == SkyHunt.Set.SNOW) continue;
-            // (3.10) the plane transits': caught by the Plane Transit Hunter and the Moonshot
+            // (3.11) the plane transits': caught by the Plane Transit Hunter and the Moonshot
             if (c.set == SkyHunt.Set.TRANSITS) continue;
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));

@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * The Plane Transit Hunter (3.10) checked the slow way.
+ * The Plane Transit Hunter (3.11) checked the slow way.
  * <p>
  * The geometry: the formulas against the research notes' worked numbers; then planes placed so their centre line
  * passes right here at a known moment (cruising across the Moon 40° up, flying straight at a Moon 20° up, coming down

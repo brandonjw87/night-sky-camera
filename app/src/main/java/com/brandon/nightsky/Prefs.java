@@ -629,7 +629,7 @@ final class Prefs {
     }
 
     /**
-     * (3.10, the Plane Transit Hunter) How much earlier than their positions as they came said the planes crossed, the
+     * (3.11, the Plane Transit Hunter) How much earlier than their positions as they came said the planes crossed, the
      * last few catches, by the network that gave them ("0.8,1.1"): their lag, learned.
      */
     String transitLags(String network) {

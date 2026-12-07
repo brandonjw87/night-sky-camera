@@ -66,7 +66,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Plane Transit Hunter (3.10): airliners across the Moon, and across the Sun through the solar filter. The planes
+ * The Plane Transit Hunter (3.11): airliners across the Moon, and across the Sun through the solar filter. The planes
  * near here are asked of the open plane networks ({@link PlaneData}: the place rounded to a tenth of a degree; a plane
  * due soon is then asked for by its own address every two seconds, {@link PlaneWatch}), and each one's crossing is
  * worked out here on the phone ({@link PlaneTransits}): when, how likely right where you stand, and which way to walk

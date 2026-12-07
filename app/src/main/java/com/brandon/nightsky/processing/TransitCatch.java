@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What a plane's burst showed (3.10, the Plane Transit Hunter): each flyer the silhouette finder found
+ * What a plane's burst showed (3.11, the Plane Transit Hunter): each flyer the silhouette finder found
  * ({@link TransitSilhouette}), named from the planes that were due ({@link PlaneTransits#identify}: the moment, the way
  * across the disk and the speed), how much earlier or later it came than said, how far away it was from its size, and
  * the Sky Hunt cards the burst earns ({@link SkyHunt#TRANSIT_CARDS}).

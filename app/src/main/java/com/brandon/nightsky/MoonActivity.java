@@ -676,7 +676,7 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         resultBox.setVisibility(View.VISIBLE);
         bringIntoView(resultBox);
         nameCrossing(r, b);
-        // the Plane Transit Hunter (3.10): a station named crossing the Moon is the Sky Hunt's "space station across the Moon"
+        // the Plane Transit Hunter (3.11): a station named crossing the Moon is the Sky Hunt's "space station across the Moon"
         if ("ISS".equals(crossingLabel) || "Tiangong".equals(crossingLabel)) catchStation(p);
         // the crossing just shot is over: the list again without it (no Catch for it on the screen or the watch)
         if (transitShot) showTransits();
@@ -815,7 +815,7 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         return lead + "Tap a landing site for its story.";
     }
 
-    /** The Sky Hunt card "A space station across the Moon" (3.10, the Plane Transit Hunter's set), the photo its snapshot. Off the main thread. */
+    /** The Sky Hunt card "A space station across the Moon" (3.11, the Plane Transit Hunter's set), the photo its snapshot. Off the main thread. */
     private void catchStation(final MoonLook.Picture p) {
         final android.content.Context app = getApplicationContext();
         new Thread(new Runnable() {
@@ -1053,7 +1053,7 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         mapIt = button("", false);
         mapIt.setVisibility(View.GONE);
         transitBox.addView(mapIt, gap(8));
-        // the Plane Transit Hunter (3.10): airliners across the Moon, predicted from their radio broadcasts
+        // the Plane Transit Hunter (3.11): airliners across the Moon, predicted from their radio broadcasts
         Button planes = button("Planes across the Moon", false);
         planes.setTag("moon:planetransit");
         planes.setOnClickListener(new View.OnClickListener() {

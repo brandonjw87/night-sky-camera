@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Planes across the Moon and the Sun (3.10, the Plane Transit Hunter): when an airliner is due in front of the disk,
+ * Planes across the Moon and the Sun (3.11, the Plane Transit Hunter): when an airliner is due in front of the disk,
  * and where to stand to see it. It is the eclipse method the Transit Hunter uses for the space stations
  * ({@link TransitFinder}), worked in the observer's own east-north-up frame, where a plane a few kilometres up and a few
  * tens of kilometres away is placed to a metre (the WGS84 ellipsoid's Earth-fixed coordinates, as {@link Planes#look}).
