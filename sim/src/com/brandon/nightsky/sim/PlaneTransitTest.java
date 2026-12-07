@@ -1181,6 +1181,48 @@ public final class PlaneTransitTest {
                 String.format(Locale.US, "%.1f px off", dark > 0 ? Math.hypot(sx / dark - wantX, sy / dark - wantY) : -1));
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // for the robots (robo/Transit: the screen itself)
+
+    /** A burst the robots hand the screen: its frames, and the Moon's radius in them (px). */
+    public static final class Shot {
+        public final List<MoonStack.Frame> frames;
+        public final double rPx;
+
+        Shot(List<MoonStack.Frame> frames, double rPx) {
+            this.frames = frames;
+            this.rPx = rPx;
+        }
+    }
+
+    /**
+     * For the robots: {@code n} hand-held frames at 30 a second of a Moon three-quarters lit (as the finder's own checks
+     * have it; the picture's up at position angle {@code upPa}), a plane {@code spanRadii} across and {@code lengthRadii}
+     * along (the Moon's radii) flying {@code dirDeg} (counterclockwise from the picture's up) at {@code speedRadii} a
+     * second over the lit side, nearest the middle {@code dueS} into the burst.
+     */
+    public static Shot robotShot(double upPa, int n, double spanRadii, double lengthRadii, double speedRadii, double dirDeg, double dueS, long seed) {
+        long t = MoonshotTest.find(MoonshotTest.utc(2026, 12, 1, 0, 0), 0.75, 0.97, 25);
+        MoonGeo.View v = MoonGeo.view(t, LAT, LON);
+        MoonSim moon = new MoonSim(t, LAT, LON, SCALE, upPa, 4);
+        double r = moon.rPx;
+        List<Sil> sils = new ArrayList<Sil>();
+        sils.add(plane(spanRadii * r, lengthRadii * r, speedRadii * r, dirDeg, 0.3 * r * litSide(dirDeg, v.chi - moon.upPa), dueS, 1));
+        SimBurst b = shoot(moon, n, 2 * (int) Math.round(2.5 * r), seed, sils, 1, 1600);
+        return new Shot(b.frames, r);
+    }
+
+    /**
+     * For the robots: an A321 whose centre line passes (offE, offN) metres from the place (lat, lon, hM over the
+     * ellipsoid) as the body's middle at {@code T}, {@code upM} over the place, flying {@code trackFromBody} degrees
+     * clockwise of the body's azimuth at {@code v} m/s; its fix {@code aheadS} seconds before T.
+     */
+    public static Planes.Plane robotPlane(double lat, double lon, double hM, int body, long T, double offE, double offN, double upM, double v,
+                                          double trackFromBody, double aheadS) {
+        PlaneTransits.Here here = new PlaneTransits.Here(lat, lon, hM);
+        return onLine(here, body, T, offE, offN, upM, v, body(body, T, lat, lon)[1] + trackFromBody, 0, 0, aheadS, 0, "A321");
+    }
+
     public static void main(String[] args) {
         // "finder": only the silhouette finder's bursts (they take the longest); "catches": only the naming of catches
         String only = args.length > 0 ? args[0] : "";
