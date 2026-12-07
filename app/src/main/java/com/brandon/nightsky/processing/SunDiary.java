@@ -18,9 +18,10 @@ import java.util.TimeZone;
  * Version 2 (3.10, the Sun's spin) keeps what measuring the Sun's turn needs: each day's disk in the photo, its up
  * (after NOAA's regions put it right) and the Sun's own tilt and turn then (P, B0, L0), how high the Sun was, and its
  * spin frame (the Sun north-up, the same size every day, for the movie); and for each group, how near the disk's middle
- * it was (mu), its area, its spots, how long it is east to west, and its leading spot's place (the westernmost spot
- * with a fifth or more of the group's area: when a group's trailing spots die, its middle jumps west, but its leader
- * keeps going steadily). A diary written before 3.10 is read as it is, the new numbers missing (NaN).
+ * it was (mu), its area, its spots, how long it is east to west, and its leading part's place (its dark pixels within
+ * {@link #LEAD_DEG} of its west end: when a group's trailing spots die, its middle jumps west, but its leader keeps
+ * going steadily; worked out from the pixels, as two spots that run together near the edge are still one patch with
+ * a west end). A diary written before 3.10 is read as it is, the new numbers missing (NaN).
  */
 public final class SunDiary {
     private SunDiary() {}
@@ -32,12 +33,12 @@ public final class SunDiary {
     /**
      * Where each number is in a group's {@link Entry#regions} line (3.10): NOAA's number (0: none), latitude and
      * Carrington longitude (degrees) as before 3.10, then mu, the area (millionths of the hemisphere), the spots, the
-     * east-west length (degrees) and the leading spot's latitude and Carrington longitude. Lines from before 3.10 have
-     * the first three only: read them with {@link #get}.
+     * east-west length of its dark pixels (degrees) and its leading part's latitude and Carrington longitude. Lines from
+     * before 3.10 have the first three only: read them with {@link #get}.
      */
     public static final int NUM = 0, LAT = 1, LON = 2, MU = 3, MSH = 4, SPOTS = 5, EXTENT = 6, LEAD_LAT = 7, LEAD_LON = 8, FIELDS = 9;
-    /** A spot leads its group with at least this share of the group's area. */
-    static final double LEAD_SHARE = 0.2;
+    /** A group's leading part: its dark pixels this near its west end (degrees on the Sun: about a big spot's width). */
+    static final double LEAD_DEG = 3.5;
 
     /** One day's Sunshot. */
     public static final class Entry {
@@ -102,16 +103,33 @@ public final class SunDiary {
         out[MU] = Math.sqrt(Math.max(0, 1 - rho * rho));
         out[MSH] = g.msh;
         out[SPOTS] = g.count();
+        out[EXTENT] = out[LEAD_LAT] = out[LEAD_LON] = Double.NaN;
+        if (v == null || sp.width <= 0) return out;
+        // the group's dark pixels on the Sun: how far they reach east and west, and the leading part's middle
+        List<double[]> on = new ArrayList<double[]>();
         double east = Double.MAX_VALUE, west = -Double.MAX_VALUE;
-        SunSpots.Spot lead = null;
         for (SunSpots.Spot s : g.spots) {
-            east = Math.min(east, s.cmd);
-            west = Math.max(west, s.cmd);
-            if (s.msh >= LEAD_SHARE * g.msh && (lead == null || s.cmd > lead.cmd)) lead = s;
+            if (s.px == null) continue;
+            for (int i : s.px) {
+                double[] hp = v.fromPicture(i % sp.width, i / sp.width, sp.cx, sp.cy, sp.r, sp.upPa);
+                if (hp == null) continue;
+                on.add(hp);
+                east = Math.min(east, hp[1]);
+                west = Math.max(west, hp[1]);
+            }
         }
-        out[EXTENT] = v != null && !g.spots.isEmpty() ? west - east : Double.NaN;
-        out[LEAD_LAT] = v != null && lead != null ? lead.lat : Double.NaN;
-        out[LEAD_LON] = v != null && lead != null ? v.carrington(lead.cmd) : Double.NaN;
+        if (on.isEmpty()) return out;
+        double lat = 0, cmd = 0;
+        int n = 0;
+        for (double[] hp : on) {
+            if (hp[1] < west - LEAD_DEG) continue;
+            lat += hp[0];
+            cmd += hp[1];
+            n++;
+        }
+        out[EXTENT] = west - east;
+        out[LEAD_LAT] = lat / n;
+        out[LEAD_LON] = v.carrington(cmd / n);
         return out;
     }
 

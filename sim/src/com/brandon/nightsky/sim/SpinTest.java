@@ -771,6 +771,9 @@ public final class SpinTest {
         }
         check("every track is one group's (no group's sightings mixed with another's, nothing that isn't a group)", pure && whose.size() == r.tracks.size(),
                 r.tracks.size() + " tracks");
+        if (System.getenv("SPIN_DEBUG") != null) {
+            for (SunSpin.Track k : r.tracks) if (whose.get(k) != null) System.out.print("   " + k.name() + sightings(k, lane.groups.get(whose.get(k)), su));
+        }
         boolean whole = true;
         for (int j = 0; j < lane.groups.size(); j++) {
             for (int pass = 0; pass < 2; pass++) {
