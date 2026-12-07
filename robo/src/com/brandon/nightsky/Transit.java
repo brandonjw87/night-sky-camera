@@ -68,6 +68,8 @@ public class Transit {
     final List<Planes.Plane> fleet = new ArrayList<Planes.Plane>();
     /** When the A321 truly crosses the Moon's middle seen from the robot (Unix ms). */
     long due1;
+    /** The planes' answer kept fresh while this is on. */
+    volatile boolean flying = true;
 
     interface Until {
         boolean done() throws Exception;
@@ -136,12 +138,33 @@ public class Transit {
         fleet.add(p1);
         fleet.add(p2);
         PlaneData.fakeRoutes = Day.ROUTES;
+        // the answer kept fresh all the time (a network's answer is as old as its seen_pos says when it comes): made once
+        // and read later, the planes would look seconds behind where they are, as when the first screen takes its time
+        Thread fresh = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                while (flying) {
+                    PlaneData.fakePlanes = planesJson(System.currentTimeMillis());
+                    try {
+                        Thread.sleep(10);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }
+        }, "robot-planes");
+        fresh.setDaemon(true);
         PlaneData.fakePlanes = planesJson(System.currentTimeMillis());
+        fresh.start();
         // the Sunshot's station crossings as if just worked out (none): nothing asked of the internet
         sunTransits(new ArrayList<TransitFinder.Transit>());
 
-        screen();
-        sunshotButton();
+        try {
+            screen();
+            sunshotButton();
+        } finally {
+            flying = false;
+        }
 
         say(String.format(Locale.US, "==== %d problems (%.0f s)", failed, (System.currentTimeMillis() - started) / 1000.0));
         say(failed == 0 ? "ALL PASS" : "FAILED");
@@ -183,7 +206,7 @@ public class Transit {
         waitFor(new Until() {
             @Override
             public boolean done() {
-                return text(a, "passLine").contains("from Atlanta to Boston");
+                return text(a, "passLine").contains("from Atlanta");
             }
         }, 15_000);
         String all = Day.texts(a.findViewById(android.R.id.content));
@@ -198,7 +221,8 @@ public class Transit {
         String pl = text(a, "passLine"), wl = text(a, "walkLine");
         say("  " + pl + "\n  " + wl);
         check("the chosen card: who, from where to where, how high, when, the strip and the crossing's length", pl.contains("1234")
-                && pl.contains("from Atlanta to Boston") && pl.contains("crosses the Moon at") && pl.contains("wide") && pl.contains(" s to cross"), pl);
+                && pl.contains("from Atlanta") && pl.contains("to Boston") && pl.contains("km up") && pl.contains("crosses the Moon at")
+                && pl.contains("wide") && pl.contains(" s to cross"), pl);
         check("... standing on its line: stay put, and the chance", wl.startsWith("You're in the middle of the strip") && wl.contains("chance"), wl);
         check("the grown-up rule on the card", all.contains("A grown-up comes too"), "");
         PlaneTransitActivity.MiniMap map = (PlaneTransitActivity.MiniMap) Moon.field(a, "map");
