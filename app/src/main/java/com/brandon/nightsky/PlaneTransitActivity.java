@@ -127,6 +127,12 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
     private final Map<String, Planes.Plane> before = new HashMap<String, Planes.Plane>();
     private final Map<String, String> networkOf = new HashMap<String, String>();
     List<PlaneTransits.Pass> passes = new ArrayList<PlaneTransits.Pass>();
+    /**
+     * Each plane's last pass worked out (by address), kept two minutes after it was due: a pass is only worked out
+     * while it's still to come, so by the time a burst's frames are back its plane has left the list, and a burst is
+     * named from these.
+     */
+    private final Map<String, PlaneTransits.Pass> lastPass = new HashMap<String, PlaneTransits.Pass>();
     /** The crossing chosen (its plane's address), and whether the phone is to shoot it by itself. */
     PlaneTransits.Pass chosen;
     private String chosenHex;
@@ -400,6 +406,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
         chosenHex = null;
         armed = false;
         passes = new ArrayList<PlaneTransits.Pass>();
+        lastPass.clear();
         showPasses();
         fillSafety();
         showBody();
@@ -687,7 +694,10 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
         }
         double walked = walked(placeAtArm, place);
         boolean inside = due != null && due.inside();
-        find(b, due, new ArrayList<PlaneTransits.Pass>(passes), walked, inside);
+        // the planes that were due: their last passes worked out (each has left the list once it crossed)
+        List<PlaneTransits.Pass> around = new ArrayList<PlaneTransits.Pass>(lastPass.values());
+        if (due != null && !lastPass.containsKey(due.plane.hex.toLowerCase(Locale.US))) around.add(due);
+        find(b, due, around, walked, inside);
     }
 
     /** How far apart two places are (m; 0 if either isn't known). */
@@ -822,6 +832,11 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                             summing = false;
                             if (isFinishing() || which != body) return;
                             passes = out;
+                            long t = System.currentTimeMillis();
+                            for (PlaneTransits.Pass s : out) lastPass.put(s.plane.hex.toLowerCase(Locale.US), s);
+                            for (java.util.Iterator<PlaneTransits.Pass> it = lastPass.values().iterator(); it.hasNext(); ) {
+                                if (it.next().t.hereMs < t - 120_000) it.remove();
+                            }
                             showPasses();
                         }
                     });
