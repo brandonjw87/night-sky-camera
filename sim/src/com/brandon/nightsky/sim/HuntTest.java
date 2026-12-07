@@ -76,6 +76,7 @@ public final class HuntTest {
             if (c.set == SkyHunt.Set.METEORS) continue; // 3.10 Meteor Watch: swiped, not on the window's list
             // the Sun's spin's (3.11): caught by its own screen
             if (c.set == SkyHunt.Set.SPIN) continue;
+            if (c.set == SkyHunt.Set.TOURS) continue; // 3.11 star-hop tours: earned by finishing a tour, not on the window's list
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {

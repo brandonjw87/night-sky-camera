@@ -24,7 +24,7 @@
          "say": "Back to Orion. From the middle of the belt go {dir}, about {hands}, to the Hunter's shoulder. Can you see it's orange-red?",
          "got": "Betelgeuse, a red supergiant. In the Sun's place it would reach out past Mars! Red means cool for a star: its surface is about {heat}."},
         {"target": "Rigel", "from": "Betelgeuse",
-         "say": "Now go right across Orion, {dir}, about {hands}, to the Hunter's knee. This star is blue-white.",
+         "say": "Now go all the way across Orion, {dir}, about {hands}, to the Hunter's knee. This star is blue-white.",
          "got": "Rigel is blue-white because it's much hotter: about {heat}, against Betelgeuse's {heat:Betelgeuse}. A star's colour tells you how hot it is!"},
         {"target": "Orion Nebula", "from": "Alnilam", "size": 1,
          "say": "Last one. Below the belt hangs Orion's sword, three faint stars in a row. From the middle of the belt go {dir}, about {hands}, to the fuzzy middle of the sword.",
@@ -105,7 +105,7 @@
       "intro": "Every planet out tonight, one after another.",
       "first": "Start with {name}, {where}. {looks}",
       "hop": "Now go {dir}, about {hands}, to {name}. {looks}",
-      "far": "Now turn and look {where} for {name}. {looks}",
+      "far": "Now turn: {name} is {where}. {looks}",
       "planet": {
         "Mercury": {"looks": "It's a small pinkish dot, low down near where the Sun set or will rise.",
                     "got": "Mercury, the closest planet to the Sun! A year there lasts just 88 days."},
