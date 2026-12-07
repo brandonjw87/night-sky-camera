@@ -597,9 +597,9 @@ public final class Tour {
             holdFrom = Long.MIN_VALUE;
         }
 
-        /** Enough found for the tour's Sky Hunt card: two or more, and at least half its steps. */
+        /** Enough found for the tour's Sky Hunt card: at least half its steps, and two or more (or its only one). */
         public boolean earned() {
-            return found >= 2 && 2 * found >= tour.steps.size();
+            return found >= Math.min(2, tour.steps.size()) && found > 0 && 2 * found >= tour.steps.size();
         }
     }
 }
