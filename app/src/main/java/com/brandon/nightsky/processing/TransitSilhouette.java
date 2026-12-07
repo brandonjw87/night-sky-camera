@@ -51,6 +51,8 @@ public final class TransitSilhouette {
     static final double MIN_SHARE = 0.6;
     /** Frames apart that pairs of candidates are taken from for the tracks to try. */
     static final int MAX_GAP = 6;
+    /** The most times the shape is made and matched again (it stops sooner when the track settles). */
+    static final int MAX_PASSES = 6;
 
     // ------------------------------------------------------------------------------------------------
     // what it's given and what it finds
@@ -322,54 +324,106 @@ public final class TransitSilhouette {
             }
         }
         res.lit = litM;
-        // 5: each frame's spots
-        List<Spot> all = new ArrayList<Spot>();
-        List<List<Spot>> byFrame = new ArrayList<List<Spot>>();
+        // its rim: two pixels in from where it ends (the limb, the dark side, a shadow); a spot touching it is cut off
+        byte[] rim = new byte[w * h];
+        for (int y = box[1]; y <= box[3]; y++) {
+            for (int x = box[0]; x <= box[2]; x++) {
+                if (litM[y * w + x] == 0) continue;
+                boolean edge = false;
+                for (int dy = -2; dy <= 2 && !edge; dy++) {
+                    for (int dx = -2; dx <= 2; dx++) {
+                        int xx = x + dx, yy = y + dy;
+                        if (xx < 0 || yy < 0 || xx >= w || yy >= h || litM[yy * w + xx] == 0) {
+                            edge = true;
+                            break;
+                        }
+                    }
+                }
+                if (edge) rim[y * w + x] = 1;
+            }
+        }
+        // 5: each frame's spots. A big silhouette pulls the lining up (its edges, and the frame's brightness, which
+        // the lining up fits too) and the difference everywhere grows: such a frame, and one that didn't line up at
+        // all, is lined up again without what stands off the rest of its difference. The usual threshold first (a
+        // frame's with nothing in front: every fourth frame's middle one)
         float[] D = new float[w * h];
         double[] tau = new double[n];
+        List<Double> usual = new ArrayList<Double>();
+        for (int i = 0; i < n; i += 4) {
+            if (!res.warps[i].ok) continue;
+            if (pr.cancelled()) throw new CancelledException();
+            usual.add(Math.max(MIN_D, NOISE_K * spread(diff(src.luma(i), res.warps[i], res, W, D), litM, w, box)));
+        }
+        double typical = MIN_D;
+        if (!usual.isEmpty()) {
+            double[] u = new double[usual.size()];
+            for (int k = 0; k < u.length; k++) u[k] = usual.get(k);
+            typical = median(u);
+        }
+        List<Spot> all = new ArrayList<Spot>();
+        List<List<Spot>> byFrame = new ArrayList<List<Spot>>();
         int realigned = 0;
         for (int i = 0; i < n; i++) {
             List<Spot> mine = new ArrayList<Spot>();
             byFrame.add(mine);
-            if (!res.warps[i].ok) continue;
+            boolean clouded = lit[i] < 0.5 * litMed;
+            if (clouded) continue;
             if (pr.cancelled()) throw new CancelledException();
             float[] L = src.luma(i);
-            float[] Db = diff(L, res.warps[i], res, W, D);
-            tau[i] = Math.max(MIN_D, NOISE_K * spread(Db, litM, w, box));
-            List<Spot> s = spots(Db, litM, w, h, box, tau[i], i, res.t[i], disk);
+            List<Spot> s = null;
             double area = 0;
-            for (Spot sp : s) area += sp.area;
-            if (area > 0.02 * litN) {
-                // a big silhouette pulls the lining up a little: again, without it
-                MoonStack.Warp again = realign(R, L, w, h, msk, res.warps[i], s, disk);
-                if (again != null && again.ok) {
-                    res.warps[i] = again;
-                    Db = diff(L, again, res, W, D);
-                    tau[i] = Math.max(MIN_D, NOISE_K * spread(Db, litM, w, box));
-                    s = spots(Db, litM, w, h, box, tau[i], i, res.t[i], disk);
-                    realigned++;
+            if (res.warps[i].ok) {
+                float[] Db = diff(L, res.warps[i], res, W, D);
+                tau[i] = Math.max(MIN_D, NOISE_K * spread(Db, litM, w, box));
+                s = spots(Db, litM, w, h, box, tau[i], i, res.t[i], rim);
+                for (Spot sp : s) area += sp.area;
+            }
+            if (s == null || tau[i] > 1.5 * typical || area > 0.02 * litN) {
+                // from its own lining up, or (if it had none) the frame before's
+                MoonStack.Warp start = res.warps[i];
+                if (!start.ok) for (int j = i - 1; j >= Math.max(0, i - 6) && !start.ok; j--) if (res.warps[j].ok) start = res.warps[j];
+                if (!start.ok) for (int j = i + 1; j <= Math.min(n - 1, i + 6) && !start.ok; j++) if (res.warps[j].ok) start = res.warps[j];
+                MoonStack.Warp again = start.ok ? robust(R, L, w, h, msk, start, res, W, D) : null;
+                if (again != null) {
+                    float[] Db = diff(L, again, res, W, D);
+                    double t2 = Math.max(MIN_D, NOISE_K * spread(Db, litM, w, box));
+                    if (s == null || t2 < tau[i]) {
+                        res.warps[i] = again;
+                        tau[i] = t2;
+                        s = spots(Db, litM, w, h, box, t2, i, res.t[i], rim);
+                        realigned++;
+                    }
                 }
             }
+            if (s == null) continue;
             mine.addAll(s);
             all.addAll(s);
             pr.update("Looking for the plane", 0.5f + 0.3f * (i + 1f) / n);
         }
-        log.append(String.format(Locale.US, "; %d didn't line up, %d lined up again without a big silhouette; %d candidates (threshold %.3f typical)",
-                bad, realigned, all.size(), median(tau)));
+        bad = 0;
+        for (int i = 0; i < n; i++) if (!res.warps[i].ok) bad++;
+        log.append(String.format(Locale.US, "; %d didn't line up, %d lined up again without what's in front; %d candidates (threshold %.3f usually)",
+                bad, realigned, all.size(), typical));
         // 6: the tracks: the predicted plane's, then any others found freely
         double r = disk.r;
         if (hint.gated()) {
             Track tr = search(all, byFrame, res, hint, true);
             if (tr != null) {
                 Flyer f = refine(src, res, tr, hint, true, pr);
-                if (f != null) res.flyers.add(f);
+                if (f != null) {
+                    res.flyers.add(f);
+                    claim(all, f);
+                }
             }
         }
         for (int k = 0; k < 2; k++) {
             Track tr = search(all, byFrame, res, hint, false);
             if (tr == null) break;
             Flyer f = refine(src, res, tr, hint, false, pr);
-            if (f != null) res.flyers.add(f);
+            if (f != null) {
+                res.flyers.add(f);
+                claim(all, f);
+            }
         }
         for (Flyer f : res.flyers) log.append("; ").append(f);
         if (res.flyers.isEmpty()) log.append("; nothing crossed");
@@ -437,8 +491,11 @@ public final class TransitSilhouette {
         return 1.4826 * v[m / 2];
     }
 
-    /** The spots of one frame's difference past ±tau: 8-connected (pieces two pixels apart joined), the biggest few. */
-    static List<Spot> spots(float[] Db, byte[] lit, int w, int h, int[] box, double tau, int frame, double t, MoonStack.Disk disk) {
+    /**
+     * The spots of one frame's difference past ±tau: 8-connected (pieces two pixels apart joined), the biggest few;
+     * one touching the lit disk's {@code rim} is cut off.
+     */
+    static List<Spot> spots(float[] Db, byte[] lit, int w, int h, int[] box, double tau, int frame, double t, byte[] rim) {
         byte[] sgn = new byte[w * h];
         for (int y = box[1]; y <= box[3]; y++) {
             for (int x = box[0]; x <= box[2]; x++) {
@@ -467,7 +524,6 @@ public final class TransitSilhouette {
         int[] queue = new int[w * h];
         List<Spot> out = new ArrayList<Spot>();
         int next = 0;
-        double clipR = disk.r - 4.5;
         for (int y = box[1] + 1; y < box[3]; y++) {
             for (int x = box[0] + 1; x < box[2]; x++) {
                 int k0 = y * w + x;
@@ -494,7 +550,7 @@ public final class TransitSilhouette {
                         x1 = Math.max(x1, kx);
                         y0 = Math.min(y0, ky);
                         y1 = Math.max(y1, ky);
-                        if (Math.hypot(kx - disk.cx, ky - disk.cy) > clipR) clipped = true;
+                        if (rim[k] != 0) clipped = true;
                     }
                     for (int dy = -1; dy <= 1; dy++) {
                         for (int dx = -1; dx <= 1; dx++) {
@@ -532,32 +588,75 @@ public final class TransitSilhouette {
         return out.size() > MAX_SPOTS ? new ArrayList<Spot>(out.subList(0, MAX_SPOTS)) : out;
     }
 
-    /** The frame lined up again on the reference without the pixels near its spots (null if it couldn't be). */
-    static MoonStack.Warp realign(float[] R, float[] L, int w, int h, int[] msk, MoonStack.Warp init, List<Spot> s, MoonStack.Disk disk) {
+    /**
+     * The frame lined up again on the reference from {@code start}, without the pixels whose difference stands off
+     * the rest of it (and two around them): twice, the second time with the first's better difference. Null if it
+     * couldn't be.
+     */
+    static MoonStack.Warp robust(float[] R, float[] L, int w, int h, int[] msk, MoonStack.Warp start, Result res, float[] W, float[] D) {
+        float[][] g = MoonStack.gradients(L, w, h);
+        int[] box = res.view;
+        byte[] out = new byte[w * h];
         int[] keep = new int[msk.length];
-        int m = 0;
-        for (int k : msk) {
-            int x = k % w, y = k / w;
-            boolean near = false;
-            for (Spot sp : s) {
-                double reach = 0.75 * sp.extent + 4;
-                if (Math.abs(x - sp.x) < reach && Math.abs(y - sp.y) < reach) {
-                    near = true;
-                    break;
+        MoonStack.Warp wp = start, got = null;
+        for (int it = 0; it < 2; it++) {
+            float[] Db = diff(L, wp, res, W, D);
+            double[] ms = bulk(Db, res.lit, w, box);
+            double cut = Math.max(3 * ms[1], 0.5 * MIN_D);
+            Arrays.fill(out, (byte) 0);
+            for (int y = box[1]; y <= box[3]; y++) {
+                for (int x = box[0]; x <= box[2]; x++) {
+                    int k = y * w + x;
+                    if (res.lit[k] == 0 || Math.abs(Db[k] - ms[0]) <= cut) continue;
+                    for (int yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++) {
+                        for (int xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) out[yy * w + xx] = 1;
+                    }
                 }
             }
-            if (!near) keep[m++] = k;
+            int m = 0;
+            for (int k : msk) if (out[k] == 0) keep[m++] = k;
+            if (m < msk.length / 3) return got;
+            MoonStack.Warp init = new MoonStack.Warp();
+            init.cx = wp.cx;
+            init.cy = wp.cy;
+            init.tx = wp.tx;
+            init.ty = wp.ty;
+            init.th = wp.th;
+            init.sc = wp.sc;
+            MoonStack.Warp again = MoonStack.align(R, L, g[0], g[1], w, h, Arrays.copyOf(keep, m), init);
+            if (!again.ok) return got;
+            got = again;
+            wp = again;
         }
-        if (m < msk.length / 3) return null;
-        float[][] g = MoonStack.gradients(L, w, h);
-        MoonStack.Warp start = new MoonStack.Warp();
-        start.cx = init.cx;
-        start.cy = init.cy;
-        start.tx = init.tx;
-        start.ty = init.ty;
-        start.th = init.th;
-        start.sc = init.sc;
-        return MoonStack.align(R, L, g[0], g[1], w, h, Arrays.copyOf(keep, m), start);
+        return got;
+    }
+
+    /** The bulk of a difference over the lit disk (every other pixel): {its middle, its spread as a sigma}. */
+    static double[] bulk(float[] D, byte[] lit, int w, int[] box) {
+        float[] v = new float[((box[2] - box[0] + 3) / 2) * ((box[3] - box[1] + 3) / 2)];
+        int m = 0;
+        for (int y = box[1]; y <= box[3]; y += 2) {
+            for (int x = box[0]; x <= box[2]; x += 2) {
+                int k = y * w + x;
+                if (lit[k] != 0 && m < v.length) v[m++] = D[k];
+            }
+        }
+        if (m == 0) return new double[]{0, 0};
+        Arrays.sort(v, 0, m);
+        float mid = v[m / 2];
+        for (int k = 0; k < m; k++) v[k] = Math.abs(v[k] - mid);
+        Arrays.sort(v, 0, m);
+        return new double[]{mid, 1.4826 * v[m / 2]};
+    }
+
+    /** The spots inside a found flyer (where it was in their frames), either way darker or lighter, taken: they're its. */
+    static void claim(List<Spot> all, Flyer f) {
+        for (Spot s : all) {
+            if (s.used) continue;
+            double[] p = f.at(s.t);
+            double dx = s.x - p[0], dy = s.y - p[1];
+            if (Math.abs(dx * f.ux + dy * f.uy) <= 0.5 * f.lengthPx + 3 && Math.abs(dx * f.nx + dy * f.ny) <= 0.5 * f.spanPx + 3) s.used = true;
+        }
     }
 
     /** How far a spot may be from a track and still be on it (px): more for a big one, and for one cut off by the disk's edge. */
@@ -620,10 +719,15 @@ public final class TransitSilhouette {
         }
         if (best == null || bestN < MIN_FRAMES) return null;
         // least squares on its own spots (those cut off by the edge count less), and again; a plane longer than the
-        // disk is cut off in every frame, and what shows of it moves slower than it does: its speed is the hypothesis's
+        // disk (or the lit part) is cut off in every frame, and what shows of it moves slower than it does: its speed
+        // is the prediction's (the shape's matching then finds the true one), or else the hypothesis's
         for (int pass = 0; pass < 3; pass++) {
             int whole = 0;
             for (Spot s : best.spots) if (!s.clipped) whole++;
+            if (whole < 3 && gated) {
+                best.vx = hvx;
+                best.vy = hvy;
+            }
             if (!fit(best, whole < 3)) return null;
             collect(best, byFrame, res);
             if (best.spots.size() < MIN_FRAMES) return null;
@@ -726,7 +830,7 @@ public final class TransitSilhouette {
     /**
      * The flyer along a track: its silhouettes laid over each other in its own moving frame (its shape, even a plane
      * bigger than the disk, a part a frame), each frame matched against the shape (its place), the track fitted to
-     * those places, twice; then its size from the shape, and its middle put in the shape's middle.
+     * those places, again until it settles; then its size from the shape, and its middle put in the shape's middle.
      */
     static Flyer refine(Source src, Result res, Track tr, Hint hint, boolean predicted, Progress pr) {
         int w = res.w, h = res.h;
@@ -745,8 +849,8 @@ public final class TransitSilhouette {
         int[] seen = null;
         double[][] at = new double[res.t.length][];
         double[] wt = new double[res.t.length];
-        int[] frames = null;
-        for (int pass = 0; pass < 3; pass++) {
+        boolean settled = false;
+        for (int pass = 0; ; pass++) {
             sp = Math.hypot(vx, vy);
             ux = vx / sp;
             uy = vy / sp;
@@ -774,7 +878,7 @@ public final class TransitSilhouette {
             seen = cnt;
             for (int k = 0; k < sum.length; k++) shape[k] = cnt[k] >= 2 ? sum[k] / cnt[k] : 0;
             if (tr.bright) for (int k = 0; k < shape.length; k++) shape[k] = -shape[k];
-            if (pass == 2) break;
+            if (settled || pass == MAX_PASSES - 1) break;
             // each frame's place: matched against the shape near where the track puts it
             Arrays.fill(wt, 0);
             int reach = (int) Math.min(8, Math.max(2, Math.ceil(0.12 * Math.max(na, nc))));
@@ -808,10 +912,15 @@ public final class TransitSilhouette {
             }
             double det = sw * stt - st * st;
             if (used < MIN_FRAMES || Math.abs(det) < 1e-12) break;
-            vx = (sw * sxt - st * sx) / det;
-            x0 = (sx - vx * st) / sw;
-            vy = (sw * syt - st * sy) / det;
-            y0 = (sy - vy * st) / sw;
+            double nvx = (sw * sxt - st * sx) / det, nvy = (sw * syt - st * sy) / det;
+            double nx0 = (sx - nvx * st) / sw, ny0 = (sy - nvy * st) / sw, tm = st / sw;
+            // settled when the speed's within a third of a percent and the place a fifth of a pixel of the last pass's
+            settled = Math.hypot(nvx - vx, nvy - vy) < 0.003 * sp
+                    && Math.hypot(nx0 + nvx * tm - x0 - vx * tm, ny0 + nvy * tm - y0 - vy * tm) < 0.2;
+            vx = nvx;
+            vy = nvy;
+            x0 = nx0;
+            y0 = ny0;
         }
         if (shape == null) return null;
         // its size: its length where the shape is past a third of its strongest (the body, long and solid), its span
