@@ -1,5 +1,6 @@
 package com.brandon.nightsky;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -26,6 +27,7 @@ final class PlaneWatch {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Context app;
     private final Callback cb;
     private volatile String hex;
     private volatile boolean busy, stopped = true;
@@ -38,7 +40,8 @@ final class PlaneWatch {
         }
     };
 
-    PlaneWatch(Callback cb) {
+    PlaneWatch(Context c, Callback cb) {
+        this.app = c.getApplicationContext();
         this.cb = cb;
     }
 
@@ -72,7 +75,8 @@ final class PlaneWatch {
         if (stopped) return;
         main.postDelayed(tick, EVERY_MS);
         final String h = hex;
-        if (h == null || busy) return;
+        // the forecast's switch off: nothing asked of the internet
+        if (h == null || busy || !PlaneData.allowed(app)) return;
         busy = true;
         new Thread(new Runnable() {
             @Override

@@ -131,8 +131,10 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
     PlaneTransits.Pass chosen;
     private String chosenHex;
     boolean armed, fired;
-    private long beepedAt = -1;
+    private long beepedAt = -1, firedAtMs, stuckSince;
     private boolean summing;
+    /** The planes whose rows are shown, in order (by address). */
+    private final List<String> rowHexes = new ArrayList<String>();
     private PlaneWatch watch;
     private String planesError = "";
 
@@ -172,7 +174,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
         if ("sun".equals(want)) body = PlaneTransits.SUN;
         else if ("moon".equals(want)) body = PlaneTransits.MOON;
         else body = !up(PlaneTransits.MOON) && up(PlaneTransits.SUN) ? PlaneTransits.SUN : PlaneTransits.MOON;
-        watch = new PlaneWatch(new PlaneWatch.Callback() {
+        watch = new PlaneWatch(this, new PlaneWatch.Callback() {
             @Override
             public void fix(Planes.Plane p, String network) {
                 take(p, network);
@@ -293,6 +295,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                 clicks.play(MediaActionSound.START_VIDEO_RECORDING);
                 armed = false;
                 fired = true;
+                firedAtMs = System.currentTimeMillis();
                 manual = true;
                 camera.glowWant = 0;
                 camera.shootPlane(270, System.currentTimeMillis() + 6000);
@@ -625,6 +628,9 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             camera.close();
             camera = null;
         }
+        // a burst under way is lost with the camera: free to choose again
+        fired = false;
+        manual = false;
         shootNow.setEnabled(false);
     }
 
@@ -709,6 +715,18 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             });
         }
         sum();
+        // a burst asked for that never started (the disk was lost just then): free to choose again. Twice running, a
+        // second apart, so a burst just finished (its frames on their way here) isn't taken for one
+        boolean stuck = fired && job == null && now - firedAtMs > 1500 && (camera == null || camera.stage != MoonCamera.Stage.SHOOTING);
+        if (!stuck) stuckSince = 0;
+        else if (stuckSince == 0) stuckSince = now;
+        else if (now - stuckSince >= 900) {
+            stuckSince = 0;
+            fired = false;
+            armed = false;
+            manual = false;
+            countLine.setText("The camera lost the " + body() + " just then, so it didn't shoot. Point it back and choose the next one.");
+        }
         // the countdown, and the burst at its moment
         PlaneTransits.Pass a = armed ? chosen : null;
         if (a != null) {
@@ -716,6 +734,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
             if (!fired && now >= start) {
                 if (camera != null && camera.stage == MoonCamera.Stage.READY && job == null) {
                     fired = true;
+                    firedAtMs = now;
                     camera.glowWant = 0;
                     camera.shootPlane(a.burstFrames(), a.t.hereMs + 2000);
                     clicks.play(MediaActionSound.START_VIDEO_RECORDING);
@@ -839,7 +858,6 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
     /** The list of crossings, the best chosen (if none is), the chosen kept up to date, its plane followed closely. */
     void showPasses() {
         long now = System.currentTimeMillis();
-        passBox.removeAllViews();
         // the chosen one, from the newest sums
         if (chosenHex != null) {
             PlaneTransits.Pass again = null;
@@ -866,31 +884,53 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
         else {
             int n = 0;
             for (PlaneTransits.Pass s : passes) if (s.t.hereMs > now - 2000) n++;
-            planesLine.setText(n == 0 ? String.format(Locale.US, "%d planes near you, none crossing the %s within 5 km of here in the next 5 minutes. "
+            // the networks' data is shared on condition it's credited
+            String credit = PlaneData.source.isEmpty() ? "" : " Planes from " + PlaneData.source + ".";
+            planesLine.setText((n == 0 ? String.format(Locale.US, "%d planes near you, none crossing the %s within 5 km of here in the next 5 minutes. "
                     + "Keep the screen open: they come and go.", fixes.size(), body())
                     : String.format(Locale.US, "%d %s crossing the %s within 5 km of here in the next 5 minutes. Tap one to choose it.", n,
-                    n == 1 ? "plane" : "planes", body()));
+                    n == 1 ? "plane" : "planes", body())) + credit);
         }
-        int shown = 0;
-        for (final PlaneTransits.Pass s : passes) {
-            if (s.t.hereMs < now - 2000 || shown >= 6) continue;
-            shown++;
+        // the rows: the same planes in the same order are updated where they are (rebuilt every second, a tap could be lost)
+        List<PlaneTransits.Pass> show = new ArrayList<PlaneTransits.Pass>();
+        List<String> hexes = new ArrayList<String>();
+        for (PlaneTransits.Pass s : passes) {
+            if (s.t.hereMs < now - 2000 || show.size() >= 6) continue;
+            show.add(s);
+            hexes.add(s.plane.hex.toLowerCase(Locale.US));
+        }
+        boolean same = hexes.equals(rowHexes) && passBox.getChildCount() == show.size();
+        if (!same) {
+            passBox.removeAllViews();
+            rowHexes.clear();
+            rowHexes.addAll(hexes);
+        }
+        for (int i = 0; i < show.size(); i++) {
+            final PlaneTransits.Pass s = show.get(i);
+            LinearLayout row;
+            if (same) {
+                row = (LinearLayout) passBox.getChildAt(i);
+            } else {
+                row = ui.column();
+                row.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
+                row.addView(ui.text("", 15, DayUi.INK, true));
+                row.addView(ui.text("", 13, DayUi.SUB, false));
+                row.setTag("transit:pass:" + s.plane.hex);
+                passBox.addView(row, ui.gap(6));
+            }
             boolean mine = chosen != null && s.plane.hex.equalsIgnoreCase(chosen.plane.hex);
-            LinearLayout row = ui.column();
-            row.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(ui.dp(8));
             bg.setColor(mine ? DayUi.CHIP_ON : DayUi.CARD);
             bg.setStroke(ui.dp(1), mine ? DayUi.ORANGE : DayUi.LINE);
             row.setBackground(bg);
             String what = s.plane.what();
-            row.addView(ui.text(s.t.name + ("a plane".equals(what) ? "" : " · " + what), 15, DayUi.INK, true));
+            ((TextView) row.getChildAt(0)).setText(s.t.name + ("a plane".equals(what) ? "" : " · " + what));
             double left = (s.t.hereMs - now) / 1000.0;
-            row.addView(ui.text(String.format(Locale.US, "%s · %s · %s", left > 0 ? "in " + PlaneTransits.seconds(left) : "now",
+            ((TextView) row.getChildAt(1)).setText(String.format(Locale.US, "%s · %s · %s", left > 0 ? "in " + PlaneTransits.seconds(left) : "now",
                     s.inside() ? String.format(Locale.US, "%.0f%% chance right here", 100 * s.chance)
                             : "its line is " + PlaneTransits.metres(s.t.distKm * 1000) + " " + DayGuide.way(s.walkDeg),
-                    s.sure(now) ? "sure" : "may change"), 13, DayUi.SUB, false));
-            row.setTag("transit:pass:" + s.plane.hex);
+                    s.sure(now) ? "sure" : "may change"));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -901,7 +941,6 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                     showPasses();
                 }
             });
-            passBox.addView(row, ui.gap(6));
         }
         // the chosen plane asked for by itself once it's due within three minutes
         if (chosen != null && chosen.t.hereMs - now < WATCH_MS && chosen.t.hereMs > now - 5000) watch.follow(chosen.plane.hex);
