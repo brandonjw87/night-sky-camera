@@ -359,8 +359,12 @@ public final class DayGuide {
 
     /** Offered by day only this high and this far from the Sun (degrees: the 5x shuts within 20° of it, so 30 leaves room), with the Sun up. */
     public static final double TARGET_ALT = 15, TARGET_ELONG = 30;
-    /** Offered only if the 5x can be sure of it in this many frames or fewer (10 seconds at 30 a second). */
-    public static final double FRAMES_MAX = 300;
+    /**
+     * Offered only if perfect sums would be sure of it in this many frames or fewer. The research note allowed 300 (10
+     * seconds); the real stack ({@link DayStack#EFFICIENCY}) takes about twice that, and a chunk can't be longer than 5
+     * seconds before the gyro's drift smears the point, so 120 is what it can still find in half a minute or so.
+     */
+    public static final double FRAMES_MAX = 120;
     /**
      * The 5x as the frame counts take it: electrons of sky in a green pixel each frame (a dim sensor's: the counts are
      * on the safe side), arcseconds a pixel, the blur's spread (px: 2.5 px across at half its height), and how sure a
@@ -582,7 +586,7 @@ public final class DayGuide {
      * each long enough on its own, and is sure only once two of three agree.
      */
     public static double holdSeconds(double frames, double fps) {
-        return 3 * DayStack.chunkFor(frames) / Math.max(1, fps);
+        return DayStack.holdFrames(frames) / Math.max(1, fps);
     }
 
     /** "about 3 seconds". */

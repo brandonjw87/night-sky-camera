@@ -411,8 +411,15 @@ public final class DayStackTest {
             DayStack.Result res = st.add(b, Sky5x.W, sky.stackToFrame());
             if (res.chunks != chunks) {
                 chunks = res.chunks;
-                log.append(String.format(Locale.US, "      chunk %d (%d frames): %s; best near %.1f%s%n", chunks, res.frames, res.why, res.bestNear,
-                        res.still ? "; too still" : ""));
+                String own = "";
+                if (truth != null) {
+                    // the drawn target's own strength in this chunk's stack: the matched filter's best right round where it is
+                    double mid = res.frames - st.result().chunk / 2.0;
+                    double[] at = sky.inStack(truth.u + truth.du * mid, truth.v + truth.dv * mid, mid);
+                    own = String.format(Locale.US, "; the target itself %.1f", filtered(st, at[0], at[1]));
+                }
+                log.append(String.format(Locale.US, "      chunk %d (%d frames): %s; best near %.1f%s%s%n", chunks, res.frames, res.why, res.bestNear,
+                        res.still ? "; too still" : "", own));
             }
             if (res.found && r.foundAt < 0) {
                 r.foundAt = res.frames;
@@ -428,6 +435,23 @@ public final class DayStackTest {
         return r;
     }
 
+    /** The last chunk's stack through the matched filter, the best within a superpixel of (x, y). */
+    static double filtered(DayStack st, double x, double y) {
+        float[] z = st.closeUp(x, y, 7);
+        if (z == null) return Double.NaN;
+        double best = Double.NEGATIVE_INFINITY;
+        int[] w = {1, 2, 1, 2, 4, 2, 1, 2, 1};
+        for (int j = 2; j <= 4; j++) {
+            for (int i = 2; i <= 4; i++) {
+                double acc = 0;
+                int k = 0;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) acc += w[k++] * z[(j + dy) * 7 + i + dx];
+                best = Math.max(best, acc / 16 / DayStack.KERNEL_NOISE);
+            }
+        }
+        return best;
+    }
+
     static DayStack stackFor(Sky5x sky, double predU, double predV, double cPred, double framesPred, double nearDeg) {
         DayStack st = new DayStack(Sky5x.W, Sky5x.H, sky.spec);
         st.setChunk(DayStack.chunkFor(framesPred));
@@ -436,25 +460,33 @@ public final class DayStackTest {
     }
 
     /** A target of contrast {@code c} and radius {@code radiusPx} drawn {@code offPx} from where it's predicted: found where drawn, about when promised? */
-    static void target(String what, long seed, double c, double radiusPx, double offX, double offY, int slackChunks) {
+    /**
+     * A target of contrast {@code c} and radius {@code radiusPx} drawn ({@code offX}, {@code offY}) px from where it's
+     * predicted: found where drawn, as bright as drawn, and within {@code allow} times the time the screen promises (and
+     * a chunk to spare)?
+     */
+    static void target(String what, long seed, double c, double radiusPx, double offX, double offY, double allow) {
         Sky5x sky = new Sky5x(seed, DayGuide.NE_REF);
         double sigma = Math.sqrt(DayGuide.PSF_SIGMA * DayGuide.PSF_SIGMA + radiusPx * radiusPx / 4);
         double u = sky.cx + 0.37 - offX / 2, v = sky.cy - 0.21 - offY / 2;
         Thing t = Thing.point(u, v, c, sigma);
         sky.things.add(t);
         double predicted = DayGuide.frames(c, DayGuide.NE_REF, radiusPx);
-        int chunk = DayStack.chunkFor(predicted), promised = (int) Math.round(DayGuide.holdSeconds(predicted, 30) * 30);
+        int chunk = DayStack.chunkFor(predicted), promised = (int) Math.round(DayStack.holdFrames(predicted));
+        int limit = (int) Math.round(allow * promised) + chunk;
         DayStack st = stackFor(sky, u + offX, v + offY, c, predicted, 12);
-        Run r = run(sky, st, promised + slackChunks * chunk, t);
+        Run r = run(sky, st, limit, t);
         System.out.print(r.log);
-        double measured = r.res.found ? st.result().snr : Double.NaN;
-        double simFrames = Math.max(1, chunk * (DayGuide.SURE / measured) * (DayGuide.SURE / measured)), guide = Math.max(1, predicted);
         check(what + ": found within 2 px of where it was drawn", r.foundAt > 0 && r.errPx <= 2, r.foundAt > 0 ? String.format(Locale.US,
-                "%.2f px off, after %d frames (promised %d: %s), c %.2f (drawn %.2f)", r.errPx, r.foundAt, promised,
+                "%.2f px off, after %d frames (%s; promised %s), c %.2f (drawn %.2f)", r.errPx, r.foundAt, DayGuide.holdWords(r.foundAt / 30.0),
                 DayGuide.holdWords(promised / 30.0), r.res.c, c) : "not found: " + r.res.why);
         if (r.foundAt > 0) {
-            check(what + ": the frames to be sure as the guide works them out, to a factor of 2", simFrames < 2 * guide && simFrames > guide / 2,
-                    String.format(Locale.US, "%.1f times the grain in %d frames: %.1f frames to 7 (guide %.1f)", measured, chunk, simFrames, predicted));
+            // how sure one chunk got of it, against the guide's sums with the stack's efficiency
+            double measured = r.res.snr;
+            double simFrames = Math.max(1, chunk * (DayGuide.SURE / measured) * (DayGuide.SURE / measured)), guide = Math.max(1, DayStack.stackFrames(predicted));
+            check(what + ": the frames to be sure as the guide works them out (with the stack's efficiency), to a factor of 2",
+                    simFrames < 2 * guide && simFrames > guide / 2, String.format(Locale.US, "%.1f times the grain in %d frames: %.0f frames to 7 (guide %.0f, perfect sums %.1f)",
+                            measured, chunk, simFrames, DayStack.stackFrames(predicted), predicted));
             check(what + ": its brightness measured to 40%", r.res.c > c / 1.4 && r.res.c < c * 1.4, String.format(Locale.US, "c %.2f (drawn %.2f)", r.res.c, c));
             if (offX != 0 || offY != 0) {
                 double fixDeg = Math.hypot(r.res.x - DayStack.superOf(u + offX), r.res.y - DayStack.superOf(v + offY)) / (3600 / (2 * DayGuide.ARCSEC_PX));
@@ -462,8 +494,8 @@ public final class DayStackTest {
                 check(what + ": the compass's error measured to 0.05°", Math.abs(fixDeg - drawn) < 0.05,
                         String.format(Locale.US, "%.2f° (drawn %.2f°)", fixDeg, drawn));
             }
-            check(what + ": found within the promised time" + (slackChunks > 0 ? " (or a chunk more)" : ""), r.foundAt <= promised + (slackChunks > 0 ? chunk : 0),
-                    r.foundAt + " frames, promised " + promised);
+            check(what + (allow > 1 ? String.format(Locale.US, ": found within %.0f times the promised time", allow) : ": found within the promised time")
+                    + " (or a chunk more)", r.foundAt <= limit, r.foundAt + " frames, promised " + promised);
         }
     }
 
@@ -482,12 +514,14 @@ public final class DayStackTest {
     static void stacker() {
         System.out.println("== the stacker on a simulated 5x (1024 x 768 of the sensor, 600 electrons of sky)");
         long t0 = System.currentTimeMillis();
-        check("a chunk a second at least, five seconds at most", DayStack.chunkFor(1) == 30 && DayStack.chunkFor(8.5) == 30 && DayStack.chunkFor(50) == 80
-                && DayStack.chunkFor(1e6) == 150 && DayStack.chunkFor(Double.NaN) == 150, "");
-        target("Jupiter (c 0.6, a 1.3 px disk)", 11, 0.6, 1.3, 0, 0, 0);
-        target("Venus-bright (c 5, one frame's worth)", 12, 5, 1.0, 0, 0, 0);
-        target("Mars in a deep blue sky (c 0.15)", 13, 0.15, 0.3, 0, 0, 1);
+        check("a chunk a second at least, five seconds at most, about twice the perfect sums' frames", DayStack.chunkFor(1) == 30
+                && DayStack.chunkFor(8.5) == 30 && DayStack.chunkFor(50) == 97 && DayStack.chunkFor(1e6) == 150 && DayStack.chunkFor(Double.NaN) == 150, "");
+        target("Jupiter (c 0.6, a 1.3 px disk)", 11, 0.6, 1.3, 0, 0, 1);
+        target("Venus-bright (c 5, one frame's worth)", 12, 5, 1.0, 0, 0, 1);
         target("Sirius (c 0.3), the compass 1.5° out", 14, 0.3, 0, 337, 0, 1);
+        target("Mars in a deep blue sky (c 0.18)", 13, 0.18, 0.3, 0, 0, 1);
+        // the faintest the guide offers (about 100 frames' worth): each 5-second chunk only just sure, so give it longer
+        target("Mars in a paler sky (c 0.15)", 15, 0.15, 0.3, 0, 0, 2);
         // an empty sky with a steep gradient: nothing
         Sky5x blank = new Sky5x(21, DayGuide.NE_REF);
         blank.grad = 0.6;

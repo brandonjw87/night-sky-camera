@@ -58,8 +58,12 @@ public final class DayStack {
     public static final double HALF_LO = 0.5, HALF_HI = 3, MOMENT_MAX = 2.5, SHAPE_SNR = 25;
     /** Not sharper than the lens can draw a point: at most this share of the middle's light in one superpixel (a hot pixel has nearly all of it). */
     public static final double SHARP_MAX = 0.6;
-    /** A chunk this many times the frames to be sure ({@link DayGuide#frames}): the stack isn't quite as good as the sums. */
-    public static final double CHUNK_SPARE = 1.6;
+    /**
+     * How sure the stack is of a point against the perfect sums {@link DayGuide#frames} works with: about 0.72 (measured
+     * in the simulator, DayStackTest). The superpixels are coarse for a point 2.5 px across, each frame goes in at the
+     * nearest superpixel, and the gyro jitters and drifts; so it takes about twice the frames.
+     */
+    public static final double EFFICIENCY = 0.72;
     /** A chunk's frames: at least a second's, at most five seconds' (the gyro drifts: longer smears the point). */
     public static final int CHUNK_MIN = 30, CHUNK_MAX = 150;
     /** The hand must move the picture at least this far in a chunk (superpixels) to tell a light in the sky from a speck on the sensor. */
@@ -259,10 +263,24 @@ public final class DayStack {
         }
     }
 
-    /** A chunk's frames for a target that needs {@code frames} to be sure of ({@link DayGuide#frames}): each chunk alone about that sure. */
+    /** The frames this stack takes to be as sure as {@code frames} perfect ones ({@link DayGuide#frames}). */
+    public static double stackFrames(double frames) {
+        return frames / (EFFICIENCY * EFFICIENCY);
+    }
+
+    /** A chunk's frames for a target that needs {@code frames} to be sure of ({@link DayGuide#frames}): each chunk alone about that sure, if it can be. */
     public static int chunkFor(double frames) {
-        if (Double.isNaN(frames) || CHUNK_SPARE * frames > CHUNK_MAX) return CHUNK_MAX;
-        return Math.max(CHUNK_MIN, (int) Math.ceil(CHUNK_SPARE * frames));
+        double n = stackFrames(frames);
+        if (Double.isNaN(n) || n > CHUNK_MAX) return CHUNK_MAX;
+        return Math.max(CHUNK_MIN, (int) Math.ceil(n));
+    }
+
+    /**
+     * About how many frames it takes to be sure of a target that needs {@code frames} ({@link DayGuide#frames}): three
+     * chunks (two to see it and one to spare), more when even the longest chunk alone isn't sure enough.
+     */
+    public static double holdFrames(double frames) {
+        return 3 * chunkFor(frames) * Math.max(1, stackFrames(frames) / CHUNK_MAX);
     }
 
     public void setChunk(int frames) {
