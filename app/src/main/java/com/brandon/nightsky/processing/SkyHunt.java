@@ -670,6 +670,8 @@ public final class SkyHunt {
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
             new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
             new Badge("streak7", "Week of Wonders", "Do all three missions seven nights running.", 0xFFFF5722, "flame"),
+            // Family Hunt (3.10): given by Family when the family goal is met a fourth week, never by a catch itself
+            new Badge("team", "Sky Team", "Meet your family's goal four weeks (two hunters or more on the Hunt tab).", 0xFF7986CB, "team"),
             new Badge("daytime", "Daytime Astronomer", "Catch five cards of the daytime sky.", 0xFFFFB300, "sun"),
             new Badge("optics", "Sky Optics", "Catch a halo, a sundog and a rainbow.", 0xFF4FC3F7, "bow"),
             new Badge("planes", "Plane Spotter", "Catch five kinds of plane.", 0xFFFFCA28, "plane"),
@@ -693,6 +695,12 @@ public final class SkyHunt {
     /** The last night all three missions were done; the night the missions are for. */
     public String streakNight = "", night = "";
     public final List<Mission> missions = new ArrayList<Mission>();
+    /**
+     * Family Hunt (3.10): whose album this is (the key it's kept under says, not its JSON), and each night's points and
+     * catches, {night: {points, catches}}, the last 70 nights: the week's scores and the family goal ({@link Family}).
+     */
+    public int hunter = 1;
+    public final java.util.TreeMap<String, int[]> nights = new java.util.TreeMap<String, int[]>();
 
     public boolean has(String id) {
         return caught.containsKey(id);
@@ -832,6 +840,7 @@ public final class SkyHunt {
         o.streak = streak;
         points += gain;
         o.points = gain;
+        Family.tally(this, today, gain, gain > 0 ? 1 : 0); // Family Hunt (3.10): the night's points, and a catch if it earned any
         if (rank(points) > rankBefore) o.rankUp = RANKS[rank(points)];
         Calendar cal = Calendar.getInstance(tz, Locale.US);
         cal.setTimeInMillis(nowMs);
@@ -1049,7 +1058,7 @@ public final class SkyHunt {
 
     public String toJson() {
         Json j = new Json().obj();
-        j.put("v", 1).put("points", points).put("streak", streak).put("best", bestStreak).put("streakNight", streakNight)
+        j.put("v", 2).put("points", points).put("streak", streak).put("best", bestStreak).put("streakNight", streakNight)
                 .put("locked", lockedCatches).put("night", night);
         j.arr("cards");
         for (Caught k : caught.values()) {
@@ -1065,6 +1074,7 @@ public final class SkyHunt {
         j.arr("badges");
         for (Map.Entry<String, Long> e : badges.entrySet()) j.obj().put("id", e.getKey()).put("at", e.getValue()).end();
         j.end();
+        Family.nightsToJson(j, nights); // Family Hunt (3.10): version 2, each night's points and catches
         return j.end().toString();
     }
 
@@ -1108,6 +1118,7 @@ public final class SkyHunt {
                 String id = e.str("id", "");
                 if (badge(id) != null) h.badges.put(id, e.lng("at", 0));
             }
+            Family.nightsFromJson(o, h.nights); // Family Hunt (3.10): each night's points and catches (none in version 1)
         } catch (RuntimeException ignored) {
             // a damaged record starts again
         }
