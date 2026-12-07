@@ -50,6 +50,17 @@ final class Hunters {
         return out;
     }
 
+    /** This week's family goal, counted again; a new week's kept the first time it's seen (its target fixed from then). */
+    static Family.Goal goal(Context c, String week, List<SkyHunt> albums) {
+        synchronized (Hunt.class) {
+            Family f = family(c);
+            boolean fresh = !f.goals.containsKey(week);
+            Family.Goal g = f.goal(week, albums);
+            if (fresh) save(c, f);
+            return g;
+        }
+    }
+
     /** Hunter {@code id}'s turn: every catch theirs from now, and tonight's missions the same as the last hunter's. */
     static void switchTo(Context c, int id) {
         synchronized (Hunt.class) {

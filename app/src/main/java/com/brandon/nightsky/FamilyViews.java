@@ -103,6 +103,9 @@ final class FamilyViews {
         LinearLayout box = panel(a, "Two hunters", GOLD);
         box.addView(text(a, "Whose are the cards so far?", 14, WHITE, false), gap(a, 10));
         final EditText first = field(a, "Your name");
+        String was = Hunters.family(a).hunter(1).name;
+        first.setText(was);
+        first.setSelection(was.length());
         box.addView(first, gap(a, 4));
         box.addView(text(a, "And the new hunter?", 14, WHITE, false), gap(a, 12));
         final EditText second = field(a, "Their name");
@@ -281,10 +284,7 @@ final class FamilyViews {
         long now = System.currentTimeMillis();
         String night = SkyHunt.nightOf(now, TimeZone.getDefault()), wk = Family.weekOf(night), last = Family.weekBefore(wk);
         List<SkyHunt> albums = Hunters.albums(a, f, a.hunt);
-        boolean fresh = !f.goals.containsKey(wk);
-        Family.Goal g = f.goal(wk, albums);
-        // (a new week's target is fixed the first time it's seen)
-        if (fresh) Hunters.save(a, f);
+        Family.Goal g = Hunters.goal(a, wk, albums);
         LinearLayout c = card(a);
         c.setTag(WEEK);
         LinearLayout top = new LinearLayout(a);
@@ -325,8 +325,8 @@ final class FamilyViews {
         c.addView(gt, gap(a, 8));
         c.addView(bar(a, g.target > 0 ? g.got / (double) g.target : 0, g.met ? GREEN : GOLD), gap(a, 4));
         c.addView(text(a, g.met ? "100 points each, and this week's patch. Keep hunting: every point still counts for the star."
-                : String.format(Locale.US, "Every new card or mission counts (one both saw counts once). Meet it by Sunday night: 100 points each, "
-                + "and this week's patch."), 12, DIM, false), gap(a, 4));
+                : "Every catch that earns points counts, whoever makes it (one you both saw counts once). Meet it by Sunday night: "
+                + "100 points each, and this week's patch.", 12, DIM, false), gap(a, 4));
         String lw = f.starWords(albums, last, true);
         if (!lw.isEmpty()) c.addView(text(a, lw, 13, GREY, false), gap(a, 8));
         // the Sky Team badge, and the family's patches
