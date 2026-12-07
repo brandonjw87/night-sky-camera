@@ -91,7 +91,9 @@ import java.util.regex.Pattern;
  * meteor; My sky; Pause and Go on; the Sky tab left for 25 minutes and the time taken out; End's two taps; the night's
  * card (the chart, the count, the ZHR worked here from the quarter hours against the card's, the best 15 minutes, the
  * lone ones, the fireballs) and what it saved (the card's JPEG and the meteors' CSV in MeteorLog's columns, each
- * meteor where it was drawn on the sky, neither with the place). The screens are drawn to PNG.
+ * meteor where it was drawn on the sky, neither with the place); the panel again with the last watch and its card. The
+ * window's own Sky Hunt catches what its middle rests on as the phone is held up, as it would on the night. Back goes
+ * as on the phone (predictive back, which the app's SDK 37 turns on). The screens are drawn to PNG.
  * <p>
  * Usage: robo/run.sh Meteors
  */
@@ -125,6 +127,7 @@ public class Meteors {
     final List<double[][]> ends = new ArrayList<double[][]>();
     final List<Boolean> fires = new ArrayList<Boolean>();
     long startT, pauseT, goT, leftT, backT, endT, countryT;
+    boolean backSaid;
 
     interface Until {
         boolean done() throws Exception;
@@ -186,6 +189,10 @@ public class Meteors {
         cat = SkyCatalog.get(app);
         LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
         Shadows.shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true);
+        // Back as the phone has it: the app targets SDK 37, and Android's own manifest parser turns predictive back on for
+        // that unless the manifest says no. Robolectric's parser doesn't, so without this Back would go the old way (a key
+        // event to the activity) and never reach Meteor Watch's callback, as it does on the phone.
+        app.getApplicationInfo().setEnableOnBackInvokedCallback(true);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -459,7 +466,7 @@ public class Meteors {
         if (w == null) throw new AssertionError("no watch");
         float bright = a.getWindow().getAttributes().screenBrightness;
         check("red on, the screen dimmed", a.red && Math.abs(bright - MeteorWatchUi.DIM) < 1e-6, (a.red ? "red" : "not red") + ", brightness " + bright);
-        check("the tally shows: no meteors yet", u.counter.isShown() && "Watching · no meteors yet".equals(text(u.countTitle)), text(u.countTitle));
+        check("the tally shows: no meteors yet", u.counter.isShown() && "Watching · no meteors yet".equals(text(u.countTitle)), text(u.countTitle) + hidden(u.counter));
         check("and the words: Watching!", "Watching!".equals(text(u.resultTitle)), text(u.resultTitle));
         check("the panel closed, the chip with it", !u.panel.isShown() && !u.chip.isShown(), "");
         screen("5_watching");
@@ -477,7 +484,7 @@ public class Meteors {
         double[][] g1 = geminidSwipe(13, 9, 0, false);
         String gemLine = "It flew out of Gemini at " + Math.round(gem.speed) + " km/s: a crumb of asteroid 3200 Phaethon.";
         check("Geminid! its words", "Geminid!".equals(text(u.resultTitle)) && gemLine.equals(text(u.resultLine)) && u.result.isShown(),
-                text(u.resultTitle) + " " + text(u.resultLine));
+                text(u.resultTitle) + " " + text(u.resultLine) + hidden(u.result));
         counted("GEM", g1);
         tally("the tally: 1 Geminid");
         SkyHunt h = Hunt.load(app);
@@ -497,7 +504,7 @@ public class Meteors {
         double dashOn = pa != null && pr != null ? along(on, pa, pr, 34, true) : 0, ringOn = pr != null ? ring(on, pr, a.dp(14)) : 0;
         // the Fireball button, while the words show
         say("== Brighter than Venus? Fireball!");
-        check("the fireball's button and Oops with the words", u.bFire.isShown() && u.bUndo.isShown(), "");
+        check("the fireball's button and Oops with the words", u.bFire.isShown() && u.bUndo.isShown(), hidden(u.bFire) + hidden(u.bUndo));
         u.bFire.performClick();
         idle(50);
         check("Fireball! its words", "Fireball!".equals(text(u.resultTitle)) && w.fireballs() == 1 && w.meteors.get(0).fireball,
@@ -616,7 +623,7 @@ public class Meteors {
         setClock(est(13, 23, 22));
         double[][] g6 = geminidSwipe(12, 7, -5, false);
         check("a swipe below My sky: counted, the panel out of the way so its words show", "Geminid!".equals(text(u.resultTitle)) && !u.panel.isShown()
-                && u.result.isShown() && w.count("GEM") == 5, text(u.resultTitle) + (u.panel.isShown() ? ", the panel still open" : ""));
+                && u.result.isShown() && w.count("GEM") == 5, text(u.resultTitle) + (u.panel.isShown() ? ", the panel still open" : "") + hidden(u.result));
         counted("GEM", g6);
         tally("the tally: 5 Geminids");
 
@@ -639,7 +646,16 @@ public class Meteors {
         int perHour = number(text(u.countLine), "About (\\d+) Geminids an hour expected now");
         double mine = myRate(a.now(), 6.2, 0.1);
         check("and the Geminids to expect now from that sky", Math.abs(perHour - mine) <= Math.max(1, 0.04 * mine), String.format(Locale.US, "%d, %.1f worked here", perHour, mine));
-        check("your ZHR so far on the tally", u.countZhr.isShown() && text(u.countZhr).startsWith("Your Geminid ZHR so far: "), text(u.countZhr));
+        double[] sofar = myNight(a.now());
+        Matcher zm = Pattern.compile("Your Geminid ZHR so far: (\\d+) ± (\\d+) \\(the IMO's (\\d+)\\)").matcher(text(u.countZhr));
+        boolean zf = zm.find();
+        int zs = zf ? Integer.parseInt(zm.group(1)) : -1, ze = zf ? Integer.parseInt(zm.group(2)) : -1, zi = zf ? Integer.parseInt(zm.group(3)) : -1;
+        double sofarErr = sofar[0] / Math.sqrt(sofar[3]);
+        check("your ZHR so far on the tally, as the quarter hours so far give it worked here", u.countZhr.isShown() && zf
+                        && Math.abs(zs - sofar[0]) <= Math.max(1, 0.03 * sofar[0]) && Math.abs(ze - sofarErr) <= Math.max(1, 0.03 * sofarErr)
+                        && Math.abs(zi - sofar[2]) <= Math.max(1, 0.03 * sofar[2]),
+                text(u.countZhr) + String.format(Locale.US, "; worked here %.1f ± %.1f (the IMO's %.1f) from %d Geminids", sofar[0], sofarErr, sofar[2], (int) sofar[3])
+                        + hidden(u.countZhr));
         screen("9_tally");
 
         say("== a Geminid, 11:33 PM");
@@ -709,7 +725,7 @@ public class Meteors {
                 chart == null ? "no chart" : String.format(Locale.US, "%dx%d, %.0f%% of the ring", chart.getWidth(), chart.getHeight(), 100 * ring));
         if (chart != null) Moon.save(chart, "11b_chart");
         screen("11_your_night");
-        List<String> lines = u.nightLines;
+        List<String> lines = new ArrayList<String>(u.nightLines);
         StringBuilder all = new StringBuilder();
         for (String l : lines) all.append(l).append(" | ");
         say("  " + all);
@@ -723,7 +739,7 @@ public class Meteors {
         String head = "Meteor Watch, " + day(startT) + ", " + clock(startT) + " to " + clock(endT) + " (" + duration(look) + " looking)";
         check("when, and how long you looked (the pause and the time away taken out)", lines.size() > 0 && head.equals(lines.get(0)), lines.isEmpty() ? "" : lines.get(0));
         check("your sky", all.indexOf("Your sky: stars to magnitude 6.2, a dark country sky (you picked a dark country sky), 10% cloud.") >= 0, "");
-        double[] mine = myNight();
+        double[] mine = myNight(endT);
         Matcher m = Pattern.compile("Geminids: (\\d+) seen\\. Your ZHR (\\d+) ± (\\d+), the IMO's (\\d+)\\.").matcher(all);
         boolean found = m.find();
         int seen = found ? Integer.parseInt(m.group(1)) : -1, zhr = found ? Integer.parseInt(m.group(2)) : -1, err = found ? Integer.parseInt(m.group(3)) : -1,
@@ -746,7 +762,19 @@ public class Meteors {
         // Back closes the card; the chip back for the next watch
         backCloses("Back closes the night's card");
         idle(16_000);
-        check("the chip back for another watch", u.chip.isShown(), "");
+        check("the chip back for another watch", u.chip.isShown(), hidden(u.chip));
+        // its panel again: the last watch and its card
+        u.chip.performClick();
+        idle(100);
+        int n = kinds.size();
+        String last = "Your last watch, " + day(startT) + ": " + (n == 1 ? "1 meteor" : n + " meteors") + ".";
+        Button again = button(u.panelBody, "Its card");
+        check("the panel again: your last watch, with its card", u.panel.isShown() && panelText().contains(last) && again != null, last);
+        if (again != null) again.performClick();
+        idle(100);
+        check("Its card: the night's card again, the same lines", u.panel.isShown() && "Your night".equals(text(u.panelTitle)) && u.nightLines.equals(lines),
+                text(u.panelTitle));
+        backCloses("Back closes it");
     }
 
     /** The card's JPEG and the meteors' CSV, named for the watch's start; the CSV's rows where the meteors were drawn; no place in either. */
@@ -842,10 +870,10 @@ public class Meteors {
     /**
      * Your Geminid ZHR worked here from the truth, as the IMO counts: each quarter hour of the clock with 5 minutes' looking
      * or more and the radiant 20° up or more; each 10 s of looking worth sin h / (F r^(6.5 - LM)) of a perfect sky's hour,
-     * the radiant's height then from its listed place, the darkness as picked then, a tenth of the sky clouded. {ZHR, the
-     * perfect hours, the IMO's ZHR over the same time, the Geminids counted}.
+     * the radiant's height then from its listed place, the darkness as picked then, a tenth of the sky clouded; from the
+     * watch's start to {@code endT}. {ZHR, the perfect hours, the IMO's ZHR over the same time, the Geminids counted}.
      */
-    double[] myNight() {
+    double[] myNight(long endT) {
         double ph = 0, pred = 0;
         int counted = 0;
         long q0 = startT / MeteorWatch.BLOCK_MS * MeteorWatch.BLOCK_MS;
@@ -1023,6 +1051,7 @@ public class Meteors {
         aim(unit(add(s[0], s[1])), (band[0] + band[1]) / 2.0);
         float[] p = truePoint(s[0]), q = truePoint(s[1]);
         if (p == null || q == null) throw new AssertionError("the meteor isn't in front of the phone");
+        band = band();
         boolean in = p[1] > band[0] && q[1] > band[0] && p[1] < band[1] && q[1] < band[1] && Math.min(p[0], q[0]) > 20 && Math.max(p[0], q[0]) < a.window.getWidth() - 20;
         say(String.format(Locale.US, "  swiped %s to %s (%.0f px; the free sky %d to %d px down)%s", xy(p), xy(q), Math.hypot(q[0] - p[0], q[1] - p[1]),
                 band[0], band[1], in ? "" : " NOT IN THE FREE SKY"));
@@ -1185,6 +1214,11 @@ public class Meteors {
         }, 30_000);
         u = (MeteorWatchUi) touchListener(a.window);
         if (u == null) throw new AssertionError("Meteor Watch isn't on the window");
+        if (!backSaid) {
+            backSaid = true;
+            check("Back as on the phone: predictive back on (the app targets SDK " + app.getApplicationInfo().targetSdkVersion + ")",
+                    android.window.WindowOnBackInvokedDispatcher.isOnBackInvokedCallbackEnabled(a), "");
+        }
         screen(null);
         idle(200);
     }
@@ -1202,6 +1236,35 @@ public class Meteors {
         java.lang.reflect.Field g = li.getClass().getDeclaredField("mOnTouchListener");
         g.setAccessible(true);
         return g.get(li);
+    }
+
+    /** Why a view isn't on the screen (empty when it is): the first of it and its parents that isn't, and what's over it. */
+    String hidden(View v) {
+        if (v.isShown()) return "";
+        String who = "";
+        for (View p = v; p != null; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+            if (p.getVisibility() != View.VISIBLE) {
+                who = name(p) + (p.getVisibility() == View.GONE ? " gone" : " invisible");
+                break;
+            }
+        }
+        if (MeteorWatchUi.shows(a.banner)) who += "; the window's Sky Hunt banner up: " + text(a.bannerTitle);
+        if (MeteorWatchUi.shows(a.findBox)) who += "; Find open";
+        if (MeteorWatchUi.shows(a.inViewBox)) who += "; In view open";
+        if (u.panelMode != MeteorWatchUi.CLOSED) who += "; the panel open";
+        if (u.counting) who += "; counting Orion";
+        return " (not shown: " + who + ")";
+    }
+
+    String name(View p) {
+        if (p == u.column) return "Meteor Watch's column";
+        if (p == u.counter) return "the tally";
+        if (p == u.result) return "the words";
+        if (p == u.countZhr) return "the ZHR line";
+        if (p == u.panel) return "the panel";
+        if (p == a.overlay) return "the window's overlay";
+        if (p instanceof TextView) return "\"" + ((TextView) p).getText() + "\"";
+        return p.getClass().getSimpleName();
     }
 
     String panelText() {
