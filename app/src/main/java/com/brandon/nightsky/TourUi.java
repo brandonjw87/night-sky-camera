@@ -220,7 +220,8 @@ final class TourUi {
     }
 
     void layoutMine() {
-        boolean other = shows(a.findBox) || shows(a.inViewBox);
+        // and while a thing's card is open (a tap on the sky), so the sky isn't hidden: the tour goes on under it
+        boolean other = shows(a.findBox) || shows(a.inViewBox) || shows(a.cardBox);
         show(box, mode != CLOSED && !other);
     }
 
@@ -545,7 +546,6 @@ final class TourUi {
     void end() {
         Tour.Run r = run;
         if (r == null || mode != STEP) return;
-        if (voice != null) voice.say("", null);
         finish("", "");
     }
 
@@ -556,12 +556,18 @@ final class TourUi {
         step("");
     }
 
-    /** Find let go of the tour's target (when it's still on it). */
+    /** Find let go of the tour's target (when it's still on it: the step's, or the one just found). */
     void letGo() {
         Tour.Run r = run;
-        Tour.Step st = r != null && r.at > 0 ? r.tour.steps.get(Math.min(r.at, r.tour.steps.size()) - 1) : null;
         SkyWindow.Item t = a.target;
-        if (t != null && (st == null || same(t, st.target) || r.step() != null && same(t, r.step().target))) a.setTarget(null);
+        if (r == null || t == null) return;
+        int n = r.tour.steps.size();
+        for (int i = Math.max(0, r.at - 1); i <= Math.min(r.at, n - 1); i++) {
+            if (same(t, r.tour.steps.get(i).target)) {
+                a.setTarget(null);
+                return;
+            }
+        }
     }
 
     static boolean same(SkyWindow.Item t, String name) {
