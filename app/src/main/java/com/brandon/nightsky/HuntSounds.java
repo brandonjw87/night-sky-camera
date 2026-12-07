@@ -14,7 +14,7 @@ import com.brandon.nightsky.processing.Chimes;
  * the phone is on silent or vibrate (someone may be asleep) or with Sky Hunt's sounds turned off.
  */
 final class HuntSounds {
-    private static final short[][] MADE = new short[5][];
+    private static final short[][] MADE = new short[Chimes.FOIL + 1][]; // foils (3.11): a sixth, the shimmer
     private static AudioTrack playing;
 
     private HuntSounds() {}

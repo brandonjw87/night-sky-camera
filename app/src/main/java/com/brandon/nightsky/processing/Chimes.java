@@ -15,6 +15,8 @@ public final class Chimes {
 
     /** The sounds: a catch again, a new card, a mission done, a badge, a new rank (or all of tonight's missions). */
     public static final int CATCH = 0, NEW_CARD = 1, MISSION = 2, BADGE = 3, RANK = 4;
+    /** foils (3.11): a card caught in a rare sky, a foil: a shimmer. */
+    public static final int FOIL = 5;
 
     /** A note's pitch (Hz) from its number of semitones above the A below middle C... in plain terms: A4 = 440 Hz. */
     public static double hz(int semitonesFromA4) {
@@ -40,6 +42,10 @@ public final class Chimes {
                 // a fanfare: up the chord, then the top held over the chord
                 return notes(new int[]{C5, E5, G5, C6, E6, G6, C7}, new double[]{0, 0.12, 0.24, 0.36, 0.52, 0.52, 0.52},
                         new double[]{0.3, 0.3, 0.3, 0.4, 1.1, 1.1, 1.1}, 1.0);
+            case FOIL:
+                // foils (3.11): a shimmer, a quick ripple of high notes up and back down, all ringing together
+                return notes(new int[]{C7, E7, G7, C8, G7, E7, C8}, new double[]{0, 0.04, 0.08, 0.12, 0.2, 0.26, 0.34},
+                        new double[]{0.5, 0.5, 0.5, 0.6, 0.5, 0.5, 0.9}, 0.75);
             default:
                 // a catch again: ding-ding
                 return notes(new int[]{E6, B6}, new double[]{0, 0.09}, new double[]{0.3, 0.45}, 0.8);
@@ -89,6 +95,7 @@ public final class Chimes {
     public static int forCatch(SkyHunt.Outcome o) {
         if (!o.rankUp.isEmpty() || o.allMissions) return RANK;
         if (!o.badges.isEmpty()) return BADGE;
+        if (o.foil != null) return FOIL; // foils (3.11)
         if (!o.missions.isEmpty()) return MISSION;
         if (o.fresh || o.phaseFresh || o.lockUpgrade) return NEW_CARD;
         return CATCH;
