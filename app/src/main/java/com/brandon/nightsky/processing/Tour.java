@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * Star-hop tours (3.10) for the Sky Window: a voice takes you from one star to the next, the way people find their way
+ * Star-hop tours (3.11) for the Sky Window: a voice takes you from one star to the next, the way people find their way
  * round the sky without a phone. "Find Orion's belt... Now follow the belt down and to the left, about two fists, to the
  * brightest star in the whole night sky." Each hop is measured in hands held out at arm's length (a fist is about 10°,
  * three fingers held together 5°, a little finger 1°: NASA's Night Sky Network), and told the way it runs across the
@@ -63,8 +63,8 @@ public final class Tour {
     /** Made from tonight's planets ({@link #tonight}) rather than written out. */
     public final boolean planets;
     /** Tonight's planets: the words for the first, for a hop, for a long hop; each planet's look and what's said when it's found. */
-    final String first, hop, far;
-    final Map<String, String> looks, gots;
+    public final String first, hop, far;
+    public final Map<String, String> looks, gots;
 
     Tour(String id, String title, String intro, int[] months, List<Step> steps, boolean planets, String first, String hop, String far,
          Map<String, String> looks, Map<String, String> gots) {

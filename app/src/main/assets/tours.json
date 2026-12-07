@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "about": "Night Sky's star-hop tours (3.10), written for the Sky tab. A step names what to find as the Sky Window names it (target), the star its hop starts from (from), what to say to find it (say, and far for a hop too long to follow along the sky) and what to say when it's found (got); line draws the hop. In the words, {where} is where the target is now, {dir} which way the hop runs on the screen, {hands} how long it is in hands at arm's length, {alt} and {fists} how high the target is, {compass} its direction, {name} its name, {heat} a star's surface heat as its card says it ({heat:Star} another star's), {looks} a planet's look.",
+  "about": "Night Sky's star-hop tours (3.11), written for the Sky tab. A step names what to find as the Sky Window names it (target), the star its hop starts from (from), what to say to find it (say, and far for a hop too long to follow along the sky) and what to say when it's found (got); line draws the hop. In the words, {where} is where the target is now, {dir} which way the hop runs on the screen, {hands} how long it is in hands at arm's length, {alt} and {fists} how high the target is, {compass} its direction, {name} its name, {heat} a star's surface heat as its card says it ({heat:Star} another star's), {looks} a planet's look.",
   "tours": [
     {
       "id": "orion",

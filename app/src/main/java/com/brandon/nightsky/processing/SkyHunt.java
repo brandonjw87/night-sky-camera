@@ -30,7 +30,7 @@ public final class SkyHunt {
     /** The sets the cards come in. */
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
-        TOURS("Star-hop tours") /* 3.10 star-hop tours */,
+        TOURS("Star-hop tours") /* 3.11 star-hop tours */,
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"),
         METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
@@ -274,7 +274,7 @@ public final class SkyHunt {
             }
         });
         for (Card c : cons) d.add(c);
-        Tour.addCards(d); // 3.10 star-hop tours: a card for each tour finished
+        Tour.addCards(d); // 3.11 star-hop tours: a card for each tour finished
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.DEEP) d.add(fromItem(it, Set.DEEP, 30));
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.BLACK_HOLE) d.add(fromItem(it, Set.HOLES, 40));
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.XRAY) d.add(fromItem(it, Set.HIDDEN, 25));
@@ -688,7 +688,7 @@ public final class SkyHunt {
             new Badge("zodiac", "Zodiac", "Catch the 13 constellations the Sun passes through.", 0xFF9575CD, "zodiac"),
             new Badge("pole", "Round the Pole", "Catch the five constellations round the North Star.", 0xFF64B5F6, "pole"),
             new Badge("map", "Star Map", "Catch 25 constellations.", 0xFF81C784, "lines"),
-            new Badge("hopper", "Star Hopper", "Finish three star-hop tours (Sky tab, Tours).", 0xFF9FA8DA, "lines"), // 3.10 star-hop tours
+            new Badge("hopper", "Star Hopper", "Finish three star-hop tours (Sky tab, Tours).", 0xFF9FA8DA, "lines"), // 3.11 star-hop tours
             new Badge("deep", "Deep Space Explorer", "Catch 10 galaxies, clusters or nebulae.", 0xFFBA68C8, "galaxy"),
             new Badge("holes", "Black Hole Detective", "Catch three black holes.", 0xFFE040FB, "hole"),
             new Badge("voyager", "Voyager", "Catch both Voyagers, the farthest spacecraft.", 0xFF26C6DA, "dish"),
@@ -916,7 +916,7 @@ public final class SkyHunt {
         if ("zodiac".equals(id)) return allCons(ZODIAC);
         if ("pole".equals(id)) return allCons(POLE);
         if ("map".equals(id)) return count(d, Set.CONSTELLATIONS) >= 25;
-        if ("hopper".equals(id)) return count(d, Set.TOURS) >= 3; // 3.10 star-hop tours
+        if ("hopper".equals(id)) return count(d, Set.TOURS) >= 3; // 3.11 star-hop tours
         if ("deep".equals(id)) return count(d, Set.DEEP) >= 10;
         if ("holes".equals(id)) return count(d, Set.HOLES) >= 3;
         if ("voyager".equals(id)) return all("craft:Voyager 1", "craft:Voyager 2");
