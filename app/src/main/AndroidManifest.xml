@@ -177,6 +177,13 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- the Sun's spin (3.11): Galileo's sunspot experiment from the Sunshot's diary (it never opens the camera) -->
+        <activity
+            android:name=".SunSpinActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the "Night sky" Quick Settings tile: opens the app, over the lock screen if the phone is locked -->
         <service
             android:name=".NightTileService"
