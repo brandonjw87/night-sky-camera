@@ -87,8 +87,9 @@ import java.util.regex.Pattern;
  * swipes driven through the window as real touches along the screen paths of meteors drawn on the sky (Geminids flying
  * out of the radiant, two swiped backwards, a lone one from no radiant), each checked against what was drawn: the
  * words, the dashed line back to the radiant and its ring (in the window's own pixels), the tally, the Sky Hunt cards;
- * a fireball by its button and one by a press on the line, a press elsewhere that isn't one; Oops; a tap that isn't a
- * meteor; My sky; Pause and Go on; the Sky tab left for 25 minutes and the time taken out; End's two taps; the night's
+ * a fireball by its button and one by a press on the line, a press elsewhere and one after the minute that aren't; Oops;
+ * a tap that isn't a meteor; My sky; Pause and Go on; the Sky tab left for 2 minutes (not asked about) and for 25 (the
+ * time taken out); End's two taps; the night's
  * card (the chart, the count, the ZHR worked here from the quarter hours against the card's, the best 15 minutes, the
  * lone ones, the fireballs) and what it saved (the card's JPEG and the meteors' CSV in MeteorLog's columns, each
  * meteor where it was drawn on the sky, neither with the place); the panel again with the last watch and its card. The
@@ -555,6 +556,19 @@ public class Meteors {
         check("Geminid!", "Geminid!".equals(text(u.resultTitle)), text(u.resultTitle));
         counted("GEM", g3);
         tally("the tally: 3 Geminids");
+        // its line pressed and held after the minute is up: too late to call it a fireball
+        setClock(times.get(times.size() - 1) + MeteorWatch.FIREBALL_MS + 5_000L);
+        hideWords();
+        float[] m3 = onWindow(unit(add(g3[0], g3[1])), a.lastView, a.now());
+        if (m3 != null) {
+            press(m3, 700);
+            check("its line pressed and held 65 s after: too late, not a fireball", w.fireballs() == 2 && !w.meteors.get(2).fireball
+                    && !"Fireball!".equals(text(u.resultTitle)), w.fireballs() + " fireballs");
+            if (a.cardBox.isShown()) a.closeCard();
+            idle(50);
+        } else {
+            check("the third meteor on the window", false, "off the window");
+        }
 
         say("== a lone meteor, 11:12 PM");
         setClock(est(13, 23, 12));
@@ -665,6 +679,17 @@ public class Meteors {
         check("Geminid!", "Geminid!".equals(text(u.resultTitle)), text(u.resultTitle));
         counted("GEM", g7);
         tally("the tally: 6 Geminids");
+
+        say("== the Sky tab left at 11:35 PM for 2 minutes: not asked about");
+        setClock(est(13, 23, 35));
+        hideWords();
+        ctrl.pause().stop();
+        setClock(est(13, 23, 37));
+        ctrl.restart().start().resume();
+        idle(200);
+        long lookNow = w.lookingMs(a.now()), lookWorked = (a.now() - startT) - (goT - pauseT);
+        check("back after 2 minutes: not asked, still looking all the while", w.on() && !"Welcome back!".equals(text(u.resultTitle)) && u.onYes == null
+                && Math.abs(lookNow - lookWorked) < 3000, duration(lookNow) + " looking, " + duration(lookWorked) + " worked here");
 
         say("== the Sky tab left at 11:38 PM, back at 12:03 AM");
         setClock(est(13, 23, 38));
