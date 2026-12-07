@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Rare Sky foils and rarity gems (3.10). Every Sky Hunt card has a rarity from its points, Common to Legendary, shown
+ * Rare Sky foils and rarity gems (3.11). Every Sky Hunt card has a rarity from its points, Common to Legendary, shown
  * as a gem and an edge colour on its face. And a card caught while the sky does something rare (a supermoon, an eclipse
  * of the Moon, the Moon next to a planet, two planets side by side, a planet at opposition, Mercury or Venus at their
  * farthest from the Sun, Algol at its faintest, a meteor shower's peak, a space station fading into the Earth's
