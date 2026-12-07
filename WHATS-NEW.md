@@ -69,7 +69,6 @@ four hunters share Sky Hunt: an album each, a race every week and a goal to reac
   Lab, from your own rainbow (30) to a moonbow and a reflection rainbow (300 each). Three new badges: **Descartes**
   (water measured from a rainbow, and the second bow, as Descartes worked them out in 1637), **Young's Waves**
   (supernumeraries and a fogbow: light behaving as a wave) and **Sky Team** (the family goal met four weeks).
-FIXED_PLACEHOLDER
 
 ### Under the hood
 
@@ -119,7 +118,40 @@ spin** (its turning measured from sunspots, as Galileo did), **star-hop tours** 
 
 ### Tested
 
-TESTED_PLACEHOLDER
+- The test gate on the release's code: **72 of 72** simulator tests passed, the four new ones among them:
+  `MeteorWatchTest` (63 checks: hourly rates against hand-worked numbers, Orion's box recounted from the star
+  catalogue; 500 Geminids swiped through a phone's view named Geminids 97.4% of the time, and the same swiped backwards
+  asked "Did it fly the other way?" every time they'd have counted; 500 random swipes taken for Geminids only 6.6% of
+  the time; the Quadrantids, the Perseids from London and the eta Aquariids from Sydney 96 to 97.5%; a random night's
+  tally gives back its ZHR within 2 sigma in 194 of 200 nights), `ShowerPictureTest` (a Geminid night drawn: its
+  radiant found 0.83° from where it was put, from the meteors alone, all 36 meteors on their lines; a night of
+  sporadic meteors says it has no clear radiant), `RainbowTest` (75 checks against rainbows drawn by a separate
+  simulator from the physics: water's index from a double bow 1.3331 against 1.333, the bows' sizes to 0.01°, drop
+  sizes, a salt-water bow 1.3450 against 1.345, a fogbow, a moonbow; and plain sky, a halo, a painted bow, reversed
+  colours, a white-out and a camera too near the Sun all refused) and `FamilyTest` (49 checks: an old album read back
+  as the first hunter's with every field the same, two albums kept apart, Both saw it, the week's edges across New Year
+  and the clock change, five weeks of family goals, the Sky Team badge). The six simulated nights were not run: 3.10
+  doesn't change how a night's photo is made.
+- A robot phone (a simulated Pixel 10 Pro XL, on the release's code):
+  - **Meteor Watch** (a new robot, on a Geminid night in Philadelphia): **114 checks, all passed**. Real touches
+    through the Sky Window: the panel's 29 Geminids an hour against the robot's own 28.3 from the IMO's formula;
+    Orion's box drawn and counted (40 stars: magnitude 5.900, worked out the same); Geminid swipes named, their line
+    back to the radiant drawn, cards caught; a lone meteor 39.6° from every radiant counted lone; a swipe into the
+    radiant asked about and not counted until answered; fireballs by the button and by a press within the minute (not
+    150 dp away, not 65 seconds later); Oops; a plain tap isn't a meteor; "ZHR so far 56 ± 25", the robot's 56.7 ±
+    25.4; 25 minutes away asked about, 2 minutes not; the night's card (ZHR 36 ± 15 against the robot's 36.0 ± 14.7,
+    the best 15 minutes, 2 lone, 2 fireballs) saved with no location, and its table's 8 meteors each within 0.024° of
+    where they were drawn. It found one bug, fixed before release: Meteor Watch's tally and words disappeared whenever
+    the Sky Window's own Sky Hunt banner showed (which happens while you hold the phone up to swipe); they now move
+    under it.
+  - **The shower picture** (29 checks), **the Day tab** (86, with the new Rainbow Lab button), **the Sky Window and
+    Sky Hunt** (116, with Family Hunt's chip), **the Sunset Lab** (66) and **the field trips** (63): all passed.
+  - **Every button on the main screens:** 40 screens, 1,093 taps, nothing broken. **A whole night** (5 minutes): no
+    problems.
+  - Not run: the Moonshot and Jupiter robots (3.10 doesn't touch them).
+- Not on the robot: the Rainbow Lab's and Family Hunt's own screens (their sums are tested, and their buttons are
+  tapped, but no robot has measured a rainbow on the screen or played a family's week yet), the real camera's
+  picture, real meteors, rainbows and swipes, the sounds and the buzz.
 
 ## Version 3.9: sunsets, snowflakes and the size of the Earth
 
