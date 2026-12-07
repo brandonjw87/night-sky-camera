@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  * The Plane Transit Hunter (3.11) on the same simulated Pixel 10 Pro XL: the real screen, with two airliners "heard" as
  * the open networks would answer (saved answers, nothing asked of the internet) and flown on as the robot runs: an
  * A321 whose line runs right over the robot, due across the Moon in a little over a minute, and a Dreamliner whose
- * line is 300 m away, due in under five. It checks the screen: the Moon chosen, both planes listed with when, the
+ * line is 250 m away, due in under five. It checks the screen: the Moon chosen, both planes listed with when, the
  * chance here or the way to the line, the sooner chosen by itself, its card (who, from where to where, how high, when,
  * the strip's width, the map, the walk); a tap choosing the other, its walk said with the way; Get ready and its
  * countdown, and stopping it. Then a burst as the 5x brings one back (hand-held frames of a simulated Moon with the
@@ -117,17 +117,18 @@ public class Transit {
         say(String.format(Locale.US, "place 39.0, %.0f: the Moon %.0f° up in the %s, %.0f%% lit", bestLon, mv.alt,
                 com.brandon.nightsky.processing.DayGuide.way(mv.az), 100 * mv.illum));
 
-        // the planes: the A321's line right here, due in 75 s; the Dreamliner's 300 m off, due in 280 s
+        // the planes: the A321's line right here, due in 75 s; the Dreamliner's 250 m off, due in 290 s (a walk of about 200 m
+        // into its strip at 1.2 m/s, with half a minute to spare, while the robot takes up to a minute and a half to get to it)
         due1 = now + 75_000;
         Planes.Plane p1 = PlaneTransitTest.robotPlane(place.latDeg, place.lonDeg, place.altM, PlaneTransits.MOON, due1, 0, 0, 10_500, 230, 90,
                 (due1 - now) / 1000.0);
         p1.hex = "a1b2c3";
         p1.callsign = "DAL1234";
         p1.reg = "N123DN";
-        long due2 = now + 280_000;
+        long due2 = now + 290_000;
         double track2 = MoonGeo.view(due2, place.latDeg, place.lonDeg).az - 70, th = Math.toRadians(track2);
-        Planes.Plane p2 = PlaneTransitTest.robotPlane(place.latDeg, place.lonDeg, place.altM, PlaneTransits.MOON, due2, 300 * Math.cos(th),
-                -300 * Math.sin(th), 11_000, 245, -70, (due2 - now) / 1000.0);
+        Planes.Plane p2 = PlaneTransitTest.robotPlane(place.latDeg, place.lonDeg, place.altM, PlaneTransits.MOON, due2, 250 * Math.cos(th),
+                -250 * Math.sin(th), 11_000, 245, -70, (due2 - now) / 1000.0);
         p2.hex = "a8f00d";
         p2.callsign = "UAL9";
         p2.reg = "N29978";
@@ -175,7 +176,7 @@ public class Transit {
         check("the A321: its line right here, due when it is", s1.t.distKm * 1000 < 25 && s1.inside()
                         && Math.abs(s1.t.hereMs - (due1 - Math.round(PlaneTransits.LAG_S * 1000))) < 400,
                 String.format(Locale.US, "%.0f m, %+d ms", s1.t.distKm * 1000, s1.t.hereMs - due1));
-        check("the Dreamliner: its line 300 m off, outside the strip", Math.abs(s2.t.distKm * 1000 - 300) < 30 && !s2.inside(),
+        check("the Dreamliner: its line 250 m off, outside the strip", Math.abs(s2.t.distKm * 1000 - 250) < 30 && !s2.inside(),
                 String.format(Locale.US, "%.0f m", s2.t.distKm * 1000));
         check("the sooner, right here, chosen by itself", "a1b2c3".equalsIgnoreCase(a.chosen.plane.hex), a.chosen.plane.hex);
         // the route comes after the planes
