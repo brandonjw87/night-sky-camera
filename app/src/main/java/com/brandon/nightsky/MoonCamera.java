@@ -732,7 +732,7 @@ final class MoonCamera {
      * A plane's crossing (3.10, the Plane Transit Hunter): {@code n} frames through a crop {@link #PLANE_CROP} times the
      * disk's width, held still where the disk is now (a plane in front splits or dims the patch the disk is found by;
      * the finder lines the frames up afterwards), moved only if the disk drifts a quarter of it away; a lost disk ends
-     * it only after {@code holdMs} (wall clock: two seconds after the plane is due).
+     * it only after {@code holdMs} (wall clock: the last moment the plane may come).
      */
     void shootPlane(final int n, final long holdMs) {
         if (h == null) return;

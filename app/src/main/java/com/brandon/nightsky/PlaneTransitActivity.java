@@ -745,7 +745,7 @@ public final class PlaneTransitActivity extends Activity implements MoonCamera.L
                     fired = true;
                     firedAtMs = now;
                     camera.glowWant = 0;
-                    camera.shootPlane(a.burstFrames(), a.t.hereMs + 2000);
+                    camera.shootPlane(a.burstFrames(), a.t.hereMs + Math.max(2000, Math.round(a.leadS() * 1000)));
                     clicks.play(MediaActionSound.START_VIDEO_RECORDING);
                     countLine.setText("Shooting " + a.t.name + "… hold steady!");
                 } else if (now > start + 1500) {
