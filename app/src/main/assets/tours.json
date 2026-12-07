@@ -1,0 +1,123 @@
+{
+  "v": 1,
+  "about": "Night Sky's star-hop tours (3.10), written for the Sky tab. A step names what to find as the Sky Window names it (target), the star its hop starts from (from), what to say to find it (say, and far for a hop too long to follow along the sky) and what to say when it's found (got); line draws the hop. In the words, {where} is where the target is now, {dir} which way the hop runs on the screen, {hands} how long it is in hands at arm's length, {alt} and {fists} how high the target is, {compass} its direction, {name} its name, {heat} a star's surface heat as its card says it ({heat:Star} another star's), {looks} a planet's look.",
+  "tours": [
+    {
+      "id": "orion",
+      "title": "Orion's signposts",
+      "months": [11, 12, 1, 2, 3],
+      "intro": "Orion's belt points the way to the brightest stars of winter.",
+      "steps": [
+        {"target": "Alnilam", "size": 2.7, "line": false,
+         "say": "Find Orion's belt: three bright stars close together in a short, straight row, {where}.",
+         "got": "That's Orion's belt! Its stars are Alnitak, Alnilam and Mintaka, and each one is a giant, far hotter than the Sun."},
+        {"target": "Sirius", "from": "Alnitak",
+         "say": "Now follow the belt {dir}, about {hands}, to the brightest star in the whole night sky.",
+         "got": "Sirius, the Dog Star! It's the brightest star of all because it's so close: only 8.6 light years away."},
+        {"target": "Aldebaran", "from": "Mintaka",
+         "say": "Back to the belt, and follow it the other way: {dir}, about {hands}, to an orange star.",
+         "got": "Aldebaran, the red eye of Taurus the Bull. It's an old giant star, about 44 times as wide as the Sun."},
+        {"target": "Pleiades", "from": "Aldebaran", "size": 2,
+         "say": "Keep going roughly the same way, {dir}, about {hands}, to a tiny misty bunch of stars.",
+         "got": "The Pleiades, the Seven Sisters! Most people see six or seven of them. There are about a thousand, all born together about 100 million years ago."},
+        {"target": "Betelgeuse", "from": "Alnilam",
+         "say": "Back to Orion. From the middle of the belt go {dir}, about {hands}, to the Hunter's shoulder. Can you see it's orange-red?",
+         "got": "Betelgeuse, a red supergiant. In the Sun's place it would reach out past Mars! Red means cool for a star: its surface is about {heat}."},
+        {"target": "Rigel", "from": "Betelgeuse",
+         "say": "Now go right across Orion, {dir}, about {hands}, to the Hunter's knee. This star is blue-white.",
+         "got": "Rigel is blue-white because it's much hotter: about {heat}, against Betelgeuse's {heat:Betelgeuse}. A star's colour tells you how hot it is!"},
+        {"target": "Orion Nebula", "from": "Alnilam", "size": 1,
+         "say": "Last one. Below the belt hangs Orion's sword, three faint stars in a row. From the middle of the belt go {dir}, about {hands}, to the fuzzy middle of the sword.",
+         "got": "That fuzz is the Orion Nebula: a cloud of glowing gas 1,300 light years away, where new stars are being born right now."}
+      ]
+    },
+    {
+      "id": "hexagon",
+      "title": "The Winter Hexagon",
+      "months": [12, 1, 2, 3],
+      "intro": "Six of winter's brightest stars make a giant hexagon around Orion. Hop all the way round it.",
+      "steps": [
+        {"target": "Sirius", "line": false,
+         "say": "Start at Sirius, the brightest star in the night sky, {where}.",
+         "got": "Sirius! It's the bottom corner of the Winter Hexagon."},
+        {"target": "Procyon", "from": "Sirius",
+         "say": "Go {dir}, about {hands}, to the next bright star.",
+         "got": "Procyon, the Little Dog's star. Its name means before the dog: it rises just before Sirius, the Dog Star."},
+        {"target": "Pollux", "from": "Procyon",
+         "say": "Now go {dir}, about {hands}, to two stars side by side, the Gemini twins. Aim at the brighter one.",
+         "got": "Pollux, an orange giant. A planet bigger than Jupiter goes round it!"},
+        {"target": "Capella", "from": "Pollux",
+         "say": "This is the longest hop: {dir}, about {hands}, to a bright yellow star.",
+         "got": "Capella is really four stars: two yellow giants circling each other, and two small red stars far out around them."},
+        {"target": "Aldebaran", "from": "Capella",
+         "say": "Now go {dir}, about {hands}, to an orange star.",
+         "got": "Aldebaran, the Bull's eye: an orange giant 65 light years away."},
+        {"target": "Rigel", "from": "Aldebaran",
+         "say": "Now go {dir}, about {hands}, to a blue-white star.",
+         "got": "Rigel, the brightest star in Orion. It's 860 light years away and still one of the brightest stars we see."},
+        {"target": "Sirius", "from": "Rigel",
+         "say": "And go {dir}, about {hands}, back to Sirius to close the hexagon.",
+         "got": "That's all the way round the Winter Hexagon: six bright stars, with Orion standing in the middle of them!"}
+      ]
+    },
+    {
+      "id": "andromeda",
+      "title": "Cassiopeia to Andromeda",
+      "months": [9, 10, 11, 12, 1],
+      "intro": "From the Queen's W to the farthest thing you can see with your own eyes.",
+      "steps": [
+        {"target": "Navi", "size": 13, "line": false,
+         "say": "Find Cassiopeia the Queen: five bright stars in a big W, {where}. Some nights it looks like an M.",
+         "got": "That's Cassiopeia! From here it never sets: all night long it circles the North Star."},
+        {"target": "Schedar", "from": "Navi",
+         "say": "The W's brightest star is Schedar. From the middle star go {dir}, about {hands}.",
+         "got": "Schedar, an orange giant 228 light years away. It sits at the point of the W's deeper V."},
+        {"target": "Andromeda Galaxy", "from": "Schedar", "size": 3,
+         "say": "Here's the trick: that deeper V points like an arrow. Follow it {dir}, about {hands}, to a faint, misty smudge.",
+         "got": "That smudge is the Andromeda Galaxy: a trillion stars, 2.5 million light years away. Its light left it before there were any people. It's the farthest thing most people ever see with just their eyes!"},
+        {"target": "Mirach", "from": "Andromeda Galaxy",
+         "say": "To be sure, check it from the other side: go {dir}, about {hands}, to an orange star.",
+         "got": "Mirach! Look back from it: two fainter stars lead straight back to the galaxy. That's how astronomers find it every time."}
+      ]
+    },
+    {
+      "id": "northstar",
+      "title": "The North Star",
+      "months": [],
+      "intro": "The Big Dipper's two pointer stars show the way to the North Star.",
+      "steps": [
+        {"target": "Merak", "line": false,
+         "say": "Find the Big Dipper, seven stars in the shape of a big saucepan, {where}. Aim at the bottom corner of the pan's front edge.",
+         "got": "Merak, one of the two pointer stars."},
+        {"target": "Dubhe", "from": "Merak",
+         "say": "Go {dir}, about {hands}, to the top corner of the pan's front edge.",
+         "got": "Dubhe, the other pointer. Now imagine a line from Merak through Dubhe, and keep going."},
+        {"target": "Polaris", "from": "Dubhe",
+         "say": "Follow the pointers {dir}, about {hands}, five times as far as they are apart, to a star on its own.",
+         "got": "Polaris, the North Star! The whole sky turns around it, and below it is always north. It's {alt} degrees up, about {fists}: the same as how far north of the equator you are."}
+      ]
+    },
+    {
+      "id": "planets",
+      "title": "Tonight's planets",
+      "months": [],
+      "tonight": true,
+      "intro": "Every planet out tonight, one after another.",
+      "first": "Start with {name}, {where}. {looks}",
+      "hop": "Now go {dir}, about {hands}, to {name}. {looks}",
+      "far": "Now turn and look {where} for {name}. {looks}",
+      "planet": {
+        "Mercury": {"looks": "It's a small pinkish dot, low down near where the Sun set or will rise.",
+                    "got": "Mercury, the closest planet to the Sun! A year there lasts just 88 days."},
+        "Venus": {"looks": "It's the brightest point of light in the whole sky.",
+                  "got": "Venus! It's wrapped in thick clouds, and under them it's hot enough to melt lead."},
+        "Mars": {"looks": "Look for a steady orange-red dot.",
+                 "got": "Mars, the red planet. It's red because its dust is rusty, and it has the tallest volcano in the Solar System."},
+        "Jupiter": {"looks": "It's brighter than any star, and it hardly twinkles.",
+                    "got": "Jupiter, the biggest planet: 1,300 Earths would fit inside it. Its four big moons show in the Jupiter camera."},
+        "Saturn": {"looks": "Look for a steady creamy-gold dot.",
+                   "got": "Saturn! Its rings are made of ice, and they would reach most of the way from the Earth to the Moon."}
+      }
+    }
+  ]
+}
