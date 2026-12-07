@@ -920,9 +920,9 @@ public final class SunSpin {
     // the words
 
     /**
-     * What a track says, Galileo's way first: "AR 4579 crossed 160° of the Sun in 12 days: the Sun turns once in 27.0 days
-     * as we see it (25.0 days really, because the Earth moves on around it). The textbook says 26.97. You're 0.1% off!
-     * Galileo got about a month."
+     * What a track says, Galileo's way first (across so far in so many days), then measured day by day: "AR 4579 crossed
+     * 160° of the Sun in 12 days, so the Sun turns once in about 27 days as we see it. Measured day by day: 26.7 days (24.9
+     * days really: ...). The textbook says 27.02. You're 1.0% off! Galileo got about a month."
      */
     public static String words(Track k) {
         Fit f = k.fit;
@@ -931,9 +931,16 @@ public final class SunSpin {
                     k.name(), k.seen.size() == 1 ? "one day" : k.seen.size() + " days too close together");
         }
         double days = k.days(), deg = Math.abs(k.crossed());
+        String really = String.format(Locale.US, "%.1f days really: the Earth moves on round the Sun meanwhile, so the Sun turns a bit further to face "
+                + "us again", f.tSid);
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format(Locale.US, "%s crossed %.0f° of the Sun in %s: the Sun turns once in %.1f days as we see it (%.1f days really, "
-                + "because the Earth moves on around it). The textbook says %.2f.", k.name(), deg, daysWords(days), f.tSyn, f.tSid, f.refSyn));
+        if (days >= 2 && deg >= 20) {
+            sb.append(String.format(Locale.US, "%s crossed %.0f° of the Sun in %s, so the Sun turns once in about %.0f days as we see it. Measured day "
+                    + "by day: %.1f days (%s).", k.name(), deg, daysWords(days), 360 * days / deg, f.tSyn, really));
+        } else {
+            sb.append(String.format(Locale.US, "%s: the Sun turns once in %.1f days as we see it (%s).", k.name(), f.tSyn, really));
+        }
+        sb.append(String.format(Locale.US, " The textbook says %.2f.", f.refSyn));
         double off = Math.abs(f.off) * 100;
         if (off <= 2) sb.append(String.format(Locale.US, " You're %s off!", pct(off)));
         else if (off <= 5) sb.append(String.format(Locale.US, " You're %s off: close!", pct(off)));
@@ -1087,8 +1094,8 @@ public final class SunSpin {
         return last.ms;
     }
 
-    /** When the group comes back round the left-hand edge (Unix ms): its place on the Sun carried on by the law. */
-    static long returnsAt(Track k) {
+    /** When the group comes back round the left-hand edge (Unix ms): its place on the Sun carried on by its turn (or the law's). */
+    public static long returnsAt(Track k) {
         Sighting last = k.last();
         double rate = (k.fit != null && k.trusted ? k.fit.omega : law(last.lat)) - earth(last.ms);
         double toGo = MoonGeo.norm360(-80 - last.cmd);
