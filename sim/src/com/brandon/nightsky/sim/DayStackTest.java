@@ -43,6 +43,7 @@ public final class DayStackTest {
         worked();
         findable();
         windows();
+        hunt();
         stacker();
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
@@ -206,6 +207,39 @@ public final class DayStackTest {
         window(2027, 4, 1, 16 * 60 + 10, 19 * 60 + 20, "4:10 to 7:20 p.m.");
         window(2027, 4, 15, 15 * 60 + 10, 19 * 60 + 30, "3:10 to 7:30 p.m.");
         window(2027, 4, 30, 14 * 60 + 20, 19 * 60 + 50, "2:20 to 7:50 p.m.");
+    }
+
+    static void hunt() throws Exception {
+        System.out.println("== the Sky Hunt's cards for planets and stars by day");
+        com.brandon.nightsky.processing.BrightStars stars = SimRunner.loadCatalog();
+        com.brandon.nightsky.processing.SkyWindow.Catalogue cat = new com.brandon.nightsky.processing.SkyWindow.Catalogue(stars);
+        com.brandon.nightsky.processing.SkyHunt.Deck deck = com.brandon.nightsky.processing.SkyHunt.deck(
+                com.brandon.nightsky.processing.SkyWindow.sky(cat, MoonshotTest.utc(2026, 12, 5, 3, 0), LAT, LON, true), stars);
+        int n = deck.of(com.brandon.nightsky.processing.SkyHunt.Set.DAYSTARS).size();
+        int points = 0;
+        for (com.brandon.nightsky.processing.SkyHunt.Card c : deck.of(com.brandon.nightsky.processing.SkyHunt.Set.DAYSTARS)) points += c.points;
+        check("eleven cards, the research note's points (2,000 in all)", n == 11 && points == 2000, n + " cards, " + points + " points");
+        java.util.List<String> moon = java.util.Arrays.asList("moon"), mars = java.util.Arrays.asList("mars"), trio = java.util.Arrays.asList("moon", "mars");
+        check("Jupiter with the Sun 16° up: its own card; 25° up: the full-daylight one too", com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", 16, null)
+                .equals(java.util.Arrays.asList("day:jupiter")) && com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", 25, null).contains("day:jupiter-high"), "");
+        check("April 15: Jupiter with Mars and the Moon in the picture: two planets and the trio",
+                com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", 30, trio).containsAll(java.util.Arrays.asList("day:jupiter", "day:jupiter-high",
+                        "day:jupiter-moon", "day:two-planets", "day:trio")) && com.brandon.nightsky.processing.SkyHunt.dayStarCards("mars", 18, mars).isEmpty() == false
+                        && com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", 30, moon).indexOf("day:trio") < 0,
+                com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", 30, trio).toString());
+        check("Saturn only with the Sun 0° to 5° up; a star at noon only with the Sun 15° up; nothing with the Sun down",
+                com.brandon.nightsky.processing.SkyHunt.dayStarCards("saturn", 3, null).contains("day:saturn")
+                        && com.brandon.nightsky.processing.SkyHunt.dayStarCards("saturn", 12, null).isEmpty()
+                        && com.brandon.nightsky.processing.SkyHunt.dayStarCards("vega", 24, null).contains("day:star-noon")
+                        && com.brandon.nightsky.processing.SkyHunt.dayStarCards("vega", 10, null).isEmpty()
+                        && com.brandon.nightsky.processing.SkyHunt.dayStarCards("jupiter", -2, null).isEmpty(), "");
+        com.brandon.nightsky.processing.SkyHunt h = new com.brandon.nightsky.processing.SkyHunt();
+        long t = MoonshotTest.utc(2026, 12, 5, 14, 0);
+        for (String id : new String[]{"day:venus", "day:jupiter"}) h.caught(deck, deck.get(id), t += 60_000, false, NY, null);
+        boolean before = h.badges.containsKey("daylight");
+        com.brandon.nightsky.processing.SkyHunt.Outcome o = h.caught(deck, deck.get("day:mars"), t + 60_000, false, NY, null);
+        check("Venus, Jupiter and Mars by day: the Daylight Planets badge (not before Mars)", !before && h.badges.containsKey("daylight"),
+                o == null ? "" : o.lines().toString());
     }
 
     // ------------------------------------------------------------------------------------------------

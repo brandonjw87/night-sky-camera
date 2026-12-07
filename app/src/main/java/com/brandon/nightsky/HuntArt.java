@@ -53,6 +53,8 @@ final class HuntArt {
                 return "snowflake";
             case RAINBOW:
                 return "bow"; // the Rainbow Lab (3.10)
+            case DAYSTARS:
+                return "planet"; // planets and stars by day (3.11)
             default:
                 return "meteor";
         }

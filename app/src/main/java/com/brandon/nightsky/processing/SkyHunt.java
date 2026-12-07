@@ -35,7 +35,9 @@ public final class SkyHunt {
         METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
         CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
         // the Rainbow Lab (3.10)
-        RAINBOW("The Rainbow Lab");
+        RAINBOW("The Rainbow Lab"),
+        // planets and stars by day (3.11)
+        DAYSTARS("Planets and stars by day");
 
         public final String title;
 
@@ -328,7 +330,62 @@ public final class SkyHunt {
             c.about = rc[2];
             d.add(c);
         }
+        // planets and stars by day (3.11)
+        for (String[] pc : DAYSTAR_CARDS) {
+            Card c = new Card(pc[0], pc[1], Set.DAYSTARS, Integer.parseInt(pc[3]));
+            c.about = pc[2];
+            d.add(c);
+        }
         return d;
+    }
+
+    /**
+     * Planets and stars by day (3.11): found by the 5x in the blue sky, the Sun up unless said. {id, name, about,
+     * points}. Which a find earns is {@link #dayStarCards}. (Venus in daylight is the Day set's own, 3.7.)
+     */
+    public static final String[][] DAYSTAR_CARDS = {
+            {"day:jupiter", "Jupiter in daylight", "the biggest planet, found by the 5x with the Sun up", "120"},
+            {"day:jupiter-high", "Jupiter in full daylight", "Jupiter with the Sun 20° or more up", "180"},
+            {"day:jupiter-moon", "Jupiter beside the Moon", "both in one 5x picture by day", "150"},
+            {"day:mars", "Mars in daylight", "the red planet, found by the 5x with the Sun up", "150"},
+            {"day:mars-high", "Mars in full daylight", "Mars with the Sun 15° or more up", "250"},
+            {"day:two-planets", "Two planets in one picture", "Jupiter and Mars together by day", "200"},
+            {"day:trio", "The Moon, Jupiter and Mars", "all three in one 5x picture, the Sun up", "300"},
+            {"day:sirius", "Sirius in daylight", "the brightest star, in a blue sky", "150"},
+            {"day:star-noon", "A star at noon", "Vega, Arcturus or Capella with the Sun 15° or more up", "250"},
+            {"day:saturn", "Saturn before sunset", "the ringed planet, the Sun 0° to 5° up", "150"},
+            {"day:jupiter-eye", "Jupiter with your own eyes", "after the 5x found it, you saw it too", "100"},
+    };
+
+    /** How near the target something else must be to share a 5x picture with it (degrees: the picture is 18 by 14). */
+    public static final double SAME_PICTURE_DEG = 6.5;
+
+    /**
+     * The cards a find by day on the 5x earns (3.11): {@code targetId} ({@link DayGuide.Target#id}) found with the Sun
+     * {@code sunAltDeg} up, and {@code with} the ids of the others in the same picture ("moon", "mars", "jupiter").
+     */
+    public static List<String> dayStarCards(String targetId, double sunAltDeg, java.util.Collection<String> with) {
+        List<String> out = new ArrayList<String>();
+        if (targetId == null || sunAltDeg < 0) return out;
+        boolean moon = with != null && with.contains("moon");
+        if ("jupiter".equals(targetId)) {
+            out.add("day:jupiter");
+            if (sunAltDeg >= 20) out.add("day:jupiter-high");
+            if (moon) out.add("day:jupiter-moon");
+        } else if ("mars".equals(targetId)) {
+            out.add("day:mars");
+            if (sunAltDeg >= 15) out.add("day:mars-high");
+        } else if ("sirius".equals(targetId)) {
+            out.add("day:sirius");
+        } else if ("vega".equals(targetId) || "arcturus".equals(targetId) || "capella".equals(targetId)) {
+            if (sunAltDeg >= 15) out.add("day:star-noon");
+        } else if ("saturn".equals(targetId)) {
+            if (sunAltDeg <= 5) out.add("day:saturn");
+        }
+        boolean jm = ("jupiter".equals(targetId) && with != null && with.contains("mars")) || ("mars".equals(targetId) && with != null && with.contains("jupiter"));
+        if (jm) out.add("day:two-planets");
+        if (jm && moon) out.add("day:trio");
+        return out;
     }
 
     /**
@@ -686,6 +743,8 @@ public final class SkyHunt {
             // the Rainbow Lab's (3.10)
             new Badge("descartes", "Descartes", "Measure water from a rainbow, and the second bow, as Descartes worked them out in 1637.", 0xFF4FC3F7, "drop"),
             new Badge("young", "Young's Waves", "Catch supernumeraries and a fogbow: light behaving as a wave (Thomas Young, 1803).", 0xFFB39DDB, "waves"),
+            // planets and stars by day (3.11)
+            new Badge("daylight", "Daylight Planets", "Catch Venus, Jupiter and Mars in the daytime sky.", 0xFF4FC3F7, "planet"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -910,6 +969,7 @@ public final class SkyHunt {
         if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
         if ("descartes".equals(id)) return all("bow:index", "bow:second"); // the Rainbow Lab (3.10)
         if ("young".equals(id)) return all("bow:super", "bow:fog"); // the Rainbow Lab (3.10)
+        if ("daylight".equals(id)) return all("day:venus", "day:jupiter", "day:mars"); // planets and stars by day (3.11)
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         return false;
