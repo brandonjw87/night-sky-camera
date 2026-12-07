@@ -73,6 +73,8 @@ public final class HuntTest {
             // the Day tab's screens, not the window
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
                     || c.set == SkyHunt.Set.SNOW) continue;
+            // the Sun's spin's (3.10): caught by its own screen
+            if (c.set == SkyHunt.Set.SPIN) continue;
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {

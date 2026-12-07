@@ -32,7 +32,9 @@ public final class SkyHunt {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
-        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes");
+        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
+        // the Sun's spin (3.10)
+        SPIN("The Sun's spin");
 
         public final String title;
 
@@ -318,8 +320,30 @@ public final class SkyHunt {
             c.about = sc[2];
             d.add(c);
         }
+        // the Sun's spin (3.10)
+        for (String[] sc : SPIN_CARDS) {
+            Card c = new Card(sc[0], sc[1], Set.SPIN, Integer.parseInt(sc[3]));
+            c.about = sc[2];
+            d.add(c);
+        }
         return d;
     }
+
+    /**
+     * The Sun's spin's cards (3.10): Galileo's sunspot experiment of 1612 with the Sunshot's diary, measured by
+     * {@link SunSpin} (the movie's by {@link SunSpinMovie}). {id, name, about, points}.
+     */
+    public static final String[][] SPIN_CARDS = {
+            {"day:spin", "The Sun's turn", "one group on two days, three or more apart: Galileo's experiment", "100"},
+            {"day:spin5", "The Sun's turn to 5%", "the Sun's turn measured within 5% of the textbook's", "120"},
+            {"day:spin2", "The Sun's turn to 2%", "within 2%, from four or more days over six", "200"},
+            {"day:crossing", "Across the whole Sun", "one group seen far over on the left and far over on the right", "120"},
+            {"day:galileo", "Galileo's proof", "it slowed and squeezed at the edge, so it's on the Sun", "150"},
+            {"day:return", "Back from the far side", "the same group caught again a turn later", "200"},
+            {"day:race", "The equator wins", "a group near the equator outrunning one far from it", "200"},
+            {"day:carrington", "Carrington's curve", "eight or more groups: the Sun turns slower away from its equator", "300"},
+            {"day:spinmovie", "The Sun spinning", "a movie of your own Sunshots, five days or more over a week", "40"},
+    };
 
     /**
      * The Sunset Lab's cards (3.9): the low Sun measured on the 5x, its last and first moments, and the twilight's bands
@@ -650,6 +674,9 @@ public final class SkyHunt {
             new Badge("eratosthenes", "Eratosthenes", "Measure the Earth to within 2%, as Eratosthenes did with a stick in 240 BC.", 0xFF4DB6AC, "globe"),
             new Badge("bentley", "Snowflake Bentley", "Collect five kinds of snowflake (Wilson Bentley photographed 5,000).", 0xFFB3E5FC, "snowflake"),
             new Badge("nakaya", "Nakaya's Diagram", "Collect a plate, a column and a star: the three shapes the cold makes.", 0xFF81D4FA, "hexagon"),
+            // the Sun's spin (3.10)
+            new Badge("galileo", "Galileo's Apprentice", "Measure the Sun's turn, prove its spots are on it, and follow one across it, as Galileo did in 1612.",
+                    0xFFFFA000, "spin"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -867,6 +894,8 @@ public final class SkyHunt {
         if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
+        // the Sun's spin (3.10)
+        if ("galileo".equals(id)) return all("day:spin", "day:galileo", "day:crossing");
         return false;
     }
 
