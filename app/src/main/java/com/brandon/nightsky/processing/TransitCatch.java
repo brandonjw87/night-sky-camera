@@ -55,7 +55,8 @@ public final class TransitCatch {
             s.speedRadii = f.speedPx / res.r;
             if (!Double.isNaN(upPaDeg)) s.paDeg = MoonGeo.norm360(f.dirDeg + upPaDeg);
             s.overDisk = Math.max(f.spanPx, f.lengthPx) / (2 * res.r);
-            s.pass = PlaneTransits.identify(left, s.midMs, s.paDeg, s.speedRadii);
+            // the predicted one was found along the predicted way already (within the finder's 25°): named by its moment and speed
+            s.pass = PlaneTransits.identify(left, s.midMs, f.predicted ? Double.NaN : s.paDeg, s.speedRadii);
             if (s.pass != null) {
                 left.remove(s.pass);
                 PlaneTransits.Pass p = s.pass;

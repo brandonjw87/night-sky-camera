@@ -35,7 +35,8 @@ final class PlaneData {
     static final int RADIUS_NM = 50;
     static final long EVERY_MS = 10_000L;
     private static final int MAX_BYTES = 4 << 20;
-    static final String[] SOURCES = {"https://opendata.adsb.fi/api/v2/lat/%.1f/lon/%.1f/dist/%d",
+    // (3.10, the Plane Transit Hunter: adsb.fi's v2 is retired, v3 answers the same way)
+    static final String[] SOURCES = {"https://opendata.adsb.fi/api/v3/lat/%.1f/lon/%.1f/dist/%d",
             "https://api.airplanes.live/v2/point/%.1f/%.1f/%d", "https://api.adsb.lol/v2/point/%.1f/%.1f/%d"};
     static final String[] SOURCE_NAMES = {"adsb.fi", "airplanes.live", "adsb.lol"};
     static final String ROUTES = "https://api.adsb.lol/api/0/routeset";
