@@ -1987,9 +1987,15 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     // ------------------------------------------------------------------------------------------------
     // the Sky tab (3.5): the GPS and its clock, the stars the camera sees, what's in view, the cards' facts
 
+    /**
+     * 3.10 Meteor Watch's robot: how far the robots' clock runs ahead of the phone's (ms), so they can hold the window up
+     * to a Geminid night whatever the day they run. Always 0 on a phone.
+     */
+    static volatile long robotAheadMs;
+
     /** The time now: the phone's clock, put right by GPS time once the GPS has checked it (Unix ms). */
     long now() {
-        return System.currentTimeMillis() + (gpsClock.known() ? gpsClock.offsetMs() : roughClock.offsetMs());
+        return System.currentTimeMillis() + robotAheadMs + (gpsClock.known() ? gpsClock.offsetMs() : roughClock.offsetMs());
     }
 
     /** The clock that has checked the phone's (null until one has). */
