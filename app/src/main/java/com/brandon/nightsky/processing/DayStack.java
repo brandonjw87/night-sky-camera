@@ -33,8 +33,8 @@ import java.util.Locale;
 public final class DayStack {
     /** The sky's blocks (superpixels a side). */
     public static final int BLOCK = 32;
-    /** The matched filter's response to pure grain of 1. */
-    public static final double KERNEL_NOISE = 0.375;
+    /** The matched filter's response to pure grain of 1 ([1 2 1] each way, / 16); half a superpixel over one way ([1 3 3 1] / 8 that way), and both ways. */
+    public static final double KERNEL_NOISE = 0.375, NOISE_HALF = 0.34233, NOISE_BOTH = 0.3125;
     /** How sure a light must be in a chunk (times the grain): anywhere, and near where the target should be. */
     public static final double SIGMA_WIDE = 6, SIGMA_NEAR = 5;
     /** "Near where it should be" for {@link #SIGMA_NEAR} (degrees). */
@@ -59,11 +59,12 @@ public final class DayStack {
     /** Not sharper than the lens can draw a point: at most this share of the middle's light in one superpixel (a hot pixel has nearly all of it). */
     public static final double SHARP_MAX = 0.6;
     /**
-     * How sure the stack is of a point against the perfect sums {@link DayGuide#frames} works with: about 0.72 (measured
-     * in the simulator, DayStackTest). The superpixels are coarse for a point 2.5 px across, each frame goes in at the
-     * nearest superpixel, and the gyro jitters and drifts; so it takes about twice the frames.
+     * How sure the stack is of a point against the perfect sums {@link DayGuide#frames} works with: about 0.6 for a star
+     * or Mars, 0.7 for Jupiter's bigger disk (measured in the simulator, DayStackTest). The superpixels are coarse for a
+     * point 2.5 px across, each frame goes in at the nearest superpixel, and the gyro jitters and drifts; so it takes
+     * two or three times the frames. The stars' figure, where it matters most.
      */
-    public static final double EFFICIENCY = 0.72;
+    public static final double EFFICIENCY = 0.62;
     /** A chunk's frames: at least a second's, at most five seconds' (the gyro drifts: longer smears the point). */
     public static final int CHUNK_MIN = 30, CHUNK_MAX = 150;
     /** The hand must move the picture at least this far in a chunk (superpixels) to tell a light in the sky from a speck on the sensor. */
@@ -272,7 +273,9 @@ public final class DayStack {
     public static int chunkFor(double frames) {
         double n = stackFrames(frames);
         if (Double.isNaN(n) || n > CHUNK_MAX) return CHUNK_MAX;
-        return Math.max(CHUNK_MIN, (int) Math.ceil(n));
+        // a second, or at least two (then two chunks side by side are far enough apart: BASELINE)
+        if (n <= CHUNK_MIN) return CHUNK_MIN;
+        return Math.max(BASELINE, (int) Math.ceil(n));
     }
 
     /**
@@ -480,18 +483,7 @@ public final class DayStack {
         flatten();
         // through the matched filter (into the frame's scratch, free till the next frame)
         float[] f = zf;
-        java.util.Arrays.fill(f, Float.NaN);
-        float k = (float) (1 / (16 * KERNEL_NOISE));
-        for (int y = 1; y < fh - 1; y++) {
-            int o = y * fw + 1;
-            for (int x = 1; x < fw - 1; x++, o++) {
-                float c = sum[o];
-                if (c != c) continue;
-                float a = sum[o - fw - 1] + 2 * sum[o - fw] + sum[o - fw + 1] + 2 * sum[o - 1] + 4 * c + 2 * sum[o + 1] + sum[o + fw - 1] + 2 * sum[o + fw]
-                        + sum[o + fw + 1];
-                f[o] = a * k;
-            }
-        }
+        filter(f);
         double ratio = ratioSum / Math.max(1, frames);
         Chunk ch = new Chunk();
         ch.index = chunkNo++;
@@ -599,18 +591,91 @@ public final class DayStack {
         }
     }
 
+    /**
+     * The chunk's stack through the matched filter, four ways: on each superpixel, and half a superpixel right, down and
+     * both (a point between superpixels splits its light, and a filter sitting where it is catches more of it: up to a
+     * fifth more for a star); each place keeps the best of its four, in grain units. Row by row, each row's two
+     * across-blurs ([1 2 1] and [1 3 3 1]) kept for the four rows the up-and-down blurs need.
+     */
+    private void filter(float[] f) {
+        java.util.Arrays.fill(f, Float.NaN);
+        float[][] h2 = new float[4][fw], h3 = new float[4][fw];
+        for (int r = 0; r < Math.min(3, fh); r++) across(r, h2[r & 3], h3[r & 3]);
+        float k00 = (float) (1 / (16 * KERNEL_NOISE)), k10 = (float) (1 / (32 * NOISE_HALF)), k11 = (float) (1 / (64 * NOISE_BOTH));
+        for (int y = 1; y < fh - 2; y++) {
+            across(y + 2, h2[(y + 2) & 3], h3[(y + 2) & 3]);
+            float[] a2 = h2[(y - 1) & 3], b2 = h2[y & 3], c2 = h2[(y + 1) & 3], d2 = h2[(y + 2) & 3];
+            float[] a3 = h3[(y - 1) & 3], b3 = h3[y & 3], c3 = h3[(y + 1) & 3], d3 = h3[(y + 2) & 3];
+            int o = y * fw;
+            for (int x = 1; x < fw - 2; x++) {
+                float v00 = (a2[x] + 2 * b2[x] + c2[x]) * k00;
+                if (v00 != v00) continue;
+                float v10 = (a3[x] + 2 * b3[x] + c3[x]) * k10;
+                float v01 = (a2[x] + 3 * b2[x] + 3 * c2[x] + d2[x]) * k10;
+                float v11 = (a3[x] + 3 * b3[x] + 3 * c3[x] + d3[x]) * k11;
+                float v = v00;
+                if (v10 > v) v = v10;
+                if (v01 > v) v = v01;
+                if (v11 > v) v = v11;
+                f[o + x] = v;
+            }
+        }
+    }
+
+    /** Row {@code y} of the stack blurred across: [1 2 1] on each superpixel, [1 3 3 1] half a superpixel right of it (NaN off the edges). */
+    private void across(int y, float[] h2, float[] h3) {
+        java.util.Arrays.fill(h2, Float.NaN);
+        java.util.Arrays.fill(h3, Float.NaN);
+        if (y < 0 || y >= fh) return;
+        int o = y * fw;
+        for (int x = 1; x < fw - 1; x++) {
+            h2[x] = sum[o + x - 1] + 2 * sum[o + x] + sum[o + x + 1];
+            if (x < fw - 2) h3[x] = sum[o + x - 1] + 3 * sum[o + x] + 3 * sum[o + x + 1] + sum[o + x + 2];
+        }
+    }
+
+    /** The matched filter at (x, y) of the stack, its half-superpixel step {@code a} right and {@code b} down (0 or 1), in grain units (NaN off the edges). */
+    private double phase(int x, int y, int a, int b) {
+        if (x < 1 || y < 1 || x + 1 + a >= fw || y + 1 + b >= fh) return Double.NaN;
+        int[] w2 = {1, 2, 1, 0}, w3 = {1, 3, 3, 1};
+        int[] wx = a == 0 ? w2 : w3, wy = b == 0 ? w2 : w3;
+        double acc = 0;
+        for (int j = 0; j < 4; j++) {
+            if (wy[j] == 0) continue;
+            int row = (y - 1 + j) * fw;
+            for (int i = 0; i < 4; i++) {
+                if (wx[i] == 0) continue;
+                acc += wy[j] * wx[i] * sum[row + x - 1 + i];
+            }
+        }
+        double norm = (a == 0 ? 4 : 8) * (b == 0 ? 4 : 8) * (a + b == 0 ? KERNEL_NOISE : a + b == 1 ? NOISE_HALF : NOISE_BOTH);
+        return acc / norm;
+    }
+
     /** A light at (x, y) measured on the chunk's stack: where exactly, how sure, how bright, how small. */
     private Candidate measure(int x, int y, float[] f, double ratio) {
         int o = y * fw + x;
         Candidate c = new Candidate();
         c.snr = f[o];
-        // its middle to a fraction of a superpixel: a parabola through the filtered peak, each way
+        // which of the four filters caught it best: its place to half a superpixel
+        int pa = 0, pb = 0;
+        double best = phase(x, y, 0, 0);
+        for (int k = 1; k < 4; k++) {
+            double v = phase(x, y, k & 1, k >> 1);
+            if (v > best) {
+                best = v;
+                pa = k & 1;
+                pb = k >> 1;
+            }
+        }
+        // then to a fraction: a parabola through it and the half-superpixel steps either side, each way
+        double l = pa == 0 ? phase(x - 1, y, 1, pb) : phase(x, y, 0, pb), r = pa == 0 ? phase(x, y, 1, pb) : phase(x + 1, y, 0, pb);
+        double u = pb == 0 ? phase(x, y - 1, pa, 1) : phase(x, y, pa, 0), dn = pb == 0 ? phase(x, y, pa, 1) : phase(x, y + 1, pa, 0);
         double dx = 0, dy = 0;
-        double l = f[o - 1], r = f[o + 1], u = f[o - fw], dn = f[o + fw];
-        if (l == l && r == r && l - 2 * f[o] + r < 0) dx = Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / (l - 2 * f[o] + r)));
-        if (u == u && dn == dn && u - 2 * f[o] + dn < 0) dy = Math.max(-0.5, Math.min(0.5, 0.5 * (u - dn) / (u - 2 * f[o] + dn)));
-        c.x = x + dx;
-        c.y = y + dy;
+        if (l == l && r == r && l - 2 * best + r < 0) dx = Math.max(-0.25, Math.min(0.25, 0.25 * (l - r) / (l - 2 * best + r)));
+        if (u == u && dn == dn && u - 2 * best + dn < 0) dy = Math.max(-0.25, Math.min(0.25, 0.25 * (u - dn) / (u - 2 * best + dn)));
+        c.x = x + 0.5 * pa + dx;
+        c.y = y + 0.5 * pb + dy;
         // its middle's light and the ring's (grain units)
         double core = 0, ring = 0;
         int nRing = 0, nCore = 0;
@@ -654,11 +719,11 @@ public final class DayStack {
         c.c = n > 0 ? 4 * ratio * net / Math.sqrt(n) : Double.NaN;
         c.compact = core > 0 && ring <= RING_MAX * core + 1.5 * Math.sqrt(Math.max(1, nRing));
         // a line through it: its ring's light all along one direction (a point's ring is dark all round)
-        int best = 0;
-        for (int d = 1; d < 4; d++) if (arc[d] > arc[best]) best = d;
-        int nOther = nRing - nArc[best];
-        double along = arc[best] - (nOther > 0 ? (ring - arc[best]) / nOther * nArc[best] : 0);
-        c.line = nArc[best] > 0 && along > LINE_SIGMA * Math.sqrt(nArc[best]) && along > LINE_SHARE * core;
+        int way = 0;
+        for (int d = 1; d < 4; d++) if (arc[d] > arc[way]) way = d;
+        int nOther = nRing - nArc[way];
+        double along = arc[way] - (nOther > 0 ? (ring - arc[way]) / nOther * nArc[way] : 0);
+        c.line = nArc[way] > 0 && along > LINE_SIGMA * Math.sqrt(nArc[way]) && along > LINE_SHARE * core;
         c.compact &= !c.line;
         if (c.snr >= SHAPE_SNR && sw > 0) {
             // sharper than a point can be: a hot pixel, a cosmic ray

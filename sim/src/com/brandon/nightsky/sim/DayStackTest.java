@@ -435,18 +435,23 @@ public final class DayStackTest {
         return r;
     }
 
-    /** The last chunk's stack through the matched filter, the best within a superpixel of (x, y). */
+    /** The last chunk's stack through the matched filter (its four half-superpixel steps), the best within a superpixel of (x, y). */
     static double filtered(DayStack st, double x, double y) {
-        float[] z = st.closeUp(x, y, 7);
+        float[] z = st.closeUp(x, y, 8);
         if (z == null) return Double.NaN;
         double best = Double.NEGATIVE_INFINITY;
-        int[] w = {1, 2, 1, 2, 4, 2, 1, 2, 1};
-        for (int j = 2; j <= 4; j++) {
-            for (int i = 2; i <= 4; i++) {
-                double acc = 0;
-                int k = 0;
-                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) acc += w[k++] * z[(j + dy) * 7 + i + dx];
-                best = Math.max(best, acc / 16 / DayStack.KERNEL_NOISE);
+        int[] w2 = {1, 2, 1, 0}, w3 = {1, 3, 3, 1};
+        double[] noise = {DayStack.KERNEL_NOISE, DayStack.NOISE_HALF, DayStack.NOISE_BOTH};
+        // (closeUp puts (x, y) at index 4: look from a superpixel before it to one after)
+        for (int j = 3; j <= 5; j++) {
+            for (int i = 3; i <= 5; i++) {
+                for (int ph = 0; ph < 4; ph++) {
+                    int a = ph & 1, b = ph >> 1;
+                    int[] wx = a == 0 ? w2 : w3, wy = b == 0 ? w2 : w3;
+                    double acc = 0;
+                    for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 4; dx++) acc += wy[dy] * wx[dx] * z[(j - 1 + dy) * 8 + i - 1 + dx];
+                    best = Math.max(best, acc / ((a == 0 ? 4 : 8) * (b == 0 ? 4 : 8)) / noise[a + b]);
+                }
             }
         }
         return best;
@@ -487,7 +492,8 @@ public final class DayStackTest {
             check(what + ": the frames to be sure as the guide works them out (with the stack's efficiency), to a factor of 2",
                     simFrames < 2 * guide && simFrames > guide / 2, String.format(Locale.US, "%.1f times the grain in %d frames: %.0f frames to 7 (guide %.0f, perfect sums %.1f)",
                             measured, chunk, simFrames, DayStack.stackFrames(predicted), predicted));
-            check(what + ": its brightness measured to 40%", r.res.c > c / 1.4 && r.res.c < c * 1.4, String.format(Locale.US, "c %.2f (drawn %.2f)", r.res.c, c));
+            // (a faint find reads a little bright: it's found in the chunks where the grain happened to add to it)
+            check(what + ": its brightness measured to 60%", r.res.c > c / 1.6 && r.res.c < c * 1.6, String.format(Locale.US, "c %.2f (drawn %.2f)", r.res.c, c));
             if (offX != 0 || offY != 0) {
                 double fixDeg = Math.hypot(r.res.x - DayStack.superOf(u + offX), r.res.y - DayStack.superOf(v + offY)) / (3600 / (2 * DayGuide.ARCSEC_PX));
                 double drawn = Math.hypot(offX, offY) * DayGuide.ARCSEC_PX / 3600;
@@ -514,8 +520,9 @@ public final class DayStackTest {
     static void stacker() {
         System.out.println("== the stacker on a simulated 5x (1024 x 768 of the sensor, 600 electrons of sky)");
         long t0 = System.currentTimeMillis();
-        check("a chunk a second at least, five seconds at most, about twice the perfect sums' frames", DayStack.chunkFor(1) == 30
-                && DayStack.chunkFor(8.5) == 30 && DayStack.chunkFor(50) == 97 && DayStack.chunkFor(1e6) == 150 && DayStack.chunkFor(Double.NaN) == 150, "");
+        check("a chunk a second, or two seconds at least, five at most: two or three times the perfect sums' frames", DayStack.chunkFor(1) == 30
+                && DayStack.chunkFor(8.5) == 30 && DayStack.chunkFor(15) == 60 && DayStack.chunkFor(50) == 131 && DayStack.chunkFor(1e6) == 150
+                && DayStack.chunkFor(Double.NaN) == 150, DayStack.chunkFor(8.5) + ", " + DayStack.chunkFor(15) + ", " + DayStack.chunkFor(50));
         target("Jupiter (c 0.6, a 1.3 px disk)", 11, 0.6, 1.3, 0, 0, 1);
         target("Venus-bright (c 5, one frame's worth)", 12, 5, 1.0, 0, 0, 1);
         target("Sirius (c 0.3), the compass 1.5° out", 14, 0.3, 0, 337, 0, 1);
