@@ -925,6 +925,50 @@ public final class DayStack {
     // ------------------------------------------------------------------------------------------------
     // for the screen
 
+    /** The Earth's turn (radians a second, against the stars). */
+    public static final double EARTH_TURN = 7.2921159e-5;
+
+    /**
+     * The sky's turn over {@code seconds} as seen from latitude {@code latDeg} (3 x 3, east-north-up): everything turns
+     * about the celestial pole, westward.
+     */
+    public static double[] skyTurn(double latDeg, double seconds) {
+        double p = Math.toRadians(latDeg), a = -EARTH_TURN * seconds;
+        return Rot.fromRotVec(0, a * Math.cos(p), a * Math.sin(p));
+    }
+
+    /**
+     * Where the stack's superpixels fall in a frame (the 3 x 3 map {@link #add} takes) when the phone has only turned
+     * between the stack's first frame and this one: the camera's bearings into the world then ({@code camToWorld0}) and
+     * now ({@code camToWorldK}, both as {@link SkyWindow#cameraToEnu} gives them: x along the rows, y down the columns,
+     * z out through the lens), the sky's turn meanwhile in the same world ({@code skyTurn}, or null), the lens's focal
+     * length ({@code fPx}, RAW px) and the lens's middle in the frame the stack is fed ({@code cx}, {@code cy}: RAW px,
+     * a pixel's middle at its index). A point fixed in the sky stays at one place in the stack.
+     */
+    public static double[] turnMap(double[] camToWorld0, double[] camToWorldK, double[] skyTurn, double fPx, double cx, double cy) {
+        double[] r = Rot.mul(Rot.transpose(camToWorldK), skyTurn != null ? Rot.mul(skyTurn, camToWorld0) : camToWorld0);
+        double[] k = {fPx, 0, cx, 0, fPx, cy, 0, 0, 1};
+        double[] kInv = {1 / fPx, 0, -cx / fPx, 0, 1 / fPx, -cy / fPx, 0, 0, 1};
+        double[] a = {2, 0, 0.5, 0, 2, 0.5, 0, 0, 1};
+        double[] aInv = {0.5, 0, -0.25, 0, 0.5, -0.25, 0, 0, 1};
+        double[] h = Rot.mul(aInv, Rot.mul(k, Rot.mul(r, Rot.mul(kInv, a))));
+        double s = Math.abs(h[8]) > 1e-12 ? 1 / h[8] : 1;
+        for (int i = 0; i < 9; i++) h[i] *= s;
+        return h;
+    }
+
+    /** The direction (camera bearings: x along the rows, y down the columns, z out through the lens) of RAW pixel (px, py). */
+    public static double[] ray(double px, double py, double fPx, double cx, double cy) {
+        double x = (px - cx) / fPx, y = (py - cy) / fPx, n = Math.sqrt(x * x + y * y + 1);
+        return new double[]{x / n, y / n, 1 / n};
+    }
+
+    /** Where a direction (camera bearings) falls in the frame (RAW px), or null behind the lens. */
+    public static double[] pixel(double[] cam, double fPx, double cx, double cy) {
+        if (cam[2] <= 1e-9) return null;
+        return new double[]{cx + fPx * cam[0] / cam[2], cy + fPx * cam[1] / cam[2]};
+    }
+
     /**
      * The last chunk's stack round (x, y) (superpixels), {@code side} a side: each place how many times the grain its
      * light is (NaN where the frames didn't reach), for a close-up; null before the first chunk is done.

@@ -517,7 +517,34 @@ public final class DayStackTest {
         return r;
     }
 
+    /** The gyro's turns into the stack's map: a point fixed in the sky lands where the turned camera sees it. */
+    static void turns() {
+        System.out.println("== the phone's turns and the sky's into the stack's map");
+        double f = 206264.8 / DayGuide.ARCSEC_PX, cx = 1023.5, cy = 767.5;
+        double[] c0 = com.brandon.nightsky.processing.SkyWindow.cameraToEnu(com.brandon.nightsky.processing.Rot.fromRotVec(0.3, -0.2, 1.1), 90);
+        // the hand turns the phone 0.4° one way and 0.25° another, and twists it 1°
+        double[] ck = com.brandon.nightsky.processing.Rot.mul(c0, com.brandon.nightsky.processing.Rot.fromRotVec(Math.toRadians(0.25), Math.toRadians(0.4),
+                Math.toRadians(1)));
+        double[] sky = DayStack.skyTurn(LAT, 20);
+        double[] h = DayStack.turnMap(c0, ck, sky, f, cx, cy);
+        double worst = 0;
+        for (double[] s : new double[][]{{100, 80}, {511, 383}, {900, 700}}) {
+            double[] d0 = com.brandon.nightsky.processing.Rot.mulVec(c0, DayStack.ray(DayStack.rawOf(s[0]), DayStack.rawOf(s[1]), f, cx, cy));
+            double[] dk = com.brandon.nightsky.processing.Rot.mulVec(sky, d0);
+            double[] px = DayStack.pixel(com.brandon.nightsky.processing.Rot.mulVec(com.brandon.nightsky.processing.Rot.transpose(ck), dk), f, cx, cy);
+            double[] m = DayStack.map(h, s[0], s[1]);
+            worst = Math.max(worst, Math.hypot(m[0] - DayStack.superOf(px[0]), m[1] - DayStack.superOf(px[1])));
+        }
+        check("a point fixed in the sky lands where the turned, twisted camera sees it 20 seconds later", worst < 0.01,
+                String.format(Locale.US, "worst %.4f superpixels", worst));
+        double[] sp = DayStack.map(DayStack.turnMap(c0, c0, sky, f, cx, cy), 511, 383);
+        double moved = Math.hypot(sp[0] - 511, sp[1] - 383) * 2 * DayGuide.ARCSEC_PX;
+        check("the sky turns 15 arcseconds a second at most (less away from the celestial equator)", moved > 0 && moved <= 20 * 15.05,
+                String.format(Locale.US, "%.0f\" in 20 seconds", moved));
+    }
+
     static void stacker() {
+        turns();
         System.out.println("== the stacker on a simulated 5x (1024 x 768 of the sensor, 600 electrons of sky)");
         long t0 = System.currentTimeMillis();
         check("a chunk a second, or two seconds at least, five at most: two or three times the perfect sums' frames", DayStack.chunkFor(1) == 30
