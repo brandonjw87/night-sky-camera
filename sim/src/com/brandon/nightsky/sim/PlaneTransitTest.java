@@ -1,6 +1,7 @@
 package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.Astro;
+import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.MoonStack;
 import com.brandon.nightsky.processing.PlaneTransits;
@@ -9,7 +10,10 @@ import com.brandon.nightsky.processing.Progress;
 import com.brandon.nightsky.processing.Refraction;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SensorSpec;
+import com.brandon.nightsky.processing.SkyHunt;
+import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.SunGeo;
+import com.brandon.nightsky.processing.TransitCatch;
 import com.brandon.nightsky.processing.TransitSilhouette;
 
 import java.util.ArrayList;
@@ -656,6 +660,169 @@ public final class PlaneTransitTest {
     }
 
     // ------------------------------------------------------------------------------------------------
+    // 6b: what a burst's flyers were, the cards they earn, the badge
+
+    /** A flyer as the finder would give it for a pass: its middle {@code lateS} after the pass said, {@code missRadii} off, its own size. */
+    static TransitSilhouette.Flyer flyerFor(PlaneTransits.Pass s, double upPa, double rPx, long zeroMs, double lateS, double missRadii, boolean whole) {
+        TransitSilhouette.Flyer f = new TransitSilhouette.Flyer();
+        f.predicted = true;
+        f.whole = whole;
+        f.dirDeg = MoonGeo.norm360(s.paDeg - upPa);
+        f.speedPx = s.speedRadii * rPx;
+        double a = Math.toRadians(f.dirDeg);
+        f.vx = -Math.sin(a) * f.speedPx;
+        f.vy = -Math.cos(a) * f.speedPx;
+        f.ux = f.vx / f.speedPx;
+        f.uy = f.vy / f.speedPx;
+        f.nx = -f.uy;
+        f.ny = f.ux;
+        f.midS = (s.t.hereMs - zeroMs) / 1000.0 + lateS;
+        f.missPx = missRadii * rPx;
+        f.spanPx = s.spanRad / s.rhoRad * rPx;
+        f.lengthPx = s.lengthRad / s.rhoRad * rPx;
+        double half = (rPx + f.lengthPx / 2) / f.speedPx;
+        f.firstS = f.midS - half;
+        f.lastS = f.midS + half;
+        // its middle at time 0: missPx to the side of the disk's middle (100, 100) at midS
+        f.x0 = 100 + f.nx * f.missPx - f.vx * f.midS;
+        f.y0 = 100 + f.ny * f.missPx - f.vy * f.midS;
+        return f;
+    }
+
+    static void catches() {
+        System.out.println("== what a burst's flyers were, and the Sky Hunt cards they earn");
+        PlaneTransits.Here here = new PlaneTransits.Here(LAT, LON, H_M);
+        long T = when(MOON, 40, from(), true);
+        double[] b = body(MOON, T, LAT, LON);
+        Planes.Plane a = onLine(here, MOON, T, 0, 0, 10000, 240, b[1] + 90, 0, 0, 60, 0, "B738");
+        Planes.Plane c = onLine(here, MOON, T + 1500, 30, 0, 11000, 250, b[1] - 40, 0, 0, 61.5, 0, "B77W");
+        a.hex = "aaaaaa";
+        a.callsign = "DAL1234";
+        c.hex = "cccccc";
+        c.callsign = "UAL88";
+        List<Planes.Plane> both = new ArrayList<Planes.Plane>();
+        both.add(a);
+        both.add(c);
+        long now = Math.max(a.atMs, c.atMs);
+        PlaneTransits.Sky sky = new PlaneTransits.Sky(MOON, here, now, PlaneTransits.AHEAD_S + 30);
+        List<PlaneTransits.Pass> due = PlaneTransits.all(both, null, sky, now, 0.7, PlaneTransits.NEAR_KM);
+        if (due.size() != 2) {
+            check("both due for the catches", false, due.size() + "");
+            return;
+        }
+        PlaneTransits.Pass pa = due.get(0).plane == a ? due.get(0) : due.get(1), pc = due.get(0).plane == c ? due.get(0) : due.get(1);
+        double upPa = 20, r = 60;
+        long zero = T - 4000;
+        // the plane, 0.3 s late, a tenth of the radius off the middle, all of it seen
+        TransitSilhouette.Result res = new TransitSilhouette.Result();
+        res.r = r;
+        res.flyers.add(flyerFor(pa, upPa, r, zero, 0.3, 0.1, true));
+        TransitCatch k = TransitCatch.of(res, MOON, upPa, zero, due);
+        TransitCatch.Seen s = k.plane();
+        check("the flyer is the plane due then, going its way at its speed", s != null && s.pass == pa, s == null ? "none" : s.pass == null ? "a mystery" : s.pass.t.name);
+        if (s == null || s.pass == null) return;
+        near("0.3 s late", s.earlyS, -0.3, 0.002);
+        check("its size fits the plane's, and says how far it was (within 1%)", s.sizeFits && Math.abs(s.sizeRangeM / pa.rangeM - 1) < 0.01,
+                String.format(Locale.US, "%.2f km, the networks %.2f km", s.sizeRangeM / 1000, pa.rangeM / 1000));
+        List<String> cards = k.cards(0, true, false);
+        check("the cards: across the Moon, through the middle, on the dot, measured; not walked, not a jumbo",
+                cards.contains("transit:moonplane") && cards.contains("transit:bullseye") && cards.contains("transit:ontime")
+                        && cards.contains("transit:measured") && !cards.contains("transit:walker") && !cards.contains("transit:giant")
+                        && !cards.contains("transit:mystery") && !cards.contains("transit:double"), cards.toString());
+        check("... walked 80 m into the strip: the walker's too", k.cards(80, true, false).contains("transit:walker")
+                && !k.cards(80, false, false).contains("transit:walker") && !k.cards(40, true, false).contains("transit:walker"), "");
+        System.out.println("  \"" + k.headline() + "\" " + k.story("from Atlanta to Boston", pa));
+        check("the headline names it", k.headline().equals("Delta 1234 across the Moon!"), k.headline());
+        // the other plane too, 1.5 s later, and a speck going the wrong way
+        res.flyers.add(flyerFor(pc, upPa, r, zero, -0.8, 0.5, false));
+        TransitSilhouette.Flyer odd = flyerFor(pa, upPa + 90, r, zero, 0.5, 0.3, true);
+        odd.predicted = false;
+        res.flyers.add(odd);
+        TransitCatch k2 = TransitCatch.of(res, MOON, upPa, zero, due);
+        cards = k2.cards(0, false, false);
+        check("two planes and a mystery flyer: each named, two in one, the wide-body's giant card, the mystery's",
+                k2.seen.get(0).pass == pa && k2.seen.get(1).pass == pc && k2.seen.get(2).pass == null && cards.contains("transit:double")
+                        && cards.contains("transit:giant") && cards.contains("transit:mystery"), cards.toString());
+        check("... the one not all seen: no size, no measured card from it", Double.isNaN(k2.seen.get(1).sizeRangeM), "");
+        // the sky's up unknown: still named by the moment and the speed
+        TransitCatch k3 = TransitCatch.of(res, MOON, Double.NaN, zero, due);
+        check("with the sky's up unknown, named by the moment and speed", k3.seen.get(0).pass == pa, "");
+        // nothing due: a mystery
+        TransitCatch k4 = TransitCatch.of(res, MOON, upPa, zero, new ArrayList<PlaneTransits.Pass>());
+        check("nothing due: a mystery flyer, worth only its own card", k4.plane() == null && k4.cards(100, true, true).size() == 1
+                && k4.cards(100, true, true).contains("transit:mystery") && k4.headline().startsWith("A mystery flyer"), k4.cards(100, true, true).toString());
+        // the Sun: its own card, and a sunspot on the track
+        TransitCatch k5 = TransitCatch.of(res, SUN, upPa, zero, due);
+        List<double[]> spots = new ArrayList<double[]>();
+        TransitSilhouette.Flyer f0 = res.flyers.get(0);
+        spots.add(new double[]{f0.x0 + f0.vx * f0.midS + 0.5 * f0.spanPx * f0.nx, f0.y0 + f0.vy * f0.midS + 0.5 * f0.spanPx * f0.ny});
+        List<double[]> far = new ArrayList<double[]>();
+        far.add(new double[]{f0.x0 + f0.vx * f0.midS + 3 * f0.spanPx * f0.nx, f0.y0 + f0.vy * f0.midS + 3 * f0.spanPx * f0.ny});
+        boolean on = TransitCatch.passes(f0, spots), off = TransitCatch.passes(f0, far);
+        cards = k5.cards(0, false, on);
+        check("across the Sun: its card, and a sunspot half a span from the track meets it (three spans off doesn't)",
+                cards.contains("transit:sunplane") && !cards.contains("transit:moonplane") && cards.contains("transit:sunspot") && on && !off, cards.toString());
+        // a plane coming in to land, bigger than the disk
+        PlaneTransits.Here h2 = new PlaneTransits.Here(LAT, LON, H_M);
+        Planes.Plane low = onLine(h2, MOON, T, 0, 0, 1000, 75, b[1] + 90, 0, 0, 30, 0, "A320");
+        low.hex = "dddddd";
+        low.callsign = "JBU5";
+        List<Planes.Plane> one = new ArrayList<Planes.Plane>();
+        one.add(low);
+        List<PlaneTransits.Pass> d2 = PlaneTransits.all(one, null, new PlaneTransits.Sky(MOON, here, low.atMs, PlaneTransits.AHEAD_S + 30), low.atMs, 0.7,
+                PlaneTransits.NEAR_KM);
+        if (d2.size() == 1) {
+            TransitSilhouette.Result rl = new TransitSilhouette.Result();
+            rl.r = r;
+            rl.flyers.add(flyerFor(d2.get(0), upPa, r, zero, 0.1, 0.3, true));
+            List<String> lc = TransitCatch.of(rl, MOON, upPa, zero, d2).cards(0, false, false);
+            check("a plane 1 km up, bigger than the Moon: the lander's card", lc.contains("transit:lander"),
+                    String.format(Locale.US, "%.2f of the disk; %s", rl.flyers.get(0).spanPx / (2 * r), lc));
+        } else {
+            check("the landing plane due", false, d2.size() + "");
+        }
+
+        // the cards in the deck, with the notes' points, and the badge
+        BrightStars stars;
+        try {
+            stars = SimRunner.loadCatalog();
+        } catch (java.io.IOException e) {
+            check("the star catalogue, for the deck", false, e.toString());
+            return;
+        }
+        SkyWindow.Sky ws = SkyWindow.sky(new SkyWindow.Catalogue(stars), T, LAT, LON, true);
+        SkyHunt.Deck deck = SkyHunt.deck(ws, stars);
+        String[][] want = {{"moonplane", "100"}, {"sunplane", "150"}, {"bullseye", "120"}, {"giant", "150"}, {"lander", "60"}, {"walker", "80"},
+                {"ontime", "50"}, {"measured", "100"}, {"sunspot", "200"}, {"double", "300"}, {"mystery", "15"}, {"station", "300"}};
+        int right = 0;
+        for (String[] w : want) {
+            SkyHunt.Card cd = deck.get("transit:" + w[0]);
+            if (cd != null && cd.set == SkyHunt.Set.TRANSITS && cd.points == Integer.parseInt(w[1])) right++;
+        }
+        check("the Transits set: the notes' eleven cards and the station's, each with its points", right == want.length
+                && deck.of(SkyHunt.Set.TRANSITS).size() == want.length, right + " of " + want.length + ", " + deck.of(SkyHunt.Set.TRANSITS).size() + " in the set");
+        SkyHunt hunt = new SkyHunt();
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone("America/New_York");
+        boolean early = false;
+        String[] steps = {"transit:moonplane", "transit:sunplane", "day:transit"};
+        SkyHunt.Outcome last = null;
+        for (int i = 0; i < steps.length; i++) {
+            last = hunt.caught(deck, deck.get(steps[i]), T + i * 60_000L, false, tz, null);
+            if (i < steps.length - 1) for (SkyHunt.Badge bd : last.badges) early |= "transits".equals(bd.id);
+        }
+        boolean got = false;
+        if (last != null) for (SkyHunt.Badge bd : last.badges) got |= "transits".equals(bd.id);
+        check("the Transit Hunter badge: a plane across the Moon, one across the Sun and a station across the Sun (not before)", got && !early, "");
+        SkyHunt hunt2 = new SkyHunt();
+        hunt2.caught(deck, deck.get("transit:moonplane"), T, false, tz, null);
+        hunt2.caught(deck, deck.get("transit:sunplane"), T + 60_000, false, tz, null);
+        SkyHunt.Outcome o2 = hunt2.caught(deck, deck.get("transit:station"), T + 120_000, false, tz, null);
+        boolean got2 = false;
+        for (SkyHunt.Badge bd : o2.badges) got2 |= "transits".equals(bd.id);
+        check("... or the station across the Moon", got2, "");
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // 7: the silhouette finder on simulated bursts
 
     /** The 5x's plate scale (arcseconds a binned pixel, as the research notes have it: the Moon 117 px across). */
@@ -1015,9 +1182,9 @@ public final class PlaneTransitTest {
     }
 
     public static void main(String[] args) {
-        // "finder": only the silhouette finder's bursts (they take the longest)
-        boolean finderOnly = args.length > 0 && "finder".equals(args[0]);
-        if (!finderOnly) {
+        // "finder": only the silhouette finder's bursts (they take the longest); "catches": only the naming of catches
+        String only = args.length > 0 ? args[0] : "";
+        if (only.isEmpty()) {
             formulas();
             onTheLine();
             lines();
@@ -1027,7 +1194,8 @@ public final class PlaneTransitTest {
             lag();
             naming();
         }
-        silhouettes();
+        if (only.isEmpty() || "catches".equals(only)) catches();
+        if (only.isEmpty() || "finder".equals(only)) silhouettes();
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }
