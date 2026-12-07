@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.brandon.nightsky"
-    android:versionCode="28"
-    android:versionName="3.9">
+    android:versionCode="29"
+    android:versionName="3.10">
 
     <!-- 3.0, the Moonshot: Android 17 or newer -->
     <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
@@ -166,6 +166,13 @@
         <!-- the Earth's shadow and the Belt of Venus (3.9): the wide camera opposite the sunset -->
         <activity
             android:name=".ShadowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Rainbow Lab (3.10): a rainbow found, or made with a hose, measured on the wide camera -->
+        <activity
+            android:name=".RainbowActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />

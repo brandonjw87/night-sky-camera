@@ -193,6 +193,10 @@ public final class SkyHuntActivity extends Activity {
                 case SHOWERS:
                     w = s.find(c.find) != null ? "On now: point at its radiant" : SHOWER_OFF;
                     break;
+                case METEORS:
+                    // 3.10 Meteor Watch: caught by swiping one in a watch
+                    w = "Swipe one in a Meteor Watch (Sky tab)";
+                    break;
                 case CONSTELLATIONS:
                     w = c.dir == null ? "" : upWords(s, c.dir, now, p, cat, tz);
                     break;
@@ -293,6 +297,8 @@ public final class SkyHuntActivity extends Activity {
             col.addView(text("The star catalogue couldn't be read, so there are no cards to show.", 15, GREY, false), gap(16));
             return;
         }
+        // Family Hunt (3.10): the hunters and This week above the album of whoever's hunting (or "Add a second hunter?")
+        FamilyViews.add(this, col);
         int pts = hunt.points, r = SkyHunt.rank(pts);
         // the rank and the points
         LinearLayout you = card();
@@ -499,6 +505,7 @@ public final class SkyHuntActivity extends Activity {
                 else if (c.set == SkyHunt.Set.CLOUDS) startActivity(new Intent(SkyHuntActivity.this, CloudActivity.class));
                 else if (c.set == SkyHunt.Set.SUNSET) startActivity(new Intent(SkyHuntActivity.this, SunsetActivity.class));
                 else if (c.set == SkyHunt.Set.SNOW) startActivity(new Intent(SkyHuntActivity.this, SnowActivity.class));
+                else if (c.set == SkyHunt.Set.RAINBOW) startActivity(new Intent(SkyHuntActivity.this, RainbowActivity.class)); // 3.10
                 else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)

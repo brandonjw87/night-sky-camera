@@ -31,8 +31,11 @@ public final class SkyHunt {
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
-        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"), DAY("The daytime sky"), PLANES("Planes overhead"),
-        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes");
+        SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"),
+        METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
+        CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
+        // the Rainbow Lab (3.10)
+        RAINBOW("The Rainbow Lab");
 
         public final String title;
 
@@ -293,6 +296,7 @@ public final class SkyHunt {
             c.find = s.name;
             d.add(c);
         }
+        MeteorWatch.addCards(d); // 3.10 Meteor Watch: the meteors you swiped
         for (String[] dc : DAYTIME) {
             Card c = new Card(dc[0], dc[1], Set.DAY, Integer.parseInt(dc[3]));
             c.about = dc[2];
@@ -316,6 +320,12 @@ public final class SkyHunt {
         for (String[] sc : SNOW_CARDS) {
             Card c = new Card(sc[0], sc[1], Set.SNOW, Integer.parseInt(sc[3]));
             c.about = sc[2];
+            d.add(c);
+        }
+        // the Rainbow Lab's (3.10)
+        for (String[] rc : RAINBOW_CARDS) {
+            Card c = new Card(rc[0], rc[1], Set.RAINBOW, Integer.parseInt(rc[3]));
+            c.about = rc[2];
             d.add(c);
         }
         return d;
@@ -354,6 +364,27 @@ public final class SkyHunt {
             {"snow:aggregate", "A snowflake clump", "many crystals stuck together: the big flakes", "15"},
             {"snow:twelve", "A twelve-branched star", "two six-armed stars stuck together", "150"},
             {"snow:triangle", "A triangular crystal", "a plate with three long and three short sides", "200"},
+    };
+
+    /**
+     * The Rainbow Lab's cards (3.10): a rainbow measured on the 0.5x, found or made with a hose, and what it shows. Which
+     * a measured bow earns is {@link RainbowLook#measure}'s. {id, name, about, points}.
+     */
+    public static final String[][] RAINBOW_CARDS = {
+            {"bow:own", "Your own rainbow", "any rainbow measured in the Rainbow Lab", "30"},
+            {"bow:measured", "A rainbow measured", "its size measured to half a degree", "40"},
+            {"bow:colours", "Newton's colours", "red outside, then green, then blue, spread half a degree or more", "40"},
+            {"bow:index", "Water measured", "how much water bends light, from your rainbow, to 0.5%", "80"},
+            {"bow:index2", "Water to 0.1%", "water's bending measured to 0.1%, usually from a double rainbow", "200"},
+            {"bow:second", "The second bow measured", "the outer bow, its colours the other way round", "80"},
+            {"bow:dark", "Alexander's dark band", "the darker sky between the two bows", "100"},
+            {"bow:super", "Supernumeraries", "faint extra stripes inside the bow, and your drops' size from them", "150"},
+            {"bow:fog", "A fogbow", "a wide white bow made by tiny fog drops", "200"},
+            {"bow:circle", "The full circle", "nearly all the way round the ring", "150"},
+            {"bow:salt", "A salt-water rainbow", "a smaller bow from salty water, which bends light more", "120"},
+            {"bow:sunset", "A sunset rainbow", "a whole half-circle with the Sun nearly down", "80"},
+            {"bow:moon", "A moonbow", "a rainbow made by moonlight", "300"},
+            {"bow:reflect", "A reflection rainbow", "a bow from sunlight bounced off water, centred above the horizon", "300"},
     };
 
     /**
@@ -639,6 +670,8 @@ public final class SkyHunt {
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
             new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
             new Badge("streak7", "Week of Wonders", "Do all three missions seven nights running.", 0xFFFF5722, "flame"),
+            // Family Hunt (3.10): given by Family when the family goal is met a fourth week, never by a catch itself
+            new Badge("team", "Sky Team", "Meet your family's goal four weeks (two hunters or more on the Hunt tab).", 0xFF7986CB, "team"),
             new Badge("daytime", "Daytime Astronomer", "Catch five cards of the daytime sky.", 0xFFFFB300, "sun"),
             new Badge("optics", "Sky Optics", "Catch a halo, a sundog and a rainbow.", 0xFF4FC3F7, "bow"),
             new Badge("planes", "Plane Spotter", "Catch five kinds of plane.", 0xFFFFCA28, "plane"),
@@ -650,6 +683,9 @@ public final class SkyHunt {
             new Badge("eratosthenes", "Eratosthenes", "Measure the Earth to within 2%, as Eratosthenes did with a stick in 240 BC.", 0xFF4DB6AC, "globe"),
             new Badge("bentley", "Snowflake Bentley", "Collect five kinds of snowflake (Wilson Bentley photographed 5,000).", 0xFFB3E5FC, "snowflake"),
             new Badge("nakaya", "Nakaya's Diagram", "Collect a plate, a column and a star: the three shapes the cold makes.", 0xFF81D4FA, "hexagon"),
+            // the Rainbow Lab's (3.10)
+            new Badge("descartes", "Descartes", "Measure water from a rainbow, and the second bow, as Descartes worked them out in 1637.", 0xFF4FC3F7, "drop"),
+            new Badge("young", "Young's Waves", "Catch supernumeraries and a fogbow: light behaving as a wave (Thomas Young, 1803).", 0xFFB39DDB, "waves"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -659,6 +695,12 @@ public final class SkyHunt {
     /** The last night all three missions were done; the night the missions are for. */
     public String streakNight = "", night = "";
     public final List<Mission> missions = new ArrayList<Mission>();
+    /**
+     * Family Hunt (3.10): whose album this is (the key it's kept under says, not its JSON), and each night's points and
+     * catches, {night: {points, catches}}, the last 70 nights: the week's scores and the family goal ({@link Family}).
+     */
+    public int hunter = 1;
+    public final java.util.TreeMap<String, int[]> nights = new java.util.TreeMap<String, int[]>();
 
     public boolean has(String id) {
         return caught.containsKey(id);
@@ -798,6 +840,7 @@ public final class SkyHunt {
         o.streak = streak;
         points += gain;
         o.points = gain;
+        Family.tally(this, today, gain, gain > 0 ? 1 : 0); // Family Hunt (3.10): the night's points, and a catch if it earned any
         if (rank(points) > rankBefore) o.rankUp = RANKS[rank(points)];
         Calendar cal = Calendar.getInstance(tz, Locale.US);
         cal.setTimeInMillis(nowMs);
@@ -865,6 +908,8 @@ public final class SkyHunt {
         if ("twilight".equals(id)) return all("sunset:shadow", "sunset:belt");
         if ("eratosthenes".equals(id)) return has("day:earth2");
         if ("bentley".equals(id)) return count(d, Set.SNOW) >= 5;
+        if ("descartes".equals(id)) return all("bow:index", "bow:second"); // the Rainbow Lab (3.10)
+        if ("young".equals(id)) return all("bow:super", "bow:fog"); // the Rainbow Lab (3.10)
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         return false;
@@ -1013,7 +1058,7 @@ public final class SkyHunt {
 
     public String toJson() {
         Json j = new Json().obj();
-        j.put("v", 1).put("points", points).put("streak", streak).put("best", bestStreak).put("streakNight", streakNight)
+        j.put("v", 2).put("points", points).put("streak", streak).put("best", bestStreak).put("streakNight", streakNight)
                 .put("locked", lockedCatches).put("night", night);
         j.arr("cards");
         for (Caught k : caught.values()) {
@@ -1029,6 +1074,7 @@ public final class SkyHunt {
         j.arr("badges");
         for (Map.Entry<String, Long> e : badges.entrySet()) j.obj().put("id", e.getKey()).put("at", e.getValue()).end();
         j.end();
+        Family.nightsToJson(j, nights); // Family Hunt (3.10): version 2, each night's points and catches
         return j.end().toString();
     }
 
@@ -1072,6 +1118,7 @@ public final class SkyHunt {
                 String id = e.str("id", "");
                 if (badge(id) != null) h.badges.put(id, e.lng("at", 0));
             }
+            Family.nightsFromJson(o, h.nights); // Family Hunt (3.10): each night's points and catches (none in version 1)
         } catch (RuntimeException ignored) {
             // a damaged record starts again
         }

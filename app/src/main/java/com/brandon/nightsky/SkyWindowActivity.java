@@ -388,7 +388,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         bHunt.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openHunt();
+                // Family Hunt (3.10): with two hunters or more, who's hunting (or the album)
+                if (!FamilyBanner.pick(SkyWindowActivity.this)) openHunt();
             }
         });
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -681,6 +682,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         ilp.setMargins(dp(12), dp(64), dp(12), dp(150 + Tabs.HEIGHT_DP));
         overlay.addView(inViewBox, ilp);
+
+        // 3.10 Meteor Watch: its chip, panel and tally over the window, and the swipes on it (all in MeteorWatchUi)
+        MeteorWatchUi.attach(this);
 
         applyRed();
         hideBars();
@@ -1718,6 +1722,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     void updateHuntChip() {
         SkyHunt h = hunt;
         if (bHunt == null || h == null) return;
+        if (FamilyBanner.chip(this, bHunt, h, aiming != null)) return; // Family Hunt (3.10): "Sam · 120", in Sam's colour
         String t = h.points > 0 ? "Hunt · " + h.points : "Hunt";
         if (!t.contentEquals(bHunt.getText())) bHunt.setText(t);
         chipStyle(bHunt, aiming != null);
@@ -1754,6 +1759,12 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         // its sound (3.6): the biggest thing it earned, a chime to a fanfare
         HuntSounds.play(this, com.brandon.nightsky.processing.Chimes.forCatch(o));
         showBanner(o, snap);
+        // Family Hunt (3.10): whose catch it is, "Both saw it?" for 8 s (the banner stays up for it), the family's goal
+        long family = FamilyBanner.caught(this, o, snap);
+        if (family > 0) {
+            main.removeCallbacks(hideBanner);
+            main.postDelayed(hideBanner, family);
+        }
         if (snap != null) snap.recycle();
         updateHuntChip();
         window.invalidate();
@@ -1976,9 +1987,15 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     // ------------------------------------------------------------------------------------------------
     // the Sky tab (3.5): the GPS and its clock, the stars the camera sees, what's in view, the cards' facts
 
+    /**
+     * 3.10 Meteor Watch's robot: how far the robots' clock runs ahead of the phone's (ms), so they can hold the window up
+     * to a Geminid night whatever the day they run. Always 0 on a phone.
+     */
+    static volatile long robotAheadMs;
+
     /** The time now: the phone's clock, put right by GPS time once the GPS has checked it (Unix ms). */
     long now() {
-        return System.currentTimeMillis() + (gpsClock.known() ? gpsClock.offsetMs() : roughClock.offsetMs());
+        return System.currentTimeMillis() + robotAheadMs + (gpsClock.known() ? gpsClock.offsetMs() : roughClock.offsetMs());
     }
 
     /** The clock that has checked the phone's (null until one has). */

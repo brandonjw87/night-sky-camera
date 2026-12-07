@@ -1,5 +1,158 @@
 # Night Sky Camera: what's new
 
+## Version 3.10: the Geminids, rainbows and a family hunt
+
+> "My heart leaps up when I behold / A rainbow in the sky"
+> William Wordsworth, 1802
+
+3.10 adds something to every tab, just in time for the year's best meteor shower, the **Geminids** (best on the night
+of Sunday 13 December into Monday 14, with the Moon set by the evening, so the sky stays dark). **Meteor Watch** on the
+Sky tab counts them the way the International Meteor Organization's observers do, and **the shower picture** on the
+Photos tab draws a whole night's meteors on one sky, so you can trace them back to Gemini. By day, **the Rainbow Lab**
+on the Day tab measures a rainbow and works out from it how much water bends light. And **Family Hunt** lets two to
+four hunters share Sky Hunt: an album each, a race every week and a goal to reach together.
+
+### What's new
+
+- **Meteor Watch** (the Sky tab). Tap the **Meteors** chip under the top bar (it turns gold near a big shower's best
+  nights). The panel says what to expect from your sky tonight: "Geminids tonight: about 34 an hour from your sky now.
+  Gemini is low, so most come after 9:30 PM." Say how dark the sky is (your last sky reading, or **count the stars in
+  Orion's box**, which the window draws for you, or City, Suburb or Country) and how cloudy, then **Start watching**:
+  red mode comes on, the screen dims, and a tally card keeps count.
+  - **Saw one? Swipe it** on the window the way it flew. Its streak stays on the sky, a dashed line runs back to where
+    it came from, and the app names its shower: "Geminid! It flew out of Gemini at 35 km/s: a crumb of asteroid 3200
+    Phaethon." A chime, a buzz, and a Sky Hunt card. A swipe that only fits a shower backwards asks "Did it fly the
+    other way?" instead of counting. **Brighter than Venus? Fireball!** (or press and hold its line within a minute)
+    marks a fireball; **Oops, not a meteor** takes it back.
+  - **Your ZHR.** Observers turn what they counted into the **Zenithal Hourly Rate**: how many an hour one person
+    would see with the shower's radiant straight overhead under a perfectly dark sky. The tally does the sums as you
+    go (the radiant's height, your darkness, the clouds, the time you really looked), with its give-or-take, against
+    the IMO's figure: "Your Geminid ZHR so far: 120 ± 25 (the IMO's 150)".
+  - **End** (tap it twice) shows **Your night**: a star chart of your meteors flying out of the radiant, the best
+    15 minutes, the lone meteors and the fireballs. It's saved as a picture in `Pictures/NightSky`, and the meteors as
+    a table that opens in Excel or Sheets (in the same columns as the camera's meteor table) in `Documents/NightSky`.
+    Neither holds your location.
+  - Leaving the Sky tab doesn't stop a watch. Back after more than 20 minutes, it asks whether you were still
+    watching ("No" takes that time out). The camera stays on while you watch, to keep the star lock (so a swipe lands
+    on the right stars): about a third of the battery in two hours.
+- **The shower picture** (the Photos tab). After a meteor night, **Shower picture** on the night's session (or on its
+  photo's meteor card) puts every meteor of the night, from every session of it, on one map of the sky among the stars
+  and the constellations' figures: the shower's meteors in gold, the others grey. The map is drawn the one way that
+  keeps every meteor's path a straight line, as it was in the sky (a gnomonic map), so **Trace them back** runs each
+  line on backwards and you see them meet at the shower's radiant. Where they meet is measured from your meteors alone
+  (the spot most lines pass), then set against the shower's own radiant. Pinch to zoom; **Share the shower picture**;
+  **Make the replay** plays the night again in a few seconds, its meteors one by one in the order they flew with the
+  time of each, as an animated picture to share. When your night's lines meet at a big shower's radiant, its Sky Hunt
+  card is caught. A night of sporadic meteors says so: their lines cross anywhere.
+- **The Rainbow Lab** (the Day tab). With the Sun behind you, a rainbow is always part of a circle 42° round the shadow
+  of your head, with a fainter second bow at 51°, its colours the other way round. The Lab shows the wide camera with
+  a cross on your head's shadow (or an arrow to it) and dashed rings where the bow's red, green and blue must be. Find
+  a rainbow, or make one with the garden hose, and tap **Measure the rainbow**: it finds the bow, fits its circle,
+  reads its colours across it and fits the textbook's bow to it, worked out from the physics of light in water drops
+  (Descartes's angles, Airy's theory for the faint extra stripes, the Sun's width, the drops' size). Then it tells you
+  **how much water bends light**, from your own rainbow: "A double rainbow, measured! Water's index: 1.333 ± 0.003
+  (the textbook's: 1.333)", with the size of your drops, Alexander's dark band between the bows, and a chart of your
+  bow's light against the textbook's. It knows fogbows (wide and white), moonbows, sunset bows, salt-water bows and
+  reflection bows, and it isn't fooled by a halo, a painted bow or colours the wrong way round. **Safety:** pointed
+  within 60° of the Sun, the picture turns red, the phone buzzes and the camera shuts until you turn away. Each
+  picture is saved and listed in **Your rainbows**; nothing goes over the internet.
+- **Family Hunt** (the Hunt tab). The first time the Hunt tab opens it asks **Add a second hunter?** Type the names (up
+  to four hunters): each gets a colour and an album of their own, and the chips at the top say whose turn it is (hold a
+  name to rename it, change its colour or remove it). **This week** has a bar for each hunter, a ★ for whoever leads
+  ("★ Sam leads with 205 points", or "Dead heat!") and the **family goal**: catches made together this week (10 the
+  first week, then a little more than last week's), +100 points each and a patch when it's met. Meet it four weeks
+  and everyone gets the **Sky Team** badge. On the Sky tab the Hunt chip shows whose turn it is ("Sam · 205"), and
+  after a catch the banner offers **Both saw it? ✓ Dad**: tap it and Dad gets the same card in his album. The Day tab's
+  catches count toward the goal too. The album you have now carries over, untouched, as the first hunter's.
+- **30 new Sky Hunt cards:** 16 meteors you saw, from a lone meteor (20 points) through one for each big shower (30)
+  and the smaller ones (50 and 80), a meteor from a little shower (60) and a fireball (100); and 14 from the Rainbow
+  Lab, from your own rainbow (30) to a moonbow and a reflection rainbow (300 each). Three new badges: **Descartes**
+  (water measured from a rainbow, and the second bow, as Descartes worked them out in 1637), **Young's Waves**
+  (supernumeraries and a fogbow: light behaving as a wave) and **Sky Team** (the family goal met four weeks).
+
+### Under the hood
+
+- `MeteorWatch`: a swipe on the Sky Window turned into a path on the sky; its shower by the IMO's radiant sizes (7° for
+  a radiant 15° from the meteor, growing to 11.5° at 70°), the chance a sporadic meteor fits anyway tested, and only
+  the way it flew counted. The hourly rate HR = ZHR sin h / (F r^(6.5 - LM)) for the radiant's height h, the clouds F
+  and the faintest stars LM; quarter-hours, the night's ZHR give or take ZHR/√N; the faintest stars from a sky reading
+  here in the last 3 hours or the stars counted in Orion's box (the table counted from the app's star catalogue, with
+  0.25 magnitude a air mass for the thicker air near the horizon). `MeteorWatchUi` hangs on the Sky Window by its touch
+  listener, a drawable on the window's overlay (so the streaks move with the sky in the same frame) and its lifecycle.
+- `ShowerPicture`: the night's meteors (noon to noon, from every session's meteor table) on a gnomonic star chart
+  centred on the radiant, the map that draws every great circle straight (Snyder 1987). The radiant is measured from
+  the meteors alone: each path's great circle has a normal n, the radiant r makes the sum of (n · r)² smallest (the
+  eigenvector of the summed outer products, each weighted by how well its line is known), with the lines that don't
+  point back to it left out; then set against the shower's radiant for the night (its drift, and the Earth's pull,
+  which moves it toward the zenith). A sporadic night has no spot that more lines pass than chance.
+- `RainbowOptics`: water's refractive index for each colour, Descartes's minimum-deviation angles (42.08° and 50.89°
+  for the two bows at 1.333), Airy's theory for the supernumeraries and fogbows, the Sun's half-degree width, turned
+  into colours. `RainbowLook`: the bow found round the antisolar point, its circle fitted as directions from the eye,
+  red, green and blue read across it, the textbook's bow fitted (the index from the main bow, and from the gap between
+  the two bows, which hardly depends on the lens's scale), and the refusals (sky, halos, painted bows, reversed
+  colours, a white-out, the Sun too near).
+- `Family` (pure Java: the hunters, the weeks from Monday's night to Sunday's, the scores, "Both saw it", the goal)
+  and `Hunters`: each hunter's album kept under its own key (the first keeps the old one, so nothing moves), every
+  change to an album made under the Sky Hunt lock. The album format is version 2 (each night's points and catches,
+  for the weekly race); old albums still read.
+
+### Try it this week (about 40° N on the East Coast: a few minutes different where you are)
+
+- **The Geminids** build up all week, to their best on the night of **Sunday 13 into Monday 14 December**. Their
+  radiant, by Castor in Gemini, is up in the north-east by 7 PM and highest at about 2 AM, so later is better. The Moon
+  is a thin crescent that sets in the evening, so the whole night is dark. Practise a Meteor Watch on Friday or
+  Saturday (10 PM or later, 30 minutes or more, warm clothes, 20 minutes for your eyes to get used to the dark), then
+  on Sunday night count them with Meteor Watch, or let the camera catch them (the **Meteors** preset, phone screen-down
+  on a chair) and make **the shower picture** in the morning. One phone can't do both at once: the camera is busy.
+- **Rainbows:** the December Sun is low all day (under 27° even at noon), so on any sunny day a hose spraying fine
+  drops, with the Sun behind you, makes a bow high in the spray. Spray toward the ground nearby to see most of the
+  circle. Don't do it when it's freezing!
+- **Family Hunt:** the first week's family goal is 10 catches made together.
+
+### Coming in 3.11
+
+Six more are being built now: the **Plane Transit Hunter** (planes crossing the Sun and the Moon, predicted and caught
+on the 5x), **planets and stars by day** (Venus, Jupiter and the brightest stars in a blue sky, stacked), **the Sun's
+spin** (its turning measured from sunspots, as Galileo did), **star-hop tours** of the night sky on the Sky tab,
+**shiny foil cards** for Sky Hunt, and **the Demon Star** (Algol dimming and brightening, photographed).
+
+### Tested
+
+- The test gate on the release's code: **72 of 72** simulator tests passed, the four new ones among them:
+  `MeteorWatchTest` (63 checks: hourly rates against hand-worked numbers, Orion's box recounted from the star
+  catalogue; 500 Geminids swiped through a phone's view named Geminids 97.4% of the time, and the same swiped backwards
+  asked "Did it fly the other way?" every time they'd have counted; 500 random swipes taken for Geminids only 6.6% of
+  the time; the Quadrantids, the Perseids from London and the eta Aquariids from Sydney 96 to 97.5%; a random night's
+  tally gives back its ZHR within 2 sigma in 194 of 200 nights), `ShowerPictureTest` (a Geminid night drawn: its
+  radiant found 0.83° from where it was put, from the meteors alone, all 36 meteors on their lines; a night of
+  sporadic meteors says it has no clear radiant), `RainbowTest` (75 checks against rainbows drawn by a separate
+  simulator from the physics: water's index from a double bow 1.3331 against 1.333, the bows' sizes to 0.01°, drop
+  sizes, a salt-water bow 1.3450 against 1.345, a fogbow, a moonbow; and plain sky, a halo, a painted bow, reversed
+  colours, a white-out and a camera too near the Sun all refused) and `FamilyTest` (49 checks: an old album read back
+  as the first hunter's with every field the same, two albums kept apart, Both saw it, the week's edges across New Year
+  and the clock change, five weeks of family goals, the Sky Team badge). The six simulated nights were not run: 3.10
+  doesn't change how a night's photo is made.
+- A robot phone (a simulated Pixel 10 Pro XL, on the release's code):
+  - **Meteor Watch** (a new robot, on a Geminid night in Philadelphia): **114 checks, all passed**. Real touches
+    through the Sky Window: the panel's 29 Geminids an hour against the robot's own 28.3 from the IMO's formula;
+    Orion's box drawn and counted (40 stars: magnitude 5.900, worked out the same); Geminid swipes named, their line
+    back to the radiant drawn, cards caught; a lone meteor 39.6° from every radiant counted lone; a swipe into the
+    radiant asked about and not counted until answered; fireballs by the button and by a press within the minute (not
+    150 dp away, not 65 seconds later); Oops; a plain tap isn't a meteor; "ZHR so far 56 ± 25", the robot's 56.7 ±
+    25.4; 25 minutes away asked about, 2 minutes not; the night's card (ZHR 36 ± 15 against the robot's 36.0 ± 14.7,
+    the best 15 minutes, 2 lone, 2 fireballs) saved with no location, and its table's 8 meteors each within 0.024° of
+    where they were drawn. It found one bug, fixed before release: Meteor Watch's tally and words disappeared whenever
+    the Sky Window's own Sky Hunt banner showed (which happens while you hold the phone up to swipe); they now move
+    under it.
+  - **The shower picture** (29 checks), **the Day tab** (86, with the new Rainbow Lab button), **the Sky Window and
+    Sky Hunt** (116, with Family Hunt in), **the Sunset Lab** (66) and **the field trips** (63): all passed.
+  - **Every button on the main screens:** 40 screens, 1,093 taps, nothing broken. **A whole night** (5 minutes): no
+    problems.
+  - Not run: the Moonshot and Jupiter robots (3.10 doesn't touch them).
+- Not on the robot: the Rainbow Lab's and Family Hunt's own screens (their sums are tested, and their buttons are
+  tapped, but no robot has measured a rainbow on the screen or played a family's week yet), the real camera's
+  picture, real meteors, rainbows and swipes, the sounds and the buzz.
+
 ## Version 3.9: sunsets, snowflakes and the size of the Earth
 
 > "Measure what is measurable, and make measurable what is not so."
