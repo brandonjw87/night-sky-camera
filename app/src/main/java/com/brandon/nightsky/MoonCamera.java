@@ -160,6 +160,14 @@ final class MoonCamera {
         boolean watch;
         int lostFrames;
         long lostMs;
+        /**
+         * A plane's crossing (3.11, the Plane Transit Hunter): the crop held still round (planeX, planeY), planeSide
+         * square, and a lost disk doesn't end it before holdMs (wall clock). A frame's wall clock is
+         * (tNs + clockNs) / 1e6 when clockKnown (the sensor stamps the phone's uptime, which clockNs turns into the time).
+         */
+        boolean plane, clockKnown;
+        int planeX, planeY, planeSide;
+        long holdMs, clockNs;
     }
 
     /** A lens fit for the Moon, and how to open it. */
@@ -178,6 +186,12 @@ final class MoonCamera {
 
     /** Frames in a burst, and the stage's frame rate. */
     static final int BURST = 150, FPS = 30;
+    /**
+     * A plane's crossing (3.11): its crop's side over the disk's width (the approach shows), how far the disk may drift
+     * in it before it's moved (a share of the side), and the frames lost after the hold that end it (a second).
+     */
+    static final double PLANE_CROP = 2.5, PLANE_DRIFT = 0.25;
+    static final int PLANE_LOST = 30;
     /**
      * The Earth's glow (3.1): frames after the burst (four seconds), the most they are brightened against it (the glow
      * is a thousandth to a ten-thousandth of the sunlit crescent), and the least worth taking.
@@ -259,6 +273,8 @@ final class MoonCamera {
     double venusR = Double.NaN;
     /** Frames in a row with the bare Sun in them at the shortest exposure (3.7). */
     int bareFrames;
+    /** The sensor stamps its frames with the phone's uptime (3.11: so a frame's wall-clock moment can be told). */
+    boolean realtimeClock;
     /** Frames shot as asked at this step of the Sun's search (3.7). */
     int searchFrames;
     /** The camera stopped itself: the Sun came through unfiltered (3.7). */
@@ -513,6 +529,9 @@ final class MoonCamera {
             focusLens.max = Math.min(focusLens.max, focusLens.calibrated ? 0.4 : 20 * focusLens.fine);
         }
         if (spec.pixelPitchUm > 0 && spec.focalLengthMm > 0) arcsecPerPx = 206264.8 * spec.pixelPitchUm * 1e-3 / spec.focalLengthMm;
+        // (3.11, the Plane Transit Hunter) the frames' clock
+        Integer ts = cc.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+        realtimeClock = ts != null && ts == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
         if (target == SUN || target == SUNSET) {
             // through the filter the Sun is about the full Moon's brightness: from the shortest exposure up, so a
             // missing filter shows at once (and the sensor gets the least of it); the low Sun (3.9) the same way, since
@@ -710,6 +729,65 @@ final class MoonCamera {
     }
 
     /**
+     * A plane's crossing (3.11, the Plane Transit Hunter): {@code n} frames through a crop {@link #PLANE_CROP} times the
+     * disk's width, held still where the disk is now (a plane in front splits or dims the patch the disk is found by;
+     * the finder lines the frames up afterwards), moved only if the disk drifts a quarter of it away; a lost disk ends
+     * it only after {@code holdMs} (wall clock: the last moment the plane may come).
+     */
+    void shootPlane(final int n, final long holdMs) {
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                if (closed || stage != Stage.READY || spot == null) return;
+                burst = new Burst();
+                burst.spec = spec.copy();
+                burst.arcsecPerPx = arcsecPerPx;
+                burst.rExp = rExp;
+                burst.startMs = wallMs();
+                burst.lens = lens != null ? lens.describe() : "";
+                burst.exposure = exposure.toString();
+                burst.exposureNs = exposure.ns;
+                burst.iso = exposure.iso;
+                burst.focus = focus;
+                burst.plane = true;
+                burst.holdMs = holdMs;
+                burst.clockKnown = realtimeClock;
+                burst.clockNs = wallMs() * 1_000_000L - SystemClock.elapsedRealtimeNanos();
+                double r = Double.isNaN(rExp) ? spot.r : rExp;
+                burst.planeSide = 2 * (int) Math.ceil(PLANE_CROP * r);
+                burst.planeX = (int) Math.round(spot.x);
+                burst.planeY = (int) Math.round(spot.y);
+                burstWant = n;
+                stage = Stage.SHOOTING;
+            }
+        });
+    }
+
+    /** A plane's crossing's frame (3.11): through the held crop, the disk found in it or not. */
+    private void planeFrame(ShortBuffer raw, int rowStride, int w, int h, long tNs, long now) {
+        Burst b = burst;
+        if (spot != null && lost == 0 && Math.hypot(spot.x - b.planeX, spot.y - b.planeY) > PLANE_DRIFT * b.planeSide) {
+            b.planeX = (int) Math.round(spot.x);
+            b.planeY = (int) Math.round(spot.y);
+        }
+        int side = b.planeSide;
+        int[] c = MoonFinder.corner(b.planeX, b.planeY, side, w, h);
+        short[] crop = MoonFinder.crop(raw, rowStride, w, h, c[0], c[1], side, side);
+        MoonStack.Frame f = new MoonStack.Frame(crop, side, side, c[0], c[1], tNs);
+        f.upPa = upPa();
+        b.frames.add(f);
+        if (b.frames.size() >= burstWant || lost > PLANE_LOST && wallMs() > b.holdMs) {
+            finishBurst();
+            return;
+        }
+        if (now - lastLiveMs >= 100) {
+            int[] cu = MoonLook.closeUp(crop, side, side, c[0], c[1], spec, Math.max(0.05, spot != null ? spot.level : 0.05));
+            live(now, cu, side / 2, side / 2, w, h, words());
+        }
+    }
+
+    /**
      * The Sunset Lab's watch for the last of the Sun (3.9): every frame from now on is kept, the last {@link #WATCH_KEEP}
      * of them, until the Sun has been lost from view for {@link #WATCH_LOST} frames (it has set) or {@link #stopWatch}.
      */
@@ -855,6 +933,11 @@ final class MoonCamera {
                 int[] cu = MoonLook.closeUp(crop, side, side, c[0], c[1], spec, Math.max(0.05, spot.level));
                 live(now, cu, side / 2, side / 2, w, h, burst.lostFrames > 0 ? "It's gone… watching the last of it" : words());
             }
+            return;
+        }
+        // a plane's crossing (3.11): every frame through the held crop, whether the disk is found or not
+        if (stage == Stage.SHOOTING && burst != null && burst.plane) {
+            planeFrame(raw, rowStride, w, h, tNs, now);
             return;
         }
         if (spot == null || lost >= 5) {

@@ -198,6 +198,10 @@ public final class SkyHuntActivity extends Activity {
                     // 3.10 Meteor Watch: caught by swiping one in a watch
                     w = "Swipe one in a Meteor Watch (Sky tab)";
                     break;
+                case TOURS:
+                    // 3.11 star-hop tours: earned by finishing a tour
+                    w = "Take the tour: Sky tab, Tours";
+                    break;
                 case CONSTELLATIONS:
                     w = c.dir == null ? "" : upWords(s, c.dir, now, p, cat, tz);
                     break;
@@ -510,6 +514,11 @@ public final class SkyHuntActivity extends Activity {
                 else if (c.set == SkyHunt.Set.SUNSET) startActivity(new Intent(SkyHuntActivity.this, SunsetActivity.class));
                 else if (c.set == SkyHunt.Set.SNOW) startActivity(new Intent(SkyHuntActivity.this, SnowActivity.class));
                 else if (c.set == SkyHunt.Set.RAINBOW) startActivity(new Intent(SkyHuntActivity.this, RainbowActivity.class)); // 3.10
+                // the Sun's spin (3.11)
+                else if (c.set == SkyHunt.Set.SPIN) startActivity(new Intent(SkyHuntActivity.this, SunSpinActivity.class));
+                // (3.11, the Plane Transit Hunter; the station's card is the Moonshot's)
+                else if (c.set == SkyHunt.Set.TRANSITS) startActivity(new Intent(SkyHuntActivity.this,
+                        "transit:station".equals(c.id) ? MoonActivity.class : PlaneTransitActivity.class));
                 else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)

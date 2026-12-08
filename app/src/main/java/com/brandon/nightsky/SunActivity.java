@@ -80,6 +80,9 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
     private ScrollView scroll;
     LinearLayout safetyBox, cameraBox, resultBox, warnBox;
     private LinearLayout transitBox, diaryBox;
+    /** The Sun's spin (3.11): its box under the diary, and the last stack's spin frame's file ("" if none). */
+    private LinearLayout spinBox;
+    private volatile String spinFile = "";
     private ProgressBar bar;
     private TextView barText;
     private ZoomImageView photo;
@@ -262,6 +265,11 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         diaryBox = ui.card();
         col.addView(diaryBox, ui.gap(16));
         fillDiary(null);
+
+        // the Sun's spin (3.11): how fast the diary says the Sun turns, and the way in to its screen
+        spinBox = ui.card();
+        col.addView(spinBox, ui.gap(16));
+        SunSpinActivity.box(this, ui, spinBox, prefs.sunDiary());
 
         // the space stations crossing the Sun
         transitBox = ui.card();
@@ -564,6 +572,8 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
                         sp = SunSpots.find(L, r.w, r.h, r.cx, r.cy, r.radius, pl != null ? v : null, r.upPa, rep, t);
                         android.util.Log.i("NightSky", "sunspots: " + sp.words() + String.format(Locale.US, " (turn %.1f, %d matched, noise %.3f)",
                                 sp.turnDeg, sp.matched, sp.noise));
+                        // the Sun's spin (3.11): the day's spin frame (north up, the same size every day) for its movie
+                        spinFile = pl != null ? SunSpinActivity.saveFrame(app, L, r.w, r.h, sp, v, t) : "";
                         post(0.95f, "Finishing the photo");
                         p = SunLook.enlarge(r);
                     }
@@ -705,9 +715,11 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         TimeZone tz = TimeZone.getDefault();
         List<SunDiary.Entry> diary = SunDiary.fromJson(prefs.sunDiary());
         SunDiary.Entry today = SunDiary.of(sp, place != null ? v : null, b.startMs, tz);
+        today.spin = spinFile; // the Sun's spin (3.11)
         SunDiary.add(diary, today);
         prefs.setSunDiary(SunDiary.toJson(diary));
         fillDiary(SunDiary.lines(diary, today, tz));
+        SunSpinActivity.box(this, ui, spinBox, prefs.sunDiary()); // the Sun's spin (3.11)
         save(b, today);
         catches(sp, r.crossing != null && due != null);
         if (live != null) onLive(live);
@@ -819,6 +831,7 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
                 SunSpots.Group big = sp.biggest();
                 if (big != null && big.earths() >= 10) ids.add("day:giant");
                 if (station) ids.add("day:transit");
+                ids.addAll(SunSpinActivity.cards(prefs.sunDiary())); // the Sun's spin (3.11): what the diary's turn earns
                 final List<String> lines = new ArrayList<String>();
                 SkyHunt.Outcome best = null;
                 for (String id : ids) {
@@ -926,6 +939,16 @@ public final class SunActivity extends Activity implements MoonCamera.Listener {
         catchIt = ui.button("", true);
         catchIt.setVisibility(View.GONE);
         transitBox.addView(catchIt, ui.gap(10));
+        // the Plane Transit Hunter (3.11): airliners across the Sun, through the same filter
+        Button planes = ui.button("Planes across the Sun", false);
+        planes.setTag("sun:planetransit");
+        planes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SunActivity.this, PlaneTransitActivity.class).putExtra(PlaneTransitActivity.EXTRA_BODY, "sun"));
+            }
+        });
+        transitBox.addView(planes, ui.gap(8));
         final Locator.Place pl = place;
         new Thread(new Runnable() {
             @Override

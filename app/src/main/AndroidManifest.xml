@@ -135,6 +135,13 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- the Plane Transit Hunter (3.11): an airliner across the Moon or the Sun, predicted, where to stand, shot by itself -->
+        <activity
+            android:name=".PlaneTransitActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the Cloud Collector (3.8): the main camera names the ten kinds of cloud -->
         <activity
             android:name=".CloudActivity"
@@ -173,6 +180,13 @@
         <!-- the Rainbow Lab (3.10): a rainbow found, or made with a hose, measured on the wide camera -->
         <activity
             android:name=".RainbowActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- the Sun's spin (3.11): Galileo's sunspot experiment from the Sunshot's diary (it never opens the camera) -->
+        <activity
+            android:name=".SunSpinActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />

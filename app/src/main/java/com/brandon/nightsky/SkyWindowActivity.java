@@ -686,6 +686,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
         // 3.10 Meteor Watch: its chip, panel and tally over the window, and the swipes on it (all in MeteorWatchUi)
         MeteorWatchUi.attach(this);
+        // 3.11 star-hop tours: the Tours chip after Find, the tour's card over the caption, its hops on the sky (all in TourUi)
+        TourUi.attach(this);
 
         applyRed();
         hideBars();
