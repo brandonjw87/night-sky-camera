@@ -266,6 +266,25 @@ public final class DayActivity extends Activity {
         plane.addView(pr, ui.gap(10));
         col.addView(plane, ui.gap(14));
 
+        // the Plane Transit Hunter (3.11)
+        LinearLayout transit = ui.card();
+        transit.addView(ui.kicker("PLANE TRANSITS", DayUi.SKY));
+        transit.addView(ui.text("A plane across the Moon or the Sun", 21, DayUi.INK, true), ui.gap(4));
+        transit.addView(ui.text("From the planes' own broadcasts the phone works out which one will fly right in front of the Moon (or the Sun, "
+                + "through the solar filter), where to stand and when. Then it counts down, shoots the half-second crossing on the 5x by "
+                + "itself, and names the plane.", 14, DayUi.SUB, false), ui.gap(4));
+        Button tr = ui.button("Open the Plane Transit Hunter", true);
+        tr.setTag("day:planetransit");
+        tr.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DayActivity.this, PlaneTransitActivity.class));
+            }
+        });
+        transit.addView(tr, ui.gap(10));
+        transit.addView(ui.text("The Sun only through a solar filter, and never look at it: watch only the phone.", 13, DayUi.RED, true), ui.gap(8));
+        col.addView(transit, ui.gap(14));
+
         // the Cloud Collector (3.8)
         LinearLayout cloud = ui.card();
         cloud.addView(ui.kicker("CLOUD COLLECTOR", DayUi.SKY));
@@ -691,6 +710,10 @@ public final class DayActivity extends Activity {
         String more = String.format(Locale.US, " Planes: %d of %d. Clouds and the blue: %d of %d. Sunsets and twilight: %d of %d. Snow crystals: %d of %d.",
                 planes, SkyHunt.PLANE_CARDS.length, clouds, SkyHunt.CLOUD_CARDS.length, sunsets, SkyHunt.SUNSET_CARDS.length, snow,
                 SkyHunt.SNOW_CARDS.length);
+        // the Sun's spin (3.11)
+        int spin = 0;
+        for (String[] c : SkyHunt.SPIN_CARDS) if (h.has(c[0])) spin++;
+        more += String.format(Locale.US, " The Sun's spin: %d of %d.", spin, SkyHunt.SPIN_CARDS.length);
         huntLine.setText((got == 0 ? String.format(Locale.US, "%d daytime cards to catch: the Sun and its spots, halos, sundogs, rainbows, Venus at "
                 + "noon, and a space station crossing the Sun (300 points).", SkyHunt.DAYTIME.length)
                 : String.format(Locale.US, "%d of %d daytime cards caught: %s.", got, SkyHunt.DAYTIME.length, names)) + more);

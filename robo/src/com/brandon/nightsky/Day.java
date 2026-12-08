@@ -238,6 +238,8 @@ public class Day {
                 {"day:moonfind", SkyWindowActivity.class.getName()},
                 // the Rainbow Lab (3.10)
                 {"day:rainbowlab", RainbowActivity.class.getName()},
+                // the Plane Transit Hunter (3.11)
+                {"day:planetransit", PlaneTransitActivity.class.getName()},
                 // planets and stars by day (3.11)
                 {"day:daystars5x", DayTargetActivity.class.getName()}};
         for (String[] g : goes) {

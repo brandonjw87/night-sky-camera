@@ -676,6 +676,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         resultBox.setVisibility(View.VISIBLE);
         bringIntoView(resultBox);
         nameCrossing(r, b);
+        // the Plane Transit Hunter (3.11): a station named crossing the Moon is the Sky Hunt's "space station across the Moon"
+        if ("ISS".equals(crossingLabel) || "Tiangong".equals(crossingLabel)) catchStation(p);
         // the crossing just shot is over: the list again without it (no Catch for it on the screen or the watch)
         if (transitShot) showTransits();
         String what = r.crossing != null ? "Your Moon, with " + crossingLabel + " crossing it" : glowPic != null ? "Your Moon, with the Earth's glow"
@@ -811,6 +813,38 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         }
         if (labelLevel == MoonLook.LABELS_NONE) return lead + "Choose Landings or Moon map to see what's where.";
         return lead + "Tap a landing site for its story.";
+    }
+
+    /** The Sky Hunt card "A space station across the Moon" (3.11, the Plane Transit Hunter's set), the photo its snapshot. Off the main thread. */
+    private void catchStation(final MoonLook.Picture p) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Bitmap snap = null;
+                try {
+                    Bitmap full = Bitmap.createBitmap(p.argb, p.w, p.h, Bitmap.Config.ARGB_8888);
+                    snap = Bitmap.createScaledBitmap(full, Hunt.SNAP, Hunt.SNAP, true);
+                    if (snap != full) full.recycle();
+                } catch (RuntimeException | OutOfMemoryError e) {
+                    android.util.Log.w("NightSky", "station snapshot", e);
+                }
+                final com.brandon.nightsky.processing.SkyHunt.Outcome o = Hunt.catchDay(app, "transit:station", snap);
+                if (snap != null) snap.recycle();
+                if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) return;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        HuntSounds.play(MoonActivity.this, com.brandon.nightsky.processing.Chimes.forCatch(o));
+                        StringBuilder sb = new StringBuilder("Sky Hunt: ");
+                        List<String> lines = o.lines();
+                        for (int i = 0; i < lines.size(); i++) sb.append(i == 0 ? "" : " · ").append(lines.get(i));
+                        toast(sb.toString());
+                    }
+                });
+            }
+        }, "moonshot-station").start();
     }
 
     /** What crossed: the station that was due then (from the Transit Hunter's list), else a mystery flyer. */
@@ -1019,6 +1053,16 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         mapIt = button("", false);
         mapIt.setVisibility(View.GONE);
         transitBox.addView(mapIt, gap(8));
+        // the Plane Transit Hunter (3.11): airliners across the Moon, predicted from their radio broadcasts
+        Button planes = button("Planes across the Moon", false);
+        planes.setTag("moon:planetransit");
+        planes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MoonActivity.this, PlaneTransitActivity.class).putExtra(PlaneTransitActivity.EXTRA_BODY, "moon"));
+            }
+        });
+        transitBox.addView(planes, gap(8));
         final Locator.Place pl = place;
         new Thread(new Runnable() {
             @Override
