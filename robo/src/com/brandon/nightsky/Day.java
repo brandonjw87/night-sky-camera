@@ -237,7 +237,9 @@ public class Day {
                 {"day:planesky", SkyWindowActivity.class.getName()}, {"day:cloud", CloudActivity.class.getName()},
                 {"day:moonfind", SkyWindowActivity.class.getName()},
                 // the Rainbow Lab (3.10)
-                {"day:rainbowlab", RainbowActivity.class.getName()}};
+                {"day:rainbowlab", RainbowActivity.class.getName()},
+                // planets and stars by day (3.11)
+                {"day:daystars5x", DayTargetActivity.class.getName()}};
         for (String[] g : goes) {
             View b = d.findViewById(android.R.id.content).findViewWithTag(g[0]);
             if (b == null) {

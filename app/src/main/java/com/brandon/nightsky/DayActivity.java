@@ -62,6 +62,8 @@ public final class DayActivity extends Activity {
     private TextView sunsetLine, sunsetColourLine, snowLine, earthLine;
     /** The Rainbow Lab's line (3.10). */
     private TextView rainbowLine;
+    /** Planets and stars by day's lines, in Venus's card (3.11). */
+    private DayTargetActivity.DayLines dayStars;
     private SunPathView pathView;
     private Button venusFind, venusShoot, moonFind;
     /** The tab bar (for the robots). */
@@ -330,6 +332,7 @@ public final class DayActivity extends Activity {
         vr.addView(venusFind, ui.weight());
         vr.addView(venusShoot, ui.weight());
         venus.addView(vr, ui.gap(10));
+        dayStars = new DayTargetActivity.DayLines(this, ui, venus); // planets and stars by day (3.11)
         col.addView(venus, ui.gap(14));
 
         // Measure the Earth (3.9)
@@ -552,6 +555,7 @@ public final class DayActivity extends Activity {
             earthLine.setText(earthWords(Eratosthenes.advice(place.latDeg, place.lonDeg, now, tz), tz));
         }
         rainbowLine.setText(RainbowActivity.dayWords(this, place, now, tz)); // the Rainbow Lab (3.10)
+        dayStars.fill(this, place); // planets and stars by day (3.11)
         huntWords();
         if (sunshotLine.getText().length() == 0) sunshotWords(SolarReport.kept(this));
     }

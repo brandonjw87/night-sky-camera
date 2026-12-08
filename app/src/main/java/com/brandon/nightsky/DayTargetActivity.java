@@ -75,6 +75,16 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
     /** Looks (chunks) with nothing found before the screen suggests looking either side: the compass may be out. */
     static final int LOOKS_BEFORE_SWEEP = 4;
 
+    /** The target a Sky Hunt card of this set is found with ("day:mars-high": Mars); Jupiter for the rest. */
+    static String targetFor(String cardId) {
+        if (cardId == null) return "jupiter";
+        if (cardId.startsWith("day:mars")) return "mars";
+        if (cardId.equals("day:sirius")) return "sirius";
+        if (cardId.equals("day:saturn")) return "saturn";
+        if (cardId.equals("day:star-noon")) return "vega";
+        return "jupiter";
+    }
+
     private DayUi ui;
     private Prefs prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -939,5 +949,88 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
             float lx = (float) (tx - ax * 40 * d) - tw / 2, ly = (float) (ty - ay * 40 * d) + 5 * d;
             c.drawText(lbl, Math.max(4 * d, Math.min(w - tw - 4 * d, lx)), Math.max(18 * d, Math.min(h - 8 * d, ly)), word);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // on the Day tab
+
+    /**
+     * Planets and stars by day on the Day tab, under Venus in daylight's lines in the same card: today's others the 5x
+     * can find (worked out off the main thread: a day's sky for each), the cards caught, and a button to this screen with
+     * the first one findable now (else the next today, else Jupiter).
+     */
+    static final class DayLines {
+        final TextView line;
+        final Button go;
+        volatile String first = "jupiter";
+        private int asked;
+
+        DayLines(final Activity a, DayUi ui, LinearLayout card) {
+            card.addView(ui.kicker("PLANETS AND STARS BY DAY", DayUi.SKY), ui.gap(14));
+            line = ui.text("", 15, DayUi.INK, false);
+            card.addView(line, ui.gap(6));
+            go = ui.button("Planets and stars on the 5x", true);
+            go.setTag("day:daystars5x");
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    a.startActivity(new Intent(a, DayTargetActivity.class).putExtra(EXTRA_TARGET, first));
+                }
+            });
+            card.addView(go, ui.gap(10));
+        }
+
+        /** Fills the line for {@code p} (null: where isn't known yet). */
+        void fill(final Activity a, final Locator.Place p) {
+            final int n = ++asked;
+            final long now = System.currentTimeMillis();
+            final TimeZone tz = TimeZone.getDefault();
+            final Context app = a.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String[] w;
+                    try {
+                        w = dayWords(app, p, now, tz);
+                    } catch (RuntimeException e) {
+                        return;
+                    }
+                    final String[] words = w;
+                    line.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (n != asked || a.isFinishing()) return;
+                            if (words[1] != null) first = words[1];
+                            line.setText(words[0]);
+                        }
+                    });
+                }
+            }, "daystars").start();
+        }
+    }
+
+    /**
+     * The Day tab's words for planets and stars by day: each of today's (Venus has its own lines; the expert stars are on
+     * this screen) and the cards caught, and the id to open with ({@code [1]}, null: Jupiter).
+     */
+    static String[] dayWords(Context c, Locator.Place p, long now, TimeZone tz) {
+        SkyHunt h = Hunt.load(c);
+        int got = 0;
+        for (String[] k : SkyHunt.DAYSTAR_CARDS) if (h.has(k[0])) got++;
+        String cards = got == 0 ? "None of its " + SkyHunt.DAYSTAR_CARDS.length + " Sky Hunt cards caught yet."
+                : String.format(Locale.US, "%d of its %d Sky Hunt cards caught.", got, SkyHunt.DAYSTAR_CARDS.length);
+        if (p == null) {
+            return new String[]{"Jupiter, Mars, Saturn and Sirius can be found in the blue sky too: the 5x adds pictures up till they show. "
+                    + "Allow location and today's are worked out.\n" + cards, null};
+        }
+        StringBuilder sb = new StringBuilder();
+        String first = null;
+        for (DayGuide.Today d : DayGuide.todays(p.latDeg, p.lonDeg, now, tz, false)) {
+            if (d.target.planet == 1) continue;
+            if (first == null && (d.now.findable || d.next(now) != null)) first = d.target.id;
+            sb.append(DayGuide.todayWords(d, now, tz)).append('\n');
+        }
+        if (sb.length() == 0) sb.append("No other planet or bright star is in today's daylight sky far enough from the Sun.\n");
+        return new String[]{sb + cards, first};
     }
 }
