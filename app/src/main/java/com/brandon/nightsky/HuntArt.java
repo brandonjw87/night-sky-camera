@@ -103,7 +103,7 @@ final class HuntArt {
         }
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(2f, px * 0.025f));
-        p.setColor(caught ? (locked ? 0xFF69F0AE : GOLD) : EDGE);
+        p.setColor(FoilArt.edge(c, caught)); // foils (3.11): the edge in the card's rarity colour (the lock keeps its star)
         RectF in = new RectF(p.getStrokeWidth() / 2, p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2);
         cv.drawRoundRect(in, rr, rr, p);
         if (caught && locked) {
@@ -112,6 +112,7 @@ final class HuntArt {
             p.setColor(0xFF69F0AE);
             cv.drawPath(star(px * 0.86f, px * 0.14f, px * 0.09f, 5), p);
         }
+        FoilArt.gem(cv, c, caught, px, p); // foils (3.11): the rarity gem
         return b;
     }
 

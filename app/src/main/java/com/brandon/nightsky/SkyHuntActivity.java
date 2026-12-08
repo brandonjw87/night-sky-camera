@@ -26,6 +26,7 @@ import android.widget.TextView;
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.SatCatalog;
+import com.brandon.nightsky.processing.Foils;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 
@@ -416,7 +417,8 @@ public final class SkyHuntActivity extends Activity {
         int face = faceSize();
         for (SkyHunt.Set set : SkyHunt.Set.values()) {
             List<SkyHunt.Card> cards = deck.of(set);
-            col.addView(text(String.format(Locale.US, "%s · %d of %d", set.title, hunt.count(deck, set), cards.size()), 18, GOLD, true), gap(18));
+            col.addView(text(String.format(Locale.US, "%s · %d of %d", set.title, hunt.count(deck, set), cards.size())
+                    + Foils.setWords(hunt, deck, set), 18, GOLD, true), gap(18)); // foils (3.11): " · ✦ 2"
             LinearLayout crow = null;
             for (int i = 0; i < cards.size(); i++) {
                 if (i % PER_ROW == 0) {
@@ -486,12 +488,14 @@ public final class SkyHuntActivity extends Activity {
             if (k == null) faces.put(silhouetteKey(c), b);
         }
         iv.setImageBitmap(b);
+        FoilArt.sheen(iv, k); // foils (3.11): a foil shimmers
         l.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView n = text(SkyWindowActivity.cap(c.name), 12, k != null ? WHITE : GREY, k != null);
         n.setMaxLines(2);
         l.addView(n, gap(3));
         String w;
-        if (k != null) w = "Caught " + new SimpleDateFormat("d MMM", Locale.US).format(new Date(k.firstMs)) + (k.locked ? " ★" : "");
+        if (k != null) w = "Caught " + new SimpleDateFormat("d MMM", Locale.US).format(new Date(k.firstMs)) + (k.locked ? " ★" : "")
+                + (Foils.isFoil(k) ? " ✦" : ""); // foils (3.11)
         else w = hints.containsKey(c.id) ? hints.get(c.id) : "";
         if (k == null && hunt.missionOpen(c.id)) w = "Tonight's mission! " + w;
         TextView sub = text(w, 11, k != null ? GREEN : hunt.missionOpen(c.id) ? GOLD : DIM, false);
@@ -549,7 +553,7 @@ public final class SkyHuntActivity extends Activity {
         int side = Math.min(getResources().getDisplayMetrics().widthPixels - dp(80), dp(300));
         ImageView iv = new ImageView(this);
         iv.setImageBitmap(HuntArt.card(c, true, k.locked, Hunt.snap(this, k, Hunt.SNAP), side, south));
-        box.addView(iv, new LinearLayout.LayoutParams(side, side));
+        box.addView(FoilArt.inCard(this, iv, k), new LinearLayout.LayoutParams(side, side)); // foils (3.11): the sheen moves as the phone tilts
         box.addView(text(SkyWindowActivity.cap(c.title()), 22, GOLD, true), gap(10));
         if (!c.about.isEmpty() && c.set != SkyHunt.Set.CONSTELLATIONS && c.set != SkyHunt.Set.SOLAR) {
             box.addView(text(SkyWindowActivity.cap(c.about), 15, WHITE, false), gap(4));
@@ -557,6 +561,7 @@ public final class SkyHuntActivity extends Activity {
         String when = new SimpleDateFormat("d MMMM yyyy, h:mm a", Locale.US).format(new Date(k.firstMs));
         box.addView(text(String.format(Locale.US, "Caught %s%s · %d points%s", when, k.times > 1 ? " · seen " + k.times + " times" : "", k.points,
                 k.locked ? "\n★ Checked by the stars: the camera had locked onto them" : ""), 14, GREY, false), gap(8));
+        box.addView(text(Foils.cardWords(c, k), 14, Foils.tier(c).colour, false), gap(6)); // foils (3.11): its rarity, its foil
         LinearLayout br = new LinearLayout(this);
         br.setOrientation(LinearLayout.HORIZONTAL);
         if (!findName(c).isEmpty()) {
