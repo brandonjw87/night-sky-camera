@@ -74,6 +74,8 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
     private static final int REQ_CAMERA = 43;
     /** Looks (chunks) with nothing found before the screen suggests looking either side: the compass may be out. */
     static final int LOOKS_BEFORE_SWEEP = 4;
+    /** The gyro's turns asked for every 5 ms (microseconds): 200 a second, Android's most without a special permission. */
+    static final int GYRO_US = 5000;
 
     /** The target a Sky Hunt card of this set is found with ("day:mars-high": Mars); Jupiter for the rest. */
     static String targetFor(String cardId) {
@@ -418,10 +420,11 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
         if (rv != null) sensors.registerListener(this, rv, SensorManager.SENSOR_DELAY_GAME);
         Sensor gv = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) : null;
         if (gv != null) {
-            // the gyro's turns, as fast as they come, on a thread of their own (the stack needs each frame's to a fraction of a pixel)
+            // the gyro's turns on a thread of their own (the stack needs each frame's to a fraction of a pixel), 200 a second:
+            // the most an app gets without asking for more, and faster than that, a debug build is refused with an exception
             gyroThread = new HandlerThread("daystar-gyro");
             gyroThread.start();
-            sensors.registerListener(gyro, gv, SensorManager.SENSOR_DELAY_FASTEST, new Handler(gyroThread.getLooper()));
+            sensors.registerListener(gyro, gv, GYRO_US, new Handler(gyroThread.getLooper()));
         }
         updateLock();
         if (!stopped) startWithPermission();
