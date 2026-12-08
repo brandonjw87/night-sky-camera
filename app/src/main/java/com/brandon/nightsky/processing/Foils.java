@@ -377,7 +377,7 @@ public final class Foils {
      */
     public static void watchStations(List<SatCatalog.Sat> sats, double latDeg, double lonDeg, double hKm, long utcMs) {
         List<long[]> out = new ArrayList<long[]>();
-        if (sats != null) {
+        if (sats != null) try {
             SatSky.Site site = null;
             SatSky.Look a = new SatSky.Look();
             for (SatCatalog.Sat s : sats) {
@@ -387,6 +387,9 @@ public final class Foils {
                 int k = SkyWindow.shadowIn(s, latDeg, lonDeg, hKm, utcMs, FADE_S);
                 if (k > 0) out.add(new long[]{s.norad, utcMs + k * 1000L, utcMs});
             }
+        } catch (RuntimeException e) {
+            // an orbit it can't work out: no fading foil, and the window carries on
+            out.clear();
         }
         fades = out.toArray(new long[0][]);
     }
@@ -414,7 +417,12 @@ public final class Foils {
 
     /** The Sky Window, each time it places the sky (now, not in time travel): what makes a catch a foil now. Null: nothing. */
     public static void watch(SkyWindow.Sky s) {
-        current = s == null ? null : rare(s, s.utcMs);
+        try {
+            current = s == null ? null : rare(s, s.utcMs);
+        } catch (RuntimeException e) {
+            // a sky it can't read: no foils, and the window carries on
+            current = null;
+        }
     }
 
     /** The foil the sky makes of card {@code id} at {@code utcMs}, whoever has it (null: none, or the sky isn't known then). */

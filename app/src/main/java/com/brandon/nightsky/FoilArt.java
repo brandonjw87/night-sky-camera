@@ -140,18 +140,28 @@ final class FoilArt {
         private static final int[] BANDS = {0x00FF4081, 0x50FF4081, 0x50FFEB3B, 0x5069F0AE, 0x5040C4FF, 0x50B388FF, 0x00B388FF};
         private static final float[][] SPARKS = {{0.78f, 0.24f, 0.07f}, {0.28f, 0.7f, 0.05f}, {0.7f, 0.8f, 0.04f}};
         private int alpha = 255;
+        private Shader bands;
+        private final Rect bandsFor = new Rect();
+        private float bandsShift = Float.NaN;
+        private final RectF box = new RectF();
 
         @Override
         public void draw(Canvas cv) {
             Rect b = getBounds();
             float w = b.width(), h = b.height();
             if (w <= 0 || h <= 0) return;
-            float off = (shift - 0.5f) * w * 1.6f;
+            if (bands == null || !b.equals(bandsFor) || shift != bandsShift) {
+                float off = (shift - 0.5f) * w * 1.6f;
+                bands = new LinearGradient(b.left + off, b.top, b.left + off + w * 0.9f, b.top + h * 0.9f, BANDS, null, Shader.TileMode.MIRROR);
+                bandsFor.set(b);
+                bandsShift = shift;
+            }
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(b.left + off, b.top, b.left + off + w * 0.9f, b.top + h * 0.9f, BANDS, null, Shader.TileMode.MIRROR));
+            p.setShader(bands);
             p.setAlpha(alpha);
             float rr = w * 0.08f;
-            cv.drawRoundRect(new RectF(b), rr, rr, p);
+            box.set(b);
+            cv.drawRoundRect(box, rr, rr, p);
             p.setShader(null);
             for (int i = 0; i < SPARKS.length; i++) {
                 float[] s = SPARKS[i];
