@@ -95,10 +95,13 @@ final class TourUi {
     LinearLayout box, list, buttons;
     TextView title, got, words, hint;
     OnBackInvokedCallback backCb;
-    final Hops hops = new Hops();
+    // (3.11 robot fix) made in the constructor once a is set: as a field initialiser it ran first, with a still null,
+    // and the Sky Window crashed as it opened
+    final Hops hops;
 
     private TourUi(SkyWindowActivity a) {
         this.a = a;
+        hops = new Hops();
         prefs = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         voiceOn = prefs.getBoolean("voice", true);
     }
