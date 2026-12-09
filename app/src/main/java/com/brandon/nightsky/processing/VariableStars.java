@@ -281,6 +281,23 @@ public final class VariableStars {
         return out;
     }
 
+    /** Short frames a session may take while Algol's eclipse is on (each is a whole raw frame on the disk until it's developed). */
+    public static final int ECLIPSE_BRACKETS = 60;
+
+    /**
+     * The most short frames a session starting now should take: {@code usual}, or {@link #ECLIPSE_BRACKETS} when it
+     * falls in the 3 hours round one of Algol's eclipses with Algol up, so the light curve has points enough to time
+     * the minimum (the bottom of the dip is round: its time comes from many points on its sides).
+     */
+    public static int bracketCap(long nowMs, double latDeg, double lonDeg, int usual) {
+        if (Double.isNaN(latDeg) || Double.isNaN(lonDeg)) return usual;
+        long m = minimumNear(nowMs);
+        if (nowMs < m - (WINDOW_MIN + 15) * 60_000L || nowMs > m + WINDOW_MIN * 60_000L) return usual;
+        double[] e = new double[3];
+        Rot.apply(Astro.j2000ToEnu(Astro.jdUtc(m), latDeg * Astro.DEG, lonDeg * Astro.DEG), ALGOL.dir[0], ALGOL.dir[1], ALGOL.dir[2], e);
+        return Astro.altitude(e) / Astro.DEG >= WINDOW_ALT ? Math.max(usual, ECLIPSE_BRACKETS) : usual;
+    }
+
     private static NightPlan.Item item(long from, long to, long giveUp) {
         NightPlan.Item it = new NightPlan.Item();
         it.trails = false;
@@ -1208,6 +1225,45 @@ public final class VariableStars {
         w.fit = LightCurve.minimum(w.times(), w.values(), w.usedFlags(), w.predictedMs > 0 ? w.predictedMs : mid);
         w.v = median(w);
         w.line = algolWords(w, TimeZone.getDefault());
+    }
+
+    /**
+     * Algol through a whole night: the points of every session that watched the same eclipse (the plan's two, one after
+     * the other) put together, and the light curve fitted on them all; null when none of them watched one. The first
+     * session's eclipse decides which.
+     */
+    public static Watch algolNight(List<Session> sessions) {
+        Watch out = null;
+        for (Session s : sessions) {
+            Watch w = s == null ? null : s.get(ALGOL);
+            if (w == null || w.points.isEmpty() || w.predictedMs == 0) continue;
+            if (out == null) {
+                out = new Watch();
+                out.star = ALGOL;
+                out.predictedMs = w.predictedMs;
+                out.colourTerm = w.colourTerm;
+                out.compNames = w.compNames;
+            } else if (Math.abs(w.predictedMs - out.predictedMs) > 2 * 60_000L) {
+                continue;
+            }
+            out.points.addAll(w.points);
+            out.used += w.used;
+            out.cloudy += w.cloudy;
+            out.comps = Math.max(out.comps, w.comps);
+        }
+        if (out == null) return null;
+        Collections.sort(out.points, new Comparator<Point>() {
+            @Override
+            public int compare(Point a, Point b) {
+                return Long.compare(a.ms, b.ms);
+            }
+        });
+        long predicted = out.predictedMs;
+        algol(out, null);
+        out.predictedMs = predicted;
+        out.fit = LightCurve.minimum(out.times(), out.values(), out.usedFlags(), predicted);
+        out.line = algolWords(out, TimeZone.getDefault());
+        return out;
     }
 
     static void betelgeuse(Watch w) {

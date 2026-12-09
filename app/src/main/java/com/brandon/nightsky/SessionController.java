@@ -598,6 +598,8 @@ final class SessionController {
     /** Bright-star brackets: their exposure (0: none this session), in flight, taken, failed, and long frames sent. */
     private long bracketNs;
     private int bracketEvery = StarBrackets.EVERY;
+    /** 3.11 Demon Star: short frames this session may take (more while Algol's eclipse is on). */
+    private int bracketCap = StarBrackets.MAX_FRAMES;
     private int bracketsInFlight, bracketsTaken, bracketsFailed, longSent;
     private long stalledMs;
     /** Times the camera was opened again after an error as it opened (once: such errors often pass). */
@@ -4381,7 +4383,10 @@ final class SessionController {
         p.setProperty("scheduled", Boolean.toString(settings.scheduled));
         bracketNs = settings.brackets && !settings.trails ? StarBrackets.shortNs(plan.frameExpNs) : 0;
         // spread over the whole session, no more than develop uses (each is a whole raw frame on the disk)
-        bracketEvery = Math.max(StarBrackets.EVERY, (plan.frames + StarBrackets.MAX_FRAMES - 1) / StarBrackets.MAX_FRAMES);
+        // 3.11 Demon Star: while Algol's eclipse is on, more of them for its light curve
+        bracketCap = place == null ? StarBrackets.MAX_FRAMES
+                : com.brandon.nightsky.processing.VariableStars.bracketCap(System.currentTimeMillis(), place.latDeg, place.lonDeg, StarBrackets.MAX_FRAMES);
+        bracketEvery = Math.max(StarBrackets.EVERY, (plan.frames + bracketCap - 1) / bracketCap);
         p.setProperty("brackets", Long.toString(bracketNs));
         p.setProperty("earth", Boolean.toString(settings.earth && !settings.trails));
         p.setProperty("timelapse", Boolean.toString(settings.timelapse && !settings.trails && !settings.earth));
@@ -4444,7 +4449,7 @@ final class SessionController {
         if (bracketNs <= 0 || up == null || bracketsFailed >= 3) return false;
         int wanted = longSent / bracketEvery;
         return longSent > 0 && longSent % bracketEvery == 0 && bracketsTaken + bracketsInFlight + bracketsFailed < wanted
-                && bracketsTaken + bracketsInFlight < StarBrackets.MAX_FRAMES && framesDone + inFlight - bracketsInFlight < plan.frames;
+                && bracketsTaken + bracketsInFlight < bracketCap && framesDone + inFlight - bracketsInFlight < plan.frames;
     }
 
     /** A bright-star bracket is in (or lost): stored for developing, never counted as a frame of the stack. */

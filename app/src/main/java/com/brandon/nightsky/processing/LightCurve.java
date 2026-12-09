@@ -22,6 +22,11 @@ public final class LightCurve {
     public static final double BIN_MIN = 8;
     /** The faintest moment is looked for this far either side of the first guess (minutes). */
     static final double SEARCH_MIN = 50;
+    /**
+     * The two sides of the dip are compared this far out (minutes), as far as the frames reach: the bottom is round, so
+     * the time comes mostly from the steeper sides further out.
+     */
+    static final double REACH_MIN = 100;
     /** The bottom of the dip, fitted for how faint it got: this far either side of the minimum (minutes). */
     static final double BOTTOM_MIN = 45;
     /** Fewest frames, either side of the minimum, for a fit to be trusted. */
@@ -123,7 +128,7 @@ public final class LightCurve {
         // a first guess: the faintest of a running median (single frames are noisy)
         double first = faintest(t, m);
         // Kwee and van Woerden's symmetry search about it
-        double[] kw = kwee(t, m, first, SEARCH_MIN);
+        double[] kw = kwee(t, m, first, SEARCH_MIN, REACH_MIN);
         if (kw == null) {
             f.why = "the frames don't reach far enough on both sides of the faintest moment";
             return f;
@@ -182,7 +187,7 @@ public final class LightCurve {
      * sqrt((4AC - B^2) / (4A^2 (Z - 1))), Z the independent pairs (a quarter of the frames used). {time, sigma}
      * (minutes), or null when the frames don't reach both sides.
      */
-    static double[] kwee(double[] t, double[] m, double guess, double reach) {
+    static double[] kwee(double[] t, double[] m, double guess, double search, double reach) {
         int n = t.length;
         double lo = t[0], hi = t[n - 1];
         // the step of the comparison grid: about the frames' own spacing
@@ -192,7 +197,7 @@ public final class LightCurve {
         double dt = Math.max(0.5, Math.min(6, gaps[(n - 1) / 2]));
         // S on a fine scan of trial times about the guess
         int steps = 161;
-        double span = 0.8 * reach;
+        double span = 0.8 * search;
         double[] ts = new double[steps], ss = new double[steps];
         int[] used = new int[steps];
         int ok = 0;

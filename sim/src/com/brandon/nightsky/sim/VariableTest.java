@@ -379,6 +379,11 @@ public final class VariableTest {
 
     /** The shots of a session: frame f at times[f], each pointing as the sky turned, with small errors in where they're thought to point. */
     static List<VariableStars.Shot> shots(Sky sky, long[] times, double exp, int ref, Random r, double[] solutionOut) {
+        return shots(sky, times, exp, ref, r, solutionOut, 0);
+    }
+
+    /** The same, frame f numbered first + f. */
+    static List<VariableStars.Shot> shots(Sky sky, long[] times, double exp, int ref, Random r, double[] solutionOut, int first) {
         double[] cRef = sky.camera(times[ref]);
         double[] solTrue = Rot.transpose(cRef);
         // the plate solution's own small error: about 0.8 px
@@ -388,7 +393,7 @@ public final class VariableTest {
         List<VariableStars.Shot> out = new ArrayList<VariableStars.Shot>();
         for (int f = 0; f < times.length; f++) {
             VariableStars.Shot s = new VariableStars.Shot();
-            s.index = f;
+            s.index = first + f;
             s.isShort = true;
             s.utcMs = times[f];
             s.exposure = exp;
@@ -447,7 +452,7 @@ public final class VariableTest {
     // Algol's eclipse
 
     static void algolSession(BrightStars cat, File work) throws Exception {
-        System.out.println("== A 3-hour session through Algol's eclipse");
+        System.out.println("== Algol's eclipse through the plan's 3 hours");
         // the best placed eclipse of the winter: Algol nearest the zenith at the minimum, in a dark sky
         VariableStars.Dimming best = null;
         long t = ny(2026, 12, 1, 12, 0);
@@ -478,16 +483,32 @@ public final class VariableTest {
         };
         a.cat = algol;
         sky.sources.add(a);
-        // a short frame every 4 minutes for 3 hours, from 95 minutes before the predicted minimum
-        int n = 46;
+        // the plan's sessions, each taking a short frame after every few long ones (8.8 s each) as the phone does, with
+        // more of them while the eclipse is on
+        check("a session in the eclipse takes more short frames", VariableStars.bracketCap(predicted - 60 * 60_000L, LAT, LON, 24)
+                == VariableStars.ECLIPSE_BRACKETS && VariableStars.bracketCap(predicted - 12 * 3600_000L, LAT, LON, 24) == 24, "");
+        List<NightPlan.Item> plan = VariableStars.plan(best, best.fromMs - 3600_000L);
+        List<Long> all = new ArrayList<Long>();
+        List<Integer> starts = new ArrayList<Integer>();
+        Random r = new Random(5);
+        for (NightPlan.Item it : plan) {
+            int cap = VariableStars.bracketCap(it.clockMs, LAT, LON, 24);
+            int longs = (int) ((it.endMs - it.clockMs) / 9100L), every = Math.max(4, (longs + cap - 1) / cap);
+            starts.add(all.size());
+            for (int k = every; k <= longs && all.size() - starts.get(starts.size() - 1) < cap; k += every) {
+                all.add(it.clockMs + k * 9100L + Math.round(r.nextGaussian() * 400));
+            }
+        }
+        starts.add(all.size());
+        int n = all.size();
         final long[] times = new long[n];
         double exp = 0.55;
         final double[] seeing = new double[n];
-        Random r = new Random(5);
         for (int f = 0; f < n; f++) {
-            times[f] = predicted - 95 * 60_000L + f * 4 * 60_000L + Math.round(r.nextGaussian() * 5000);
-            seeing[f] = 1.1 + 0.15 * Math.sin(f / 5.0) + 0.05 * r.nextGaussian();
+            times[f] = all.get(f);
+            seeing[f] = 1.1 + 0.15 * Math.sin(f / 9.0) + 0.05 * r.nextGaussian();
         }
+        System.out.println(String.format(Locale.US, "  %d sessions, %d short frames, from %s to %s", plan.size(), n, when(times[0]), when(times[n - 1])));
         // the cloud: thick across the picture for about 12 minutes after the minimum, and a cloud's edge across one side an hour before it
         final Set<Integer> cloudy = new HashSet<Integer>();
         final int patchy;
@@ -507,12 +528,20 @@ public final class VariableTest {
                 return 1;
             }
         };
-        double[] sol = new double[9];
-        List<VariableStars.Shot> shots = shots(sky, times, exp, n / 2, new Random(17), sol);
+        // each session measured by itself (its own plate solution), then the night's curve from both
         long t0 = System.currentTimeMillis();
-        VariableStars.Session s = VariableStars.measure(setup(sky, sol), shots, reader(sky, exp, seeing), null);
+        List<VariableStars.Session> sessions = new ArrayList<VariableStars.Session>();
+        Random rs = new Random(17);
+        for (int k = 0; k + 1 < starts.size(); k++) {
+            int a0 = starts.get(k), a1 = starts.get(k + 1);
+            if (a1 <= a0) continue;
+            double[] sol = new double[9];
+            List<VariableStars.Shot> shots = shots(sky, java.util.Arrays.copyOfRange(times, a0, a1), exp, (a1 - a0) / 2, rs, sol, a0);
+            sessions.add(VariableStars.measure(setup(sky, sol), shots, reader(sky, exp, seeing), null));
+        }
         System.out.println(String.format(Locale.US, "  measured %d frames in %.1f s", n, (System.currentTimeMillis() - t0) / 1000.0));
-        VariableStars.Watch w = s.get(VariableStars.ALGOL);
+        VariableStars.Session s = sessions.get(0);
+        VariableStars.Watch w = VariableStars.algolNight(sessions);
         check("Algol measured", w != null && w.used > 0, w == null ? "not in the picture" : w.used + " frames used, " + w.comps
                 + " comparison stars (" + w.compNames + ")");
         if (w == null) return;
@@ -571,10 +600,17 @@ public final class VariableTest {
             }
         }
         // the session's file, written and read back
+        VariableStars.Watch w0 = s.get(VariableStars.ALGOL);
         VariableStars.Session back = VariableStars.fromJson(VariableStars.toJson(s));
         VariableStars.Watch wb = back.get(VariableStars.ALGOL);
-        check("the session's file keeps the curve and the fit", wb != null && wb.points.size() == w.points.size() && wb.fit != null
-                && wb.fit.minMs == f.minMs && Math.abs(wb.fit.vMin - f.vMin) < 1e-3, wb == null ? "lost" : wb.points.size() + " points");
+        check("the session's file keeps the curve and the fit", wb != null && w0 != null && wb.points.size() == w0.points.size()
+                && (w0.fit == null) == (wb.fit == null) && (w0.fit == null || wb.fit.minMs == w0.fit.minMs), wb == null ? "lost" : wb.points.size() + " points");
+        // and the night put together again from the files
+        List<VariableStars.Session> read = new ArrayList<VariableStars.Session>();
+        for (VariableStars.Session x : sessions) read.add(VariableStars.fromJson(VariableStars.toJson(x)));
+        VariableStars.Watch wn = VariableStars.algolNight(read);
+        check("the night's curve from the sessions' files", wn != null && wn.fit != null && wn.fit.ok && Math.abs(wn.fit.minMs - f.minMs) < 60_000L,
+                wn == null || wn.fit == null ? "none" : when(wn.fit.minMs));
     }
 
     // ------------------------------------------------------------------------------------------------
