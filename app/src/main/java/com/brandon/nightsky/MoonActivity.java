@@ -830,7 +830,7 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
                     android.util.Log.w("NightSky", "station snapshot", e);
                 }
                 final com.brandon.nightsky.processing.SkyHunt.Outcome o = Hunt.catchDay(app, "transit:station", snap);
-                BothSaw.afterCatch(MoonActivity.this, o, snap, true); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
+                BothSaw.afterCatch(MoonActivity.this, o, snap, true); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (snap != null) snap.recycle();
                 if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) return;
                 main.post(new Runnable() {

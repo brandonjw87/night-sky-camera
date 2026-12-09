@@ -576,7 +576,7 @@ public final class SkyHunt {
     }
 
     /**
-     * The day sets (3.12, the two tabs agree): the cards the Day tab's tools catch, not the Sky Window. The Day tab's Sky
+     * The day sets (3.11, the two tabs agree): the cards the Day tab's tools catch, not the Sky Window. The Day tab's Sky
      * Hunt card and the Hunt tab's How to play both count from this one list ({@link DayHunt}), so a new day set goes
      * here and both count it.
      */

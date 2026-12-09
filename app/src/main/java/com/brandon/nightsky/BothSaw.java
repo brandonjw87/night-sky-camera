@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Family Hunt's "Both saw it" off the Sky tab (3.12). With two hunters or more, a catch made on a Day tab screen (or any
+ * Family Hunt's "Both saw it" off the Sky tab (3.11). With two hunters or more, a catch made on a Day tab screen (or any
  * screen that catches through {@link Hunt#catchDay}) is offered the way the Sky tab's banner offers its catches: a card
  * floating near the bottom of the screen for 8 seconds, "For Sam: A sundog", "Both saw it? ✓ Dad", and a tap gives Dad
  * the same card in his own album at his own points, with the snapshot of the moment ({@link Hunters#bothSaw}; a foil

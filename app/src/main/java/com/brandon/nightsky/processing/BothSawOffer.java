@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Family Hunt's "Both saw it" off the Sky tab (3.12). The Day tab's tools (and the Moonshot and the meteor shower's
+ * Family Hunt's "Both saw it" off the Sky tab (3.11). The Day tab's tools (and the Moonshot and the meteor shower's
  * picture) catch through {@code Hunt.catchDay}, often a few cards at once: a Sunshot gives the Sun, its spots and a giant
  * group, a plane its kind and its height. So what's on offer to the other hunters is every catch the hunter made in the
  * last {@link Family#BOTH_MS} (8 seconds after the last one), each with its own moment. A ✓ gives that hunter all of

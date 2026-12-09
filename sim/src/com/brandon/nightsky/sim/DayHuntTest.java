@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * The Day tab and the Hunt tab working together (3.12), off the phone. The day sets: every set is either a day set or
+ * The Day tab and the Hunt tab working together (3.11), off the phone. The day sets: every set is either a day set or
  * the Sky Window's, each day set's list is the deck's set card for card, and the Day tab's total is the deck's day
  * cards counted one by one, the number the Hunt tab's How to play says too; the Day tab's card counts every day set (the
  * Rainbow Lab's, the transits' and the day stars' among them). Each day card still out there has the tool that catches

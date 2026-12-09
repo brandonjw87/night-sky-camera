@@ -494,7 +494,7 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
             @Override
             public void run() {
                 final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic);
-                BothSaw.afterCatch(SnowActivity.this, o, pic); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
+                BothSaw.afterCatch(SnowActivity.this, o, pic); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (pic != null) pic.recycle();
                 main.post(new Runnable() {
                     @Override

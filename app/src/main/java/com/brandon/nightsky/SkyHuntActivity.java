@@ -80,7 +80,7 @@ public final class SkyHuntActivity extends Activity {
     boolean south;
     TextView rankText, pointsText, countText;
     boolean filled;
-    /** By day, from when tonight's missions can be done ("" after dark): the two tabs agree (3.12). */
+    /** By day, from when tonight's missions can be done ("" after dark): the two tabs agree (3.11). */
     String missionsLater = "";
 
     @Override
@@ -149,7 +149,7 @@ public final class SkyHuntActivity extends Activity {
                 }
                 if (d != null && Hunt.tonight(ctx, h, p, passes, now)) Hunt.save(ctx, h);
                 final Map<String, String> hs = d != null ? hints(ctx, d, h, p, passes, now) : new HashMap<String, String>();
-                // the two tabs agree (3.12): by day, from when tonight's missions can be done
+                // the two tabs agree (3.11): by day, from when tonight's missions can be done
                 final String later = p != null ? DayHunt.missionsWords(h.night, now, p.latDeg, p.lonDeg, TimeZone.getDefault()) : "";
                 final boolean sth = p != null && p.latDeg < 0;
                 final Map<String, Bitmap> fs = d != null ? faces(ctx, d, h, faceSize(), sth) : new HashMap<String, Bitmap>();
@@ -351,7 +351,7 @@ public final class SkyHuntActivity extends Activity {
         if (hunt.missions.isEmpty()) {
             ms.addView(text("Allow location in the Sky Window, and tonight's three missions show here.", 14, GREY, false), gap(4));
         }
-        // the two tabs agree (3.12): by day, when they can be done, and no Find into a daylit Sky tab
+        // the two tabs agree (3.11): by day, when they can be done, and no Find into a daylit Sky tab
         final boolean later = !missionsLater.isEmpty() && !hunt.missions.isEmpty();
         if (later) ms.addView(text(missionsLater, 14, WHITE, false), gap(4));
         for (final SkyHunt.Mission m : hunt.missions) {
@@ -390,7 +390,7 @@ public final class SkyHuntActivity extends Activity {
                 + "points, and double when the stars check the catch (after dark, once the labels lock onto the stars); a card caught "
                 + "without the lock earns the rest when caught again with it. The Moon counts again in each new phase. Nothing below the "
                 + "horizon or in time travel can be caught. Never point the Sky Window at the Sun. "
-                + DayHunt.byDayWords(), 13, DIM, false), gap(10)); // the two tabs agree (3.12): what's true by day now, counted
+                + DayHunt.byDayWords(), 13, DIM, false), gap(10)); // the two tabs agree (3.11): what's true by day now, counted
 
         // the badges
         LinearLayout bs = card();
@@ -518,7 +518,7 @@ public final class SkyHuntActivity extends Activity {
         l.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent tool = k == null ? dayTool(SkyHuntActivity.this, c) : null; // the two tabs agree (3.12): a day card's own tool
+                Intent tool = k == null ? dayTool(SkyHuntActivity.this, c) : null; // the two tabs agree (3.11): a day card's own tool
                 if (k != null) showCaught(c, k);
                 else if (tool != null) startActivity(tool);
                 else if (c.set == SkyHunt.Set.VARIABLES) startActivity(new Intent(SkyHuntActivity.this, DemonStarActivity.class)); // the Demon Star (3.11)
@@ -533,7 +533,7 @@ public final class SkyHuntActivity extends Activity {
     }
 
     /**
-     * The two tabs agree (3.12): the screen that catches a day card still out there ({@link DayHunt#tool}: the daytime
+     * The two tabs agree (3.11): the screen that catches a day card still out there ({@link DayHunt#tool}: the daytime
      * sky's open the Sunshot, the Halo Hunter or Venus, as a cloud opens the Cloud Collector), or null for the Sky Window's.
      */
     static Intent dayTool(Context ctx, SkyHunt.Card c) {
