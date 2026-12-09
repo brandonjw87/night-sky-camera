@@ -31,8 +31,13 @@
 #   robo/run.sh Transit              the Plane Transit Hunter (3.11): two airliners due across the Moon from saved answers, the
 #                                    list, the chosen one's card, map and walk, the countdown, a burst with the plane in it
 #                                    found, named, its GIF and strobe saved, the cards; the Sun's rules first; the Sunshot's button
-#   robo/run.sh Tours                star-hop tours (3.11) on the Sky Window: the chip, the list's times, Orion's signposts end
-#                                    to end (ring, buzz, words, hops), Skip, End, Find and the card aside, the cards, a Geminid
+#   robo/run.sh Rainbow              the Rainbow Lab (3.10) on sim/RainbowSim's frames: the cross and the rings, the Sun guard,
+#                                    a double bow, a fogbow (with Both saw it), a hose's stripes measured, saved and caught; Back
+#   robo/run.sh Spin                 the Sun's spin (3.11): an empty diary, one from before 3.11, a fortnight of sim/SpinTest's
+#                                    Sunshots against what was drawn, the movie (flip book and MP4), the cards, no camera
+#   robo/run.sh Tours [swipe]        star-hop tours (3.11) on the Sky Window: the chip, the list's times, Orion's signposts end
+#                                    to end (ring, buzz, words, hops), Skip, End, Find and the card aside, the cards and their
+#                                    banners; swipe: a Geminid swiped mid-tour too (slow: each red frame long after the touch)
 #   robo/run.sh Family               Family Hunt (3.10): the hunters on the Hunt tab, the Sky tab's whose-turn chip and "Both
 #                                    saw it?", This week, the goal met, the week turning, Sky Team, the 3.9 album kept
 #
