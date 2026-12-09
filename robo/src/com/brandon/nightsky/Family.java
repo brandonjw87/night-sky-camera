@@ -394,7 +394,7 @@ public class Family {
         SkyHunt.Outcome o = catchStar("Betelgeuse");
         SkyHunt.Card bet = deck.get("star:Betelgeuse");
         int pb = bet.points * 2;
-        check("Dad's catch: Betelgeuse, new, checked by the stars (" + pb + " points)", o != null && o.card == bet && o.fresh && o.locked && o.points == pb
+        check("Dad's catch: Betelgeuse, new, checked by the stars (" + pb + " points)", o != null && o.card != null && o.card.id.equals(bet.id) && o.fresh && o.locked && o.points == pb
                 && Meteors.text(a.bannerTitle).equals("New card: Betelgeuse  +" + pb) && a.banner.isShown(), o == null ? "none" : Meteors.text(a.bannerTitle));
         total[1] += pb;
         tally(W1, 1, pb, 1);
@@ -455,7 +455,7 @@ public class Family {
             tally(W1, id, 100, 0);
         }
         String lines = Meteors.text(a.bannerLines);
-        check("Sam's catch, the 10th of the week: the family goal met, on its banner", o != null && o.card == ald && o.points == pa
+        check("Sam's catch, the 10th of the week: the family goal met, on its banner", o != null && o.card != null && o.card.id.equals(ald.id) && o.points == pa
                 && Meteors.text(a.bannerTitle).equals("New card: Aldebaran  +" + pa) && lines.contains("Badge: Family goal met! +100 each, and this week's patch")
                 && "For Sam".equals(Meteors.text(row.who)), Meteors.text(a.bannerTitle) + " / " + lines.replace('\n', '/'));
         com.brandon.nightsky.processing.Family f = Hunters.family(app);

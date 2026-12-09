@@ -847,8 +847,14 @@ public class Tours {
         check("Betelgeuse's words: its surface's heat, a red supergiant's (4,500 to 7,500 °F, to two figures)", ok && f >= 4500 && f <= 7500, g);
     }
 
-    /** A tour's Sky Hunt card caught as the window catches one: the banner, the album; at the third tour, Star Hopper. */
+    /**
+     * A tour's Sky Hunt card caught as the window catches one: kept in the album; its banner up its full time, with Star
+     * Hopper on it at the third tour; a card the window caught meanwhile (the last step's own: Sky Hunt's hold is a little
+     * longer than the tour's) kept at once, its banner after the tour's (3.11).
+     */
     void tourCard(SkyHunt.Outcome before, SkyHunt.Outcome o, String id, String name, int points, boolean third) throws Exception {
+        long until = a.tourBannerUntil;
+        hand.idle(1500); // the middle still on the last step: Sky Hunt's own hold may catch its card meanwhile
         SkyHunt kept = Hunt.load(app);
         SkyHunt.Caught k = kept.caught.get(id);
         // the window's last catch: the tour's card, unless the last step's own card was caught in the same moment after it
@@ -857,21 +863,32 @@ public class Tours {
         check("its Sky Hunt card caught and kept: " + name + ", " + want + " points" + (k != null && k.locked ? " (checked by the stars)" : ""),
                 k != null && k.points == want && k.times == 1 && a.hunt.has(id) && (!mine || o.fresh && o.points >= want), k == null ? "not in the album"
                         : k.points + " points");
-        String title = Meteors.text(a.bannerTitle);
-        if (mine) {
-            check("its banner: New card: " + name, title.startsWith("New card: " + name) && title.contains("+" + o.points) && a.banner.isShown(), title);
-        } else {
-            // the last step's own card, caught by Sky Hunt's hold in the same moment: its banner over the tour's (reported)
-            say("  NOTE: another card caught in the same moment, its banner over the tour's: " + title);
-            check("a banner up for the catches", a.banner.isShown() && title.startsWith("New card: "), title);
-        }
+        String title = Meteors.text(a.bannerTitle), lines = Meteors.text(a.bannerLines);
+        SkyHunt.Outcome w = a.waiting;
+        check("its banner: New card: " + name + (w != null ? "; the card caught meanwhile kept at once, its banner waiting" : ""), a.banner.isShown()
+                && title.startsWith("New card: " + name) && (!mine || title.contains("+" + o.points)) && until > 0
+                && (w == null || a.hunt.has(w.card.id) && Hunt.load(app).has(w.card.id)), title + (w != null ? " / waiting: " + w.card.id : ""));
         boolean hopper = kept.badges.containsKey("hopper");
         if (third) {
-            check("the third tour: the Star Hopper badge" + (mine ? ", on the banner" : ""), hopper && (!mine || hasBadge(o, "hopper")
-                    && Meteors.text(a.bannerLines).contains("Badge: Star Hopper")), Meteors.text(a.bannerLines).replace('\n', '/'));
+            check("the third tour: the Star Hopper badge, on its banner", hopper && lines.contains("Badge: Star Hopper"), lines.replace('\n', '/'));
         } else {
             check("no Star Hopper badge yet (" + tourCards(kept) + " tours' cards)", !hopper, "");
         }
+        // the tour's banner its full time, then the waiting catch's
+        long left = a.tourBannerUntil - SystemClock.uptimeMillis();
+        if (left > 150) hand.idle(left - 150);
+        w = a.waiting;
+        title = Meteors.text(a.bannerTitle);
+        check("the tour's banner up its full time: still the tour's as its time ends", until > 0 && left > 150 && a.banner.isShown()
+                && title.startsWith("New card: " + name), title + " (" + left + " ms left after the checks)");
+        if (w == null) {
+            say("  (no card caught meanwhile)");
+            return;
+        }
+        String wt = w.lines().get(0) + (w.points > 0 ? "  +" + w.points : "");
+        hand.idle(400);
+        title = Meteors.text(a.bannerTitle);
+        check("then the card caught meanwhile, its banner after the tour's: " + wt, a.banner.isShown() && title.equals(wt) && a.waiting == null, title);
     }
 
     static boolean hasBadge(SkyHunt.Outcome o, String id) {
