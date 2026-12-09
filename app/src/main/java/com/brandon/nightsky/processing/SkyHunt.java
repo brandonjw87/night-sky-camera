@@ -567,6 +567,39 @@ public final class SkyHunt {
         return null;
     }
 
+    /**
+     * The day sets (3.12, the two tabs agree): the cards the Day tab's tools catch, not the Sky Window. The Day tab's Sky
+     * Hunt card and the Hunt tab's How to play both count from this one list ({@link DayHunt}), so a new day set goes
+     * here and both count it.
+     */
+    public static final Set[] DAY_SETS = {Set.DAY, Set.PLANES, Set.CLOUDS, Set.SUNSET, Set.SNOW, Set.RAINBOW, Set.SPIN, Set.TRANSITS, Set.DAYSTARS};
+
+    /** A day set's cards as listed here, {id, name, about, points} (counted without the deck, which takes the stars); null for any other set. */
+    public static String[][] dayCards(Set s) {
+        switch (s) {
+            case DAY:
+                return DAYTIME;
+            case PLANES:
+                return PLANE_CARDS;
+            case CLOUDS:
+                return CLOUD_CARDS;
+            case SUNSET:
+                return SUNSET_CARDS;
+            case SNOW:
+                return SNOW_CARDS;
+            case RAINBOW:
+                return RAINBOW_CARDS;
+            case SPIN:
+                return SPIN_CARDS;
+            case TRANSITS:
+                return TRANSIT_CARDS;
+            case DAYSTARS:
+                return DAYSTAR_CARDS;
+            default:
+                return null;
+        }
+    }
+
     private static Card fromItem(SkyWindow.Item it, Set set, int points) {
         Card c = new Card(idOf(it), it.name, set, points);
         c.about = it.about;
