@@ -127,6 +127,10 @@ public class Meteors {
     final List<Long> times = new ArrayList<Long>();
     final List<double[][]> ends = new ArrayList<double[][]>();
     final List<Boolean> fires = new ArrayList<Boolean>();
+    /** How long after the finger lifted each was counted here (ms of the window's clock: the app's work on the swipe and the checks). */
+    final List<Long> lags = new ArrayList<Long>();
+    /** The window's clock as the last finger lifted (a swipe's moment: the app takes its time then). */
+    long upT;
     long startT, pauseT, goT, leftT, backT, endT, countryT;
     boolean backSaid;
 
@@ -840,22 +844,28 @@ public class Meteors {
         double worst = 0;
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.S'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
-        StringBuilder got = new StringBuilder();
+        StringBuilder got = new StringBuilder(), off = new StringBuilder();
         for (int i = 0; kindsOk && i < kinds.size(); i++) {
             String[] c = rows[i + 1].split(",", -1);
             got.append(c[3]).append(fires.get(i) ? "(" + c[15] + ")" : "").append(' ');
             kindsOk &= c[3].equals(kinds.get(i));
             firesOk &= fires.get(i) ? "-4.5".equals(c[15]) : c[15].isEmpty();
             try {
-                timesOk &= Math.abs(iso.parse(c[1]).getTime() - times.get(i)) < 3000;
+                long d = iso.parse(c[1]).getTime() - times.get(i);
+                timesOk &= Math.abs(d) < 3000;
+                off.append(String.format(Locale.US, "%+.1f s ", d / 1000.0));
             } catch (ParseException e) {
                 timesOk = false;
+                off.append(c[1]).append("? ");
             }
             double[] from = Astro.vec(Double.parseDouble(c[5]) * DEG, Double.parseDouble(c[6]) * DEG), to = Astro.vec(Double.parseDouble(c[7]) * DEG, Double.parseDouble(c[8]) * DEG);
             worst = Math.max(worst, Math.max(Astro.sep(from, ends.get(i)[0]), Astro.sep(to, ends.get(i)[1])) / DEG);
         }
         check("each row its shower as drawn (the turned one a Geminid), the fireballs brighter than Venus", kindsOk && firesOk, got.toString().trim());
-        check("each row's time the swipe's", timesOk, "");
+        StringBuilder lag = new StringBuilder();
+        for (long l : lags) lag.append(String.format(Locale.US, "%.1f ", l / 1000.0));
+        check("each row's time the swipe's", timesOk, "each row's time less the swipe's: " + off.toString().trim() + "; counted here (s after the finger lifted): "
+                + lag.toString().trim());
         check("each meteor where it was drawn on the sky, the way it flew (within 0.3°)", worst < 0.3, String.format(Locale.US, "the worst end %.3f° off", worst));
         String la = String.format(Locale.US, "%.2f", LAT), lo = String.format(Locale.US, "%.2f", Math.abs(LON));
         StringBuilder cardText = new StringBuilder();
@@ -871,7 +881,9 @@ public class Meteors {
     /** A meteor swiped: what it should be in the watch, when, and its ends as swiped. */
     void counted(String kind, double[][] e) {
         kinds.add(kind);
-        times.add(a.now());
+        // the moment the finger lifted, not now: the app's work on the swipe (the catch, its card) takes real time here
+        times.add(upT);
+        lags.add(a.now() - upT);
         ends.add(e);
         fires.add(false);
     }
@@ -1182,6 +1194,7 @@ public class Meteors {
             send(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, pts[i], w);
         }
         idle(16);
+        upT = a.now();
         send(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, pts[pts.length - 1], w);
         idle(60);
     }
