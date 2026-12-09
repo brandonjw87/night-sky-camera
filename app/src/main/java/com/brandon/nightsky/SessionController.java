@@ -5696,7 +5696,22 @@ final class SessionController {
         // 3.11 Demon Star: the variable stars measured in the short frames, while they're here (never costs the photo)
         if (!m.trails && plain && m.merge == null && !isRehearsal(m.props)) {
             post(Phase.DEVELOPING, "Saving", "The Demon Star: measuring the variable stars", -1f);
-            VariableWatch.measure(ctx, st, o, sp, m.sky);
+            VariableWatch.measure(ctx, st, o, sp, m.sky, new Progress() {
+                long last;
+
+                @Override
+                public void update(String stage, float fraction) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (now - last < 300 && fraction < 1f) return;
+                    last = now;
+                    post(Phase.DEVELOPING, "Saving", "The Demon Star: measuring the variable stars", fraction);
+                }
+
+                @Override
+                public boolean cancelled() {
+                    return cancelDevelop;
+                }
+            });
         }
         // the photo is saved: the frames stay for editing and merging while the budget allows (an edit leaves them be)
         if (!m.edit && (m.merge == null || home != st)) keepOrDeleteFrames(st, home);

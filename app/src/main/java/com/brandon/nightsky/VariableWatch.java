@@ -9,6 +9,7 @@ import com.brandon.nightsky.processing.CancelledException;
 import com.brandon.nightsky.processing.FrameStore;
 import com.brandon.nightsky.processing.LightCurve;
 import com.brandon.nightsky.processing.PostProcessor;
+import com.brandon.nightsky.processing.Progress;
 import com.brandon.nightsky.processing.SensorSpec;
 import com.brandon.nightsky.processing.SessionSky;
 import com.brandon.nightsky.processing.SessionStore;
@@ -43,8 +44,11 @@ final class VariableWatch {
 
     private VariableWatch() {}
 
-    /** Measures the session's variable stars; null when it couldn't (the log says why). Call off the main thread. */
-    static VariableStars.Session measure(Context c, SessionStore st, PostProcessor.Output o, SensorSpec sp, SessionSky sky) {
+    /**
+     * Measures the session's variable stars; null when it couldn't (the log says why) or was stopped ({@code progress}
+     * may be null). Call off the main thread.
+     */
+    static VariableStars.Session measure(Context c, SessionStore st, PostProcessor.Output o, SensorSpec sp, SessionSky sky, Progress progress) {
         long t0 = SystemClock.elapsedRealtime();
         try {
             if (o == null || o.trails || o.solution == null || o.solution.R == null || Double.isNaN(o.solutionJd)) {
@@ -102,7 +106,7 @@ final class VariableWatch {
                 public void read(VariableStars.Shot sh, short[] raw) throws IOException {
                     fs.read(sh.index, raw);
                 }
-            }, null);
+            }, progress);
             if (r.watches.isEmpty()) {
                 st.log("variable stars: none of them in the picture");
                 return r;
