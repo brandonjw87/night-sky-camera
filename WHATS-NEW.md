@@ -1,5 +1,208 @@
 # Night Sky Camera: what's new
 
+## Version 3.11: planes across the Moon, the Sun's spin and the Demon Star
+
+> "And yet it moves."
+> Galileo Galilei, 1633 (or so the story goes)
+
+3.11 is about things that move across the sky, by day and by night. An airliner crosses the Moon in half a second,
+and **the Plane Transit Hunter** works out which plane will, when, and where to stand, then shoots it by itself. **The
+Sun's spin** turns your Sunshots into Galileo's experiment of 1612. **Planets and stars by day** finds Jupiter, Mars and
+Sirius in a blue sky with the 5x. **Star-hop tours** walk you round the winter sky with a voice. Sky Hunt's cards now
+have rarities, and turn to **foils** when the sky does something rare. And a night's photos can now time **the Demon
+Star**, Algol, as it fades in its eclipse: the next good ones are on Saturday 19 December (faintest at 10:49 PM) and
+Tuesday 22 December (7:38 PM).
+
+### What's new
+
+- **The Plane Transit Hunter** (the Day tab, and from the Moonshot and the Sunshot). A plane crossing the Moon takes about
+  half a second, and it only happens on a strip of ground a few hundred metres wide. The Hunter finds the ones coming to
+  *you*: it reads the open plane-tracking networks for your area (sending only your place rounded to a few miles), and
+  for each plane it works out on the phone when it will cross the Moon (or the Sun, through the solar filter), the
+  chance it crosses right where you stand, and which way to walk to get onto its line. The list reads like "Delta 1234
+  · Airbus A321, in 56 s · 91% chance right here", and **Where to stand** shows a little map with you, the orange strip
+  and the plane's arrow: "Walk 60 m south to get into the strip" (and in red on every walk card: "A grown-up comes
+  too, every time. Pavements and parks only: never roads"). Tap **Get ready**: it counts down, beeps from 10 to 5, and shoots a burst on the
+  5x by itself. Seconds later: "Delta 1234 across the Moon!", a GIF four times slower than life, a strobe picture of
+  the plane's path across the disk, "It crossed 0.7 s later than the app said", and how far away the plane was from
+  its size. While a plane is due within 3 minutes the Hunter asks for that one plane every 2 seconds (by its radio
+  address only), and it learns each network's lag from your catches. **Across the Sun** it shows the Sunshot's filter
+  rules first and keeps the camera shut until "My solar filter is on"; the countdown says "Watch only the phone: never
+  look up at the Sun." 12 Sky Hunt cards (a plane across the Moon, across the Sun, right through the middle, a jumbo,
+  a lander bigger than the Moon, on the dot, two in one, a mystery flyer, a space station across the Moon from the
+  Moonshot...) and the **Transit Hunter** badge.
+- **The Sun's spin** (the Day tab, from the Sunshot). In 1612 Galileo drew the sunspots day after day and saw them ride
+  across the Sun: it turns. Your Sunshots' sunspot diary now does the same sums. After two Sunshots three or more days
+  apart, a card under the diary says something like "AR 4579 says the Sun turns once in 26.7 days as we see it (the
+  textbook says 27.03): 1.0% off. Galileo got about a month." **The Sun's spin** screen draws your sunspot groups'
+  tracks on your latest Sun picture (dotted, like Galileo's drawings), gives the turn and how sure it is (as we see it
+  from the moving Earth, and against the stars), **Galileo's proof** (the spots slow down and squeeze at the edge,
+  so they're on the Sun, not floating in front of it: your dots follow the orange line, not the blue one), **the
+  equator's race** (the Sun's middle turns faster than its high latitudes), whether a group came back round from the
+  far side, and **what to shoot next** ("One more clear day after Tuesday gets you within 2%"). **Make the movie**
+  turns your Sunshots into a flip book and a smooth film of the Sun turning ("Day 5 · the Sun has turned 66°"), saved
+  in `Pictures/NightSky`. The screen never opens the camera. 9 Sky Hunt cards and the **Galileo's Apprentice** badge.
+- **Star-hop tours** (the Sky tab). Tap **Tours** (after Find in the bottom row), pick "Orion's signposts · Up now",
+  and a voice guides you round the sky with your hands at arm's length (a fist is 10°, three fingers 5°): "Find
+  Orion's belt: three bright stars close together in a short, straight row, in the south, about five fists up." Hold
+  the middle of the window on it for a second: the gold ring fills, the phone buzzes, and "That's Orion's belt! Now
+  follow the belt down and to the left, about two fists, to the brightest star in the whole night sky." A dashed gold
+  line slides across the sky to show the hop. Five tours: **Orion's signposts** (7 stops), **the Winter Hexagon** (7),
+  **Cassiopeia to Andromeda** (4), **the North Star** (3, any night of the year) and **Tonight's planets**. A star
+  that's too low or in too bright a sky is skipped, with why and when ("Skipping Sirius: it's below the horizon until
+  about 8:45 PM"). The voice stays quiet while the camera is busy, Find can be borrowed mid-tour ("Back to the
+  tour"), and Meteor Watch's swipes still work. Finish half a tour and its card is caught; three tours earn the
+  **Star Hopper** badge.
+- **Planets and stars by day** (the Day tab, on Venus's card). Venus isn't the only thing up there in a blue sky.
+  Jupiter, Mars, Saturn near sunset and Sirius (and, for experts, Vega, Arcturus and Capella) are all above you in
+  the daytime, just drowned in the sky's light. The new screen points the 5x at one, with an arrow to it and a dashed
+  circle where it must be, and adds up 30 frames a second while you hold still ("Hold the phone still about 11
+  seconds with Jupiter in the dashed circle"): each frame is lined up by the gyro and allowed for the sky's turning,
+  so the blue sky's grain averages away and the faint dot comes through. "There it is: Jupiter, in the daytime sky!
+  Snap it." The Day tab lists today's targets with their times ("Jupiter: now, 16° up in the west, 110° from the
+  Sun"). A find only counts when two separate stretches of frames agree and the phone has moved between them, so a
+  hot pixel, a plane, a contrail, a bird or a balloon can't fool it. The same Sun safety as Venus by day: nothing
+  within 30° of the Sun is offered, and the camera shuts within 20° of it. 11 Sky Hunt cards and the **Daylight
+  Planets** badge.
+- **Rare Sky foils and rarity gems** (Sky Hunt). Every card now wears a gem in its corner and an edge in its rarity's
+  colour: a grey dot for Common, a green diamond for Uncommon, two blue diamonds for Rare, a purple star for Epic and a
+  gold crown for Legendary (19 of the 369 cards). And when the sky does something rare, a catch becomes a **foil**: the
+  ring in the Sky Window turns rainbow and says "✦ Foil! +40", a new shimmer plays, and the banner reads "✦ Foil!
+  Jupiter at opposition: the closest and brightest it gets this year". Ten kinds of rare sky make foils, all worked
+  out by the app itself: a planet at opposition, a meteor shower's peak night, the Moon beside a planet or a bright
+  star, Algol at its dimmest, Mercury or Venus at its farthest from the Sun, earthshine, a supermoon, an eclipse, a
+  space station fading into the Earth's shadow (sunset for the astronauts), and two planets together. A card you
+  already have is offered again in a rare sky and pays half its points once more. In the album the foils shimmer
+  ("Solar System · 5 of 9 · ✦ 1"), and an open foil card's rainbow slides as you tilt the phone. Each Family Hunt
+  hunter keeps their own foils ("Both saw it" shares the foil too). Three new badges: **Shiny Hunter**, **Rare Sky**
+  and **Eclipse Chaser**.
+- **The Demon Star** (the Photos tab and the Tonight card). Algol, in Perseus, is two stars going round each other
+  every 2 days 21 hours; when the dimmer one passes in front, Algol fades from magnitude 2.1 to 3.4 and back over about
+  ten hours. On a night when an eclipse is well placed, the Tonight card says "Algol, the Demon Star, dims on Saturday
+  night: faintest at 10:49 PM, right overhead. Lay the phone down from 9:15 PM to 12:20 AM", and **Plan Algol's
+  eclipse** adds two sessions, one either side of the faintest moment. While the eclipse is on, a session takes more
+  short frames (60 instead of 24), and as the photo develops the app measures Algol, Betelgeuse and T Coronae Borealis
+  in them against steady stars nearby, leaving out cloudy frames (it never costs the photo, and **Cancel** stops it).
+  The **Demon Star** screen (a card on the result, a button on the session) draws Algol's light curve through the
+  night, the faintest moment you measured beside the predicted one, the two stars passing, and the next eclipse;
+  **Betelgeuse's winter diary** (shared as a table); and **the Blaze Star**, T CrB, which erupted in 1866 and 1946 and is
+  due again: "quiet tonight", or a gold **NOVA!** A new Sky Hunt set, **Variable stars**: Algol's eclipse measured
+  (150), Betelgeuse measured (60), the Blaze Star checked (40) and NOVA! (500).
+- **"Both saw it" on the Day tab too.** With two or more hunters, a catch on any Day tool (a sundog, the Sunshot's
+  spots, a hose rainbow, a snowflake, a plane across the Moon...) brings up "For Sam: The Sun, Sunspots · Both saw
+  it? ✓ Dad" for 8 seconds; tap it and Dad gets the same cards in his own album, with a copy of the picture
+  ("Dad +40 ✓"). Before, only the Sky tab offered it, and not for Meteor Watch's meteors, which are offered now too
+  (a shower is a thing you watch together; in red when the window is red).
+- **The Day and Hunt tabs agree.** Both now count the same **102 daytime cards** set by set ("The Rainbow Lab: 1 of
+  14", "Planets and stars by day: 0 of 11"), where the Day tab had missed the Rainbow Lab's. Tapping a daytime card
+  you haven't caught opens the tool that catches it (the Sunshot, the Halo Hunter, Venus...) instead of just saying
+  what it is. By day, Tonight's missions say when they start ("They're for after dark: from 4:54 PM, when the stars
+  come out") instead of sending you to a daylit Sky tab. And the Hunt tab's "how to play" no longer says only the
+  Moon can be caught by day (it's been wrong since 3.8's planes).
+
+### Under the hood
+
+- `PlaneTransits` (pure Java): each plane's track from its last positions and turn rate, flown forward against the
+  Moon's or Sun's place from where you stand; the crossing time, the strip on the ground, the chance it crosses at your
+  spot, the walk. `TransitSilhouette` finds a dark shape crossing the bright disk in the burst's frames (no false finds
+  on an empty Moon or Sun; a bird is a mystery flyer, not the plane), its middle time, speed and direction, and
+  `TransitCatch` names it from the planes' last passes. `MoonCamera` holds a crop 2.5 times the disk's width still
+  and keeps shooting until the plane's last possible moment. The open networks: adsb.fi (now its v3 area query),
+  airplanes.live and adsb.lol.
+- `SunSpin`: each sunspot group followed from day to day (by NOAA's number, or by its place on the Sun), its drift fitted
+  with the bad sightings left out; the turn against Howard, Gilman & Gilman's law (1984); a group that changes shape is
+  measured on its leading spot; Galileo's height test; the equator's race and the latitude curve. The Sunshot's diary
+  is now version 2 (each day's disk and the Sun's tilt; old diaries still read). `SunSpinMovie` keeps a "spin frame" of
+  each Sunshot, the Sun turned north-up and the same size every day, and makes the days in between from the Sun's own
+  turning.
+- `Tour` (pure Java) and `tours.json` (our own words): each hop's length in fists and fingers, its direction words from
+  the hop as drawn on the screen (they turn over when the phone does), when each stop is up; `TourUi` hangs on the Sky
+  Window beside Meteor Watch, using Find's arrow and ring for each target.
+- `DayStack` (pure Java): the 5x's frames added up on a grid that the gyro's turns and the sky's turning keep lined
+  up, the sky's gradient taken out without bias, contrail-like lines refused, and a find only when two stretches agree.
+  In the simulator it finds Jupiter 0.7 px from where it was drawn after 3 seconds, Sirius after 9 with the compass
+  1.5° out, and Mars in a pale sky after 25, and nothing at all in an empty sky over 1,000 frames, with hot pixels,
+  a plane and its contrail, a bird or a balloon. `DayGuide` gives each target's daytime sky brightness (Schaefer's
+  model), how many frames it needs and today's times; `MoonCamera` has a new mode for it (the sky metered, the
+  stabiliser off, the 5x's last good focus kept).
+- `Foils` (pure Java): each card's rarity, and the ten rare skies from the app's own sums (oppositions, elongations, the
+  Moon's distance and phase, conjunctions, Algol's minima, eclipses, the stations' shadow entry), checked against
+  published dates: Jupiter's opposition of 11 February 2027 within 0.7 h, Mars's of 19 February within 0.2 h, Algol's
+  minima within 5 minutes, all of 2027's full Moons' distances within 10 km, NASA's eclipse times. No single card is a
+  foil on more than about one evening in ten. `FoilArt` draws the gems, the edges and the sheen (which follows the
+  phone's tilt only while a card is open).
+- `VariableStars` (pure Java): Algol's minima from the foils' own ephemeris (within 5 minutes of Sky & Telescope's
+  published minima), when one is well placed for where you are (Algol 40° up at its faintest, the Sun 10° down, 40
+  minutes either side), each short frame's sky from the stacked frames' turns and times, each star's light measured
+  against steady comparison stars nearby with a colour term, and cloudy frames found by the comparison stars dimming.
+  `LightCurve`: the night's points in bins, the faintest moment by Kwee and van Woerden's method (1956), the chart.
+  `VariableWatch` measures while the session develops, after the Cosmic Ray Hunter and before the frames are deleted.
+- The star table lost a phantom: the Yale catalogue lists T CrB at its 1866 outburst's magnitude 2.0, so since 3.3 the
+  Sky Window had drawn a bright star beside Corona Borealis that isn't there (it's about 10th magnitude between
+  outbursts); `tools/make_stars.py` now leaves it out.
+- `DayHunt` (pure Java): the one list of day sets both tabs count from (a new set that isn't listed fails its test),
+  which tool catches each day card, and when tonight's missions can start (the Sun 4° down). `BothSaw` puts the
+  "Both saw it?" card over any screen, grouping the catches of one shot into one offer.
+
+### Try it this week (about 40° N on the East Coast)
+
+- **The Geminids** peak on the night of **Sunday 13 into Monday 14 December** (see 3.10's Meteor Watch and the shower
+  picture). Before they start, try **the North Star** tour (it works every night) or **Orion's signposts** after 9 PM.
+- **Planes across the Moon:** the Moon is a crescent in the evening sky from about the 12th and grows to first quarter on
+  the 17th and full on the 24th, so the week before Christmas is the best for it: open the Hunter from the Moonshot
+  and wait for a plane with a high chance.
+- **The Demon Star:** on Saturday 19 December Algol is faintest at 10:49 PM, nearly overhead from 40° N: tap **Plan
+  Algol's eclipse** on the Tonight card that evening and lay the phone down from 9:15 PM (and again on Tuesday 22nd,
+  faintest at 7:38 PM).
+- **The Sun's spin:** the Sun still has plenty of spots this year. Take a Sunshot on every clear day this week (with the
+  solar filter on), and by the weekend the screen will tell you how fast the Sun turns.
+
+### Coming in 3.12
+
+From the research for 3.12, for this winter's sky:
+
+- **Mars goes backwards:** your own photos plot Mars's backwards loop through Leo (it stops on 11 January, is closest
+  on 19-20 February and goes forward again on 2 April), and how far away Mars is from how fast it slides back.
+- **Comet Encke** in the evening sky at the end of January (binoculars): in the Sky Window, Find and the Tonight card,
+  with a comet preset for the camera.
+- **The deep sky at its real size** and the winter Milky Way drawn in the Sky Window, with "Where in our galaxy?"
+- **Sky Quests for a cloudy winter:** a day, an evening and a wild quest each day from the forecast, Sky Stamps that
+  never expire, and a streak that cloudy days don't break.
+- **The Sunbeam Finder:** trace the sunbeams and find the hidden Sun where they meet.
+- **The Family Album:** a card to show a friend with your own measurement on its back, and a page for each family
+  week.
+
+### Tested
+
+All off the device: nothing in 3.11 has run on a Pixel yet.
+
+- The test gate on the release's code but the robots' fixes (b339ff7): **79 of 79** simulator tests passed, the seven
+  new ones among them: `PlaneTransitTest` (279 checks: planes placed to pass over a spot at a known moment and looked at
+  from the ground the slow way, so just inside the strip they cross and just outside they miss; a thousand planes with
+  the networks' own errors; the silhouette found in simulated bursts), `SpinTest` (55: a fortnight of simulated
+  Sunshots with five sunspot groups carried round by a known law, and NOAA's real AR 4579 in a diary written before
+  3.11), `TourTest` (72: every hop measured again from the star catalogue), `DayStackTest` (71: Jupiter found 0.7 px
+  from where it was drawn after 3 seconds, Sirius after 9 with the compass 1.5° out, Mars in a pale sky after 25, and
+  nothing in an empty sky over 1,000 frames with hot pixels, a plane, a bird or a balloon), `FoilTest` (44: the rare
+  skies on the published dates, no card a foil more than one evening in ten), `DayHuntTest` (37) and `VariableTest`
+  (40: Algol's minima within 5 minutes of Sky & Telescope's; a simulated three-hour eclipse timed within 1.8 minutes,
+  its faintest 3.39 against a true 3.35, all 8 cloudy frames left out). `SpinTest` passed again after the robots added
+  to it. The six simulated nights were not run: the photo's own steps are unchanged (the Demon Star measures after the
+  photo is made; during an eclipse a session keeps more short frames, and developing still uses 24 of them).
+- The robots (the app's real screens driven off the device, with simulated cameras, sensors and clocks) on the
+  release's code: the five new ones, `Transit` (32 checks), `Rainbow` (117), `Spin` (68), `Tours` (185) and `Family`
+  (74), then `Meteors` (114), `Shower` (29), `Day` (88), `Window` (116), `Sunset` (66), `Field` (63) and `Jupiter`
+  (42): 994 checks, all passing. The simulated night (`Night base`) and the `Monkey` (40 screens, 1,059 random taps)
+  found no problems. The `Moon` robot uses the real Moon, and tonight's is new (1% lit): it failed 4 checks (no craters
+  to name on a 1% sliver, no lit side for the space station to cross, nothing much to meter), where 3.10 failed 8 at
+  the same hour, so none of them is 3.11's.
+- Found by the robots and fixed before release: the Sky Window crashed as it opened (the tours' hop line was built too
+  early); a finished tour's banner was covered by a card caught at the same moment; saved photos' descriptions turned
+  "°" and "±" into "?". Still open: from the camera's own frames the Rainbow Lab measures a second bow about 0.27° too
+  far in (51.40° against 51.67° drawn), which `RainbowTest`'s frames can't show; and a Meteor Watch swipe in the middle
+  of a tour slows the robot's drawing to a crawl (most likely the robot's software drawing rather than the phone), so
+  that step wasn't run.
+
 ## Version 3.10: the Geminids, rainbows and a family hunt
 
 > "My heart leaps up when I behold / A rainbow in the sky"
