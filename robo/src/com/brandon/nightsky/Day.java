@@ -237,7 +237,9 @@ public class Day {
                 {"day:planesky", SkyWindowActivity.class.getName()}, {"day:cloud", CloudActivity.class.getName()},
                 {"day:moonfind", SkyWindowActivity.class.getName()},
                 // the Rainbow Lab (3.10)
-                {"day:rainbowlab", RainbowActivity.class.getName()}};
+                {"day:rainbowlab", RainbowActivity.class.getName()},
+                // the Plane Transit Hunter (3.11)
+                {"day:planetransit", PlaneTransitActivity.class.getName()}};
         for (String[] g : goes) {
             View b = d.findViewById(android.R.id.content).findViewWithTag(g[0]);
             if (b == null) {
@@ -444,7 +446,9 @@ public class Day {
         waitFor(new Until() {
             @Override
             public boolean done() {
-                return Hunt.load(app).caught.containsKey("day:halo22");
+                // (3.11) both catches: each is kept by its own thread, and the sundog's can come a frame after the halo's
+                SkyHunt k = Hunt.load(app);
+                return k.caught.containsKey("day:halo22") && k.caught.containsKey("day:sundog");
             }
         }, 10_000);
         double heading = StarLock.headingOf(a.fix);

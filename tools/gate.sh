@@ -109,7 +109,7 @@ UltraHdrTest|{W}
 for extra in CaTest SharpTest RehearsalTest EarthTurnTest BracketTest MissionTest BackgroundTest PurpleTest GifTest DeepSpaceTest DeepZoomTest \
     TimeLapseTest XRayTest LinkTest RecordTest PostcardTest CosmicTest PointerTest MoonGeoTest MoonCamTest MoonshotTest TransitTest TransitShotTest MoonMapTest \
     EarthshineTest JupiterGeoTest JupiterShotTest JupiterLookTest WindowTest MoonFocusTest HuntTest SkyTabTest GuideTest DayTest PlaneTest CloudTest SunsetTest SnowTest SkyColourTest EarthTest \
-    ShowerPictureTest MeteorWatchTest RainbowTest FamilyTest; do
+    ShowerPictureTest MeteorWatchTest RainbowTest FamilyTest SpinTest TourTest PlaneTransitTest FoilTest; do
     [ -f "sim/src/com/brandon/nightsky/sim/$extra.java" ] && TESTS="$TESTS$extra|{W}
 "
 done

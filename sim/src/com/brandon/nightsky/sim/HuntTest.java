@@ -74,6 +74,11 @@ public final class HuntTest {
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
                     || c.set == SkyHunt.Set.SNOW || c.set == SkyHunt.Set.RAINBOW) continue; // the Rainbow Lab's (3.10) too
             if (c.set == SkyHunt.Set.METEORS) continue; // 3.10 Meteor Watch: swiped, not on the window's list
+            // the Sun's spin's (3.11): caught by its own screen
+            if (c.set == SkyHunt.Set.SPIN) continue;
+            if (c.set == SkyHunt.Set.TOURS) continue; // 3.11 star-hop tours: earned by finishing a tour, not on the window's list
+            // (3.11) the plane transits': caught by the Plane Transit Hunter and the Moonshot
+            if (c.set == SkyHunt.Set.TRANSITS) continue;
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {

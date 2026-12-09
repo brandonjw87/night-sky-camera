@@ -28,6 +28,9 @@
 #                                    traced back, saved, shared, its replay, the Sky Hunt card; a sporadic night and a cloudy one
 #   robo/run.sh Meteors              Meteor Watch (3.10) on the Geminids' night: the chip and its panel, Orion's box, a watch
 #                                    with swipes through the window along meteors drawn on the sky, the night's card and files
+#   robo/run.sh Transit              the Plane Transit Hunter (3.11): two airliners due across the Moon from saved answers, the
+#                                    list, the chosen one's card, map and walk, the countdown, a burst with the plane in it
+#                                    found, named, its GIF and strobe saved, the cards; the Sun's rules first; the Sunshot's button
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

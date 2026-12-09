@@ -30,6 +30,7 @@ final class HuntArt {
             case STARS:
                 return "sparkle";
             case CONSTELLATIONS:
+            case TOURS: // 3.11 star-hop tours: lines between stars too
                 return "lines";
             case DEEP:
                 return "galaxy";
@@ -53,6 +54,12 @@ final class HuntArt {
                 return "snowflake";
             case RAINBOW:
                 return "bow"; // the Rainbow Lab (3.10)
+            // the Sun's spin (3.11)
+            case SPIN:
+                return "spin";
+            case TRANSITS:
+                // (3.11, the Plane Transit Hunter)
+                return "transit";
             default:
                 return "meteor";
         }
@@ -103,7 +110,7 @@ final class HuntArt {
         }
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(2f, px * 0.025f));
-        p.setColor(caught ? (locked ? 0xFF69F0AE : GOLD) : EDGE);
+        p.setColor(FoilArt.edge(c, caught)); // foils (3.11): the edge in the card's rarity colour (the lock keeps its star)
         RectF in = new RectF(p.getStrokeWidth() / 2, p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2, px - p.getStrokeWidth() / 2);
         cv.drawRoundRect(in, rr, rr, p);
         if (caught && locked) {
@@ -112,6 +119,7 @@ final class HuntArt {
             p.setColor(0xFF69F0AE);
             cv.drawPath(star(px * 0.86f, px * 0.14f, px * 0.09f, 5), p);
         }
+        FoilArt.gem(cv, c, caught, px, p); // foils (3.11): the rarity gem
         return b;
     }
 
@@ -372,6 +380,15 @@ final class HuntArt {
         } else if ("plane".equals(shape)) {
             // a plane seen from below (3.8), flying up the card
             cv.drawPath(plane(cx, cy, r), p);
+        } else if ("transit".equals(shape)) {
+            // a plane across the Moon (3.11, the Plane Transit Hunter): the disk, the plane's silhouette dark on it
+            cv.drawCircle(cx, cy, r * 0.92f, p);
+            cv.save();
+            cv.rotate(-62, cx, cy);
+            p.setColor(bg);
+            cv.drawPath(plane(cx, cy, r * 0.62f), p);
+            p.setColor(col);
+            cv.restore();
         } else if ("cloud".equals(shape)) {
             // a cumulus (3.8): three heaps on a flat base
             Path cl = new Path();
@@ -452,6 +469,28 @@ final class HuntArt {
             in.close();
             cv.drawPath(in, p);
             p.setColor(col);
+        } else if ("spin".equals(shape)) {
+            // the Sun's spin (3.11): the disk with two spots, and an arrow round it the way it turns
+            float dr = r * 0.62f;
+            cv.drawCircle(cx, cy, dr, p);
+            p.setColor(bg);
+            cv.drawCircle(cx - dr * 0.3f, cy - dr * 0.18f, dr * 0.13f, p);
+            cv.drawCircle(cx + dr * 0.25f, cy + dr * 0.22f, dr * 0.1f, p);
+            p.setColor(col);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw * 0.8f);
+            float ar = r * 0.88f;
+            cv.drawArc(new RectF(cx - ar, cy - ar, cx + ar, cy + ar), 200, 250, false, p);
+            // the arrow's head at the arc's end (90°, below the disk), pointing on round the way the arc goes
+            p.setStyle(Paint.Style.FILL);
+            Path head = new Path();
+            double end = Math.toRadians(90);
+            float hx = cx + (float) Math.cos(end) * ar, hy = cy + (float) Math.sin(end) * ar, hs = r * 0.2f;
+            head.moveTo(hx - hs * 0.9f, hy);
+            head.lineTo(hx + hs * 0.5f, hy - hs * 0.75f);
+            head.lineTo(hx + hs * 0.5f, hy + hs * 0.75f);
+            head.close();
+            cv.drawPath(head, p);
         } else if ("flame".equals(shape)) {
             Path f = new Path();
             f.moveTo(cx, cy - r);

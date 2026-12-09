@@ -68,6 +68,7 @@ import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.Planes;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatCatalog;
+import com.brandon.nightsky.processing.Foils;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyPointer;
 import com.brandon.nightsky.processing.SkyWindow;
@@ -685,6 +686,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
         // 3.10 Meteor Watch: its chip, panel and tally over the window, and the swipes on it (all in MeteorWatchUi)
         MeteorWatchUi.attach(this);
+        // 3.11 star-hop tours: the Tours chip after Find, the tour's card over the caption, its hops on the sky (all in TourUi)
+        TourUi.attach(this);
 
         applyRed();
         hideBars();
@@ -854,6 +857,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         if (p == null || c == null) return;
         try {
             final SkyWindow.Sky s = SkyWindow.sky(c, now() + offsetMs, p.latDeg, p.lonDeg, xray);
+            if (offsetMs == 0) Foils.watch(s); // foils (3.11): what makes a catch a foil now
             main.post(new Runnable() {
                 @Override
                 public void run() {
@@ -907,6 +911,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                     // from the GPS's height when it has one: a space station's place hangs on where you stand
                     List<SkyWindow.Item> s = SkyWindow.satellites(b, p.latDeg, p.lonDeg, heightKm(p), now);
                     sats = s;
+                    Foils.watchStations(b, p.latDeg, p.lonDeg, heightKm(p), now); // foils (3.11): a station about to fade
                     satsMs = now;
                     // an alert's station: Find turns to it the moment it's up
                     if (waitNorad != 0) {
@@ -1776,6 +1781,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         SkyHunt.Caught k = hunt != null ? hunt.caught.get(shown.id) : null;
         Bitmap face = HuntArt.card(shown, true, k != null ? k.locked : o.locked, snap, dp(76));
         bannerArt.setImageBitmap(face);
+        FoilArt.sheen(bannerArt, k); // foils (3.11)
         List<String> l = o.lines();
         bannerTitle.setText(l.get(0) + (o.points > 0 ? "  +" + o.points : ""));
         StringBuilder b = new StringBuilder();
@@ -3490,7 +3496,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (was != (a != null)) updateHuntChip();
             float cx = w / 2f, cy = h / 2f, r = dp(27);
             if (a != null) {
-                int col = a.mission ? GOLD : a.fresh ? HUNT : GREEN;
+                int col = a.mission ? GOLD : a.foil != null ? FoilArt.ring(nowMs) : a.fresh ? HUNT : GREEN; // foils (3.11): a rainbow ring
                 stroke.setStrokeWidth(dp(5));
                 stroke.setColor(0x50FFFFFF);
                 c.drawCircle(cx, cy, r, stroke);
@@ -3499,7 +3505,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 c.drawArc(new RectF(cx - r, cy - r, cx + r, cy + r), -90, (float) (360 * aimProgress), false, stroke);
                 stroke.setStrokeCap(Paint.Cap.BUTT);
                 // what it's worth, over the ring
-                String worth = "+" + hu.worth(d, a, locked);
+                String worth = FoilArt.ringWords(a, hu.worth(d, a, locked)); // foils (3.11): "✦ Foil! +40"
                 textP.setColor(col);
                 textP.setTextSize(dp(16));
                 textP.setTypeface(Typeface.DEFAULT_BOLD);

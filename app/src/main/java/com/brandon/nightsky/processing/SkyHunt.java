@@ -30,12 +30,17 @@ public final class SkyHunt {
     /** The sets the cards come in. */
     public enum Set {
         SOLAR("The Moon and the planets"), PHASES("The Moon's phases"), STARS("Bright stars"), CONSTELLATIONS("Constellations"),
+        TOURS("Star-hop tours") /* 3.11 star-hop tours */,
         DEEP("Galaxies, clusters and nebulae"), HOLES("Black holes"), HIDDEN("Hidden wonders (with X-ray)"), CRAFT("Spacecraft"),
         SATS("Space stations and satellites"), SHOWERS("Meteor shower radiants"),
         METEORS("Meteors you saw") /* 3.10 Meteor Watch */, DAY("The daytime sky"), PLANES("Planes overhead"),
         CLOUDS("Clouds"), SUNSET("Sunsets and sunrises"), SNOW("Snowflakes"),
         // the Rainbow Lab (3.10)
-        RAINBOW("The Rainbow Lab");
+        RAINBOW("The Rainbow Lab"),
+        // the Sun's spin (3.11)
+        SPIN("The Sun's spin"),
+        // (3.11, the Plane Transit Hunter)
+        TRANSITS("Planes across the Moon and Sun");
 
         public final String title;
 
@@ -271,6 +276,7 @@ public final class SkyHunt {
             }
         });
         for (Card c : cons) d.add(c);
+        Tour.addCards(d); // 3.11 star-hop tours: a card for each tour finished
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.DEEP) d.add(fromItem(it, Set.DEEP, 30));
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.BLACK_HOLE) d.add(fromItem(it, Set.HOLES, 40));
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.XRAY) d.add(fromItem(it, Set.HIDDEN, 25));
@@ -328,8 +334,55 @@ public final class SkyHunt {
             c.about = rc[2];
             d.add(c);
         }
+        // the Sun's spin (3.11)
+        for (String[] sc : SPIN_CARDS) {
+            Card c = new Card(sc[0], sc[1], Set.SPIN, Integer.parseInt(sc[3]));
+            c.about = sc[2];
+            d.add(c);
+        }
+        // (3.11, the Plane Transit Hunter)
+        for (String[] tc : TRANSIT_CARDS) {
+            Card c = new Card(tc[0], tc[1], Set.TRANSITS, Integer.parseInt(tc[3]));
+            c.about = tc[2];
+            d.add(c);
+        }
         return d;
     }
+
+    /**
+     * The Sun's spin's cards (3.11): Galileo's sunspot experiment of 1612 with the Sunshot's diary, measured by
+     * {@link SunSpin} (the movie's by {@link SunSpinMovie}). {id, name, about, points}.
+     */
+    public static final String[][] SPIN_CARDS = {
+            {"day:spin", "The Sun's turn", "one group on two days, three or more apart: Galileo's experiment", "100"},
+            {"day:spin5", "The Sun's turn to 5%", "the Sun's turn measured within 5% of the textbook's", "120"},
+            {"day:spin2", "The Sun's turn to 2%", "within 2%, from four or more days over six", "200"},
+            {"day:crossing", "Across the whole Sun", "one group seen far over on the left and far over on the right", "120"},
+            {"day:galileo", "Galileo's proof", "it slowed and squeezed at the edge, so it's on the Sun", "150"},
+            {"day:return", "Back from the far side", "the same group caught again a turn later", "200"},
+            {"day:race", "The equator wins", "a group near the equator outrunning one far from it", "200"},
+            {"day:carrington", "Carrington's curve", "eight or more groups: the Sun turns slower away from its equator", "300"},
+            {"day:spinmovie", "The Sun spinning", "a movie of your own Sunshots, five days or more over a week", "40"},
+    };
+
+    /**
+     * The Plane Transit Hunter's cards (3.11): caught by its own screen (a plane predicted, shot and found in front of the
+     * Moon or the Sun), but for the station's, which the Moonshot catches. {id, name, about, points}.
+     */
+    public static final String[][] TRANSIT_CARDS = {
+            {"transit:moonplane", "A plane across the Moon", "a plane's silhouette in front of the Moon, caught when it was due", "100"},
+            {"transit:sunplane", "A plane across the Sun", "the same in front of the Sun, through the solar filter", "150"},
+            {"transit:bullseye", "Right through the middle", "a plane crossing within a fifth of the radius of the middle", "120"},
+            {"transit:giant", "A jumbo across the Moon or Sun", "a wide-body jet or a jumbo in front of the disk", "150"},
+            {"transit:lander", "Bigger than the Moon", "a low plane, coming in to land, bigger than the disk", "60"},
+            {"transit:walker", "Walked to the line", "walked 50 m or more into the strip, and it crossed", "80"},
+            {"transit:ontime", "On the dot", "crossing within half a second of when it was said", "50"},
+            {"transit:measured", "Plane measured", "how far away it was, from its size, within 10%", "100"},
+            {"transit:sunspot", "Plane meets a sunspot", "a plane's silhouette passing a sunspot", "200"},
+            {"transit:double", "Two in one", "two planes in front of the disk in one burst", "300"},
+            {"transit:mystery", "A mystery flyer", "something crossing that no plane was due for: a bird, a bat?", "15"},
+            {"transit:station", "A space station across the Moon", "the station's shape in front of the Moon, on the Moonshot", "300"},
+    };
 
     /**
      * The Sunset Lab's cards (3.9): the low Sun measured on the 5x, its last and first moments, and the twilight's bands
@@ -490,6 +543,8 @@ public final class SkyHunt {
         public boolean fresh, mission, upgrade;
         /** The Moon's phase card, when it's the Moon (null otherwise, or too new to see). */
         public String phase;
+        /** foils (3.11): the foil a catch would make (the sky doing something rare), or null. */
+        public Foils.Foil foil;
     }
 
     /** {@link #aim(Deck, SkyWindow.Sky, List, double[], double[], boolean)} without the stars' lock. */
@@ -530,8 +585,9 @@ public final class SkyHunt {
                 fresh |= !has(phase);
                 upgrade |= locked && has(phase) && !caught.get(phase).locked;
             }
-            if (!mission && !fresh && !upgrade) continue;
-            double score = off + (mission ? 0 : fresh ? 100 : 200);
+            Foils.Foil foil = Foils.offer(this, d, c.id, phase != null && d.get(phase) != null ? phase : null, s.utcMs); // foils (3.11)
+            if (!mission && !fresh && !upgrade && foil == null) continue;
+            double score = off + (mission ? 0 : fresh || foil != null ? 100 : 200); // foils (3.11): a foil as good as a new card
             if (score < bestScore) {
                 bestScore = score;
                 best = new Aim();
@@ -541,6 +597,7 @@ public final class SkyHunt {
                 best.mission = mission;
                 best.upgrade = upgrade && !fresh;
                 best.phase = phase;
+                best.foil = foil; // foils (3.11)
             }
         }
         // the constellation the middle is in: when nothing else is there, or when it's a mission and the thing isn't
@@ -575,6 +632,7 @@ public final class SkyHunt {
         Card ph = a.phase != null ? d.get(a.phase) : null;
         if (ph != null) n += gain(ph, locked);
         for (Mission m : missions) if (!m.done && (m.id.equals(a.card.id) || ph != null && m.id.equals(ph.id))) n += m.points;
+        n += Foils.worth(a); // foils (3.11): half the card's points again for its first foil
         return n;
     }
 
@@ -628,6 +686,9 @@ public final class SkyHunt {
         public long firstMs, lastMs;
         public int times, points;
         public boolean locked;
+        /** foils (3.11): why it's a foil ({@link Foils#KINDS}; "" none) and when it turned foil. */
+        public String foil = "";
+        public long foilMs;
     }
 
     /** One of a night's missions. */
@@ -662,10 +723,16 @@ public final class SkyHunt {
             new Badge("zodiac", "Zodiac", "Catch the 13 constellations the Sun passes through.", 0xFF9575CD, "zodiac"),
             new Badge("pole", "Round the Pole", "Catch the five constellations round the North Star.", 0xFF64B5F6, "pole"),
             new Badge("map", "Star Map", "Catch 25 constellations.", 0xFF81C784, "lines"),
+            new Badge("hopper", "Star Hopper", "Finish three star-hop tours (Sky tab, Tours).", 0xFF9FA8DA, "lines"), // 3.11 star-hop tours
             new Badge("deep", "Deep Space Explorer", "Catch 10 galaxies, clusters or nebulae.", 0xFFBA68C8, "galaxy"),
             new Badge("holes", "Black Hole Detective", "Catch three black holes.", 0xFFE040FB, "hole"),
             new Badge("voyager", "Voyager", "Catch both Voyagers, the farthest spacecraft.", 0xFF26C6DA, "dish"),
             new Badge("station", "Station Spotter", "Catch a space station with people on board.", 0xFFEF5350, "station"),
+            // foils (3.11): cards caught while the sky does something rare
+            new Badge(Foils.BADGE_SHINY, "Shiny Hunter", "Catch 5 foils: cards caught while the sky does something rare.", 0xFFFF80AB, "sparkle"),
+            new Badge(Foils.BADGE_KINDS, "Rare Sky", "Catch foils in 4 kinds of rare sky: a supermoon, a planet at opposition, Algol at its faintest...",
+                    0xFFB388FF, "hexagon"),
+            new Badge(Foils.BADGE_ECLIPSE, "Eclipse Chaser", "Catch the Moon while it's in the Earth's shadow: an eclipse of the Moon.", 0xFFFF7043, "moon"),
             new Badge("locked", "Locked On", "Make 10 catches the stars checked (the labels locked onto them).", 0xFF69F0AE, "lock"),
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
             new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
@@ -686,6 +753,12 @@ public final class SkyHunt {
             // the Rainbow Lab's (3.10)
             new Badge("descartes", "Descartes", "Measure water from a rainbow, and the second bow, as Descartes worked them out in 1637.", 0xFF4FC3F7, "drop"),
             new Badge("young", "Young's Waves", "Catch supernumeraries and a fogbow: light behaving as a wave (Thomas Young, 1803).", 0xFFB39DDB, "waves"),
+            // the Sun's spin (3.11)
+            new Badge("galileo", "Galileo's Apprentice", "Measure the Sun's turn, prove its spots are on it, and follow one across it, as Galileo did in 1612.",
+                    0xFFFFA000, "spin"),
+            // (3.11, the Plane Transit Hunter)
+            new Badge("transits", "Transit Hunter", "Catch a plane across the Moon, a plane across the Sun, and a space station across either.", 0xFF4FC3F7,
+                    "transit"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -770,6 +843,8 @@ public final class SkyHunt {
     public static final class Outcome {
         public Card card, phase;
         public boolean fresh, locked, lockUpgrade, phaseFresh;
+        /** foils (3.11): the foil the catch made, or null. */
+        public Foils.Foil foil;
         public int points;
         public final List<Mission> missions = new ArrayList<Mission>();
         public boolean allMissions;
@@ -786,6 +861,7 @@ public final class SkyHunt {
             else if (newPhase) l.add("New card: " + phaseWords(phase));
             else if (lockUpgrade) l.add(card.title() + ", checked by the stars this time");
             else l.add(card.title());
+            if (foil != null) l.add(Foils.line(foil)); // foils (3.11)
             if ((fresh || newPhase) && locked) l.add("Checked by the stars: points doubled");
             if (newPhase && fresh) l.add("And a phase card: " + phaseWords(phase));
             for (Mission m : missions) l.add("Mission done: " + m.words);
@@ -819,6 +895,7 @@ public final class SkyHunt {
             Outcome po = new Outcome();
             gain += take(ph, nowMs, locked, po);
         }
+        gain += Foils.take(this, c, ph, nowMs, o); // foils (3.11): a card caught in a rare sky turns foil
         if (locked) lockedCatches++;
         String today = nightOf(nowMs, tz);
         if (today.equals(night)) {
@@ -886,10 +963,12 @@ public final class SkyHunt {
         if ("zodiac".equals(id)) return allCons(ZODIAC);
         if ("pole".equals(id)) return allCons(POLE);
         if ("map".equals(id)) return count(d, Set.CONSTELLATIONS) >= 25;
+        if ("hopper".equals(id)) return count(d, Set.TOURS) >= 3; // 3.11 star-hop tours
         if ("deep".equals(id)) return count(d, Set.DEEP) >= 10;
         if ("holes".equals(id)) return count(d, Set.HOLES) >= 3;
         if ("voyager".equals(id)) return all("craft:Voyager 1", "craft:Voyager 2");
         if ("station".equals(id)) return has("sat:" + ISS) || has("sat:" + TIANGONG);
+        if (Foils.isBadge(id)) return Foils.earned(this, id); // foils (3.11)
         if ("locked".equals(id)) return lockedCatches >= 10;
         if ("owl".equals(id)) return owl && !caught.isEmpty();
         if ("streak3".equals(id)) return bestStreak >= 3;
@@ -912,6 +991,10 @@ public final class SkyHunt {
         if ("young".equals(id)) return all("bow:super", "bow:fog"); // the Rainbow Lab (3.10)
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
+        // the Sun's spin (3.11)
+        if ("galileo".equals(id)) return all("day:spin", "day:galileo", "day:crossing");
+        // (3.11, the Plane Transit Hunter) the station across the Sun is the Sunshot's card
+        if ("transits".equals(id)) return all("transit:moonplane", "transit:sunplane") && (has("transit:station") || has("day:transit"));
         return false;
     }
 
@@ -1063,7 +1146,9 @@ public final class SkyHunt {
         j.arr("cards");
         for (Caught k : caught.values()) {
             j.obj().put("id", k.id).put("first", k.firstMs).put("last", k.lastMs).put("times", k.times).put("pts", k.points)
-                    .put("lock", k.locked).put("snap", k.snap).end();
+                    .put("lock", k.locked).put("snap", k.snap);
+            if (Foils.isFoil(k)) j.put("foil", k.foil).put("foilAt", k.foilMs); // foils (3.11)
+            j.end();
         }
         j.end();
         j.arr("missions");
@@ -1102,6 +1187,8 @@ public final class SkyHunt {
                 k.points = Math.max(0, e.integer("pts", 0));
                 k.locked = e.bool("lock", false);
                 k.snap = e.str("snap", "");
+                k.foil = e.str("foil", ""); // foils (3.11): none in older albums
+                k.foilMs = e.lng("foilAt", 0);
                 h.caught.put(k.id, k);
             }
             for (JsonTree.Obj e : o.objs("missions")) {
