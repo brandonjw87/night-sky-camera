@@ -31,6 +31,10 @@
 #   robo/run.sh Transit              the Plane Transit Hunter (3.11): two airliners due across the Moon from saved answers, the
 #                                    list, the chosen one's card, map and walk, the countdown, a burst with the plane in it
 #                                    found, named, its GIF and strobe saved, the cards; the Sun's rules first; the Sunshot's button
+#   robo/run.sh Tours                star-hop tours (3.11) on the Sky Window: the chip, the list's times, Orion's signposts end
+#                                    to end (ring, buzz, words, hops), Skip, End, Find and the card aside, the cards, a Geminid
+#   robo/run.sh Family               Family Hunt (3.10): the hunters on the Hunt tab, the Sky tab's whose-turn chip and "Both
+#                                    saw it?", This week, the goal met, the week turning, Sky Team, the 3.9 album kept
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
