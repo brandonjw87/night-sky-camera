@@ -5693,6 +5693,11 @@ final class SessionController {
         // Cosmic Ray Hunter (2.6): the particles that went through the chip, looked for in the frames while they're here
         CosmicRays.Result rays = null;
         if (!m.trails && plain) rays = huntCosmicRays(st, o, sp);
+        // 3.11 Demon Star: the variable stars measured in the short frames, while they're here (never costs the photo)
+        if (!m.trails && plain && m.merge == null && !isRehearsal(m.props)) {
+            post(Phase.DEVELOPING, "Saving", "The Demon Star: measuring the variable stars", -1f);
+            VariableWatch.measure(ctx, st, o, sp, m.sky);
+        }
         // the photo is saved: the frames stay for editing and merging while the budget allows (an edit leaves them be)
         if (!m.edit && (m.merge == null || home != st)) keepOrDeleteFrames(st, home);
         // another look can be made from the frames only while they're kept

@@ -661,6 +661,64 @@ public final class VariableStars {
         return out;
     }
 
+    /**
+     * A session's short frames as shots: each one's turn from the reference frame read off the stacked frames either
+     * side of it ({@code frameT}: their times on the units' clock, seconds; {@code frameR}: their turns from the
+     * reference frame), its time by the reference frame's ({@code refT} on that clock, {@code refUtcMs} by the wall
+     * clock). Frames with no stacked frame within {@code maxGap} seconds are left out.
+     */
+    public static List<Shot> shotsFrom(List<StarBrackets.Frame> frames, double[] frameT, List<double[]> frameR, double refT, long refUtcMs,
+                                       double maxGap) {
+        List<Shot> out = new ArrayList<Shot>();
+        int n = frameT.length;
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        final double[] ft = frameT;
+        Arrays.sort(order, new Comparator<Integer>() {
+            @Override
+            public int compare(Integer a, Integer b) {
+                return Double.compare(ft[a], ft[b]);
+            }
+        });
+        double[] t = new double[n];
+        List<double[]> R = new ArrayList<double[]>();
+        for (int i = 0; i < n; i++) {
+            t[i] = frameT[order[i]];
+            R.add(frameR.get(order[i]));
+        }
+        for (StarBrackets.Frame fr : frames) {
+            double[] turn = turnAt(t, R, fr.t, maxGap);
+            if (turn == null) continue;
+            Shot s = new Shot();
+            s.index = fr.index;
+            s.isShort = true;
+            s.utcMs = refUtcMs + Math.round((fr.t - refT) * 1000);
+            s.exposure = fr.exposure;
+            System.arraycopy(fr.black, 0, s.black, 0, 4);
+            s.R = turn;
+            out.add(s);
+        }
+        return out;
+    }
+
+    /** The turn at time {@code at}: a share of the way from the stacked frame before to the one after (sorted by time). */
+    static double[] turnAt(double[] t, List<double[]> R, double at, double maxGap) {
+        int n = t.length;
+        if (n == 0) return null;
+        int b = 0;
+        while (b < n && t[b] <= at) b++;
+        int a = b - 1;
+        if (a < 0 || b >= n) {
+            // the ends: the nearest one's turn
+            int k = a < 0 ? 0 : n - 1;
+            return Math.abs(t[k] - at) <= maxGap ? R.get(k) : null;
+        }
+        if (at - t[a] > maxGap || t[b] - at > maxGap) return null;
+        double span = t[b] - t[a], s = span > 1e-9 ? (at - t[a]) / span : 0;
+        double[] v = Rot.toRotVec(Rot.mul(R.get(b), Rot.transpose(R.get(a))));
+        return Rot.mul(Rot.fromRotVec(v[0] * s, v[1] * s, v[2] * s), R.get(a));
+    }
+
     /** A track's comparison stars in frame f: each one in the picture measured, its sky's noise kept even when it's burnt white. */
     static void measureComps(Track t, int f, short[] raw, Setup s, Shot sh, double[] Rt, double[] enu, double margin) {
         for (int j = 0; j < t.comps.length; j++) {
@@ -1483,6 +1541,31 @@ public final class VariableStars {
             s.watches.add(w);
         }
         return s;
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Sky Hunt
+
+    /** The Demon Star's Sky Hunt cards, in the "Variable stars" set: {id, name, about, points}. */
+    public static final String[][] CARDS = {
+            {"var:algol", "Algol's eclipse measured", "the Demon Star's faintest moment timed from your own frames", "150"},
+            {"var:betelgeuse", "Betelgeuse measured", "the red giant's brightness, a night for its winter diary", "60"},
+            {"var:tcrb", "The Blaze Star checked", "T Coronae Borealis looked for, in case it has erupted", "40"},
+            {"var:nova", "NOVA!", "the Blaze Star erupting, caught in your own frames", "500"},
+    };
+
+    /** The cards a session's measuring earns ({@code night}: Algol through the whole night, or null). */
+    public static List<String> cardsEarned(Session s, Watch night) {
+        List<String> out = new ArrayList<String>();
+        if (night != null && night.fit != null && night.fit.ok) out.add("var:algol");
+        Watch b = s == null ? null : s.get(BETELGEUSE);
+        if (b != null && b.measured() && !Double.isNaN(b.v)) out.add("var:betelgeuse");
+        Watch t = s == null ? null : s.get(T_CRB);
+        if (t != null && t.measured()) {
+            out.add("var:tcrb");
+            if (t.nova) out.add("var:nova");
+        }
+        return out;
     }
 
     public static Star byId(String id) {

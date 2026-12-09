@@ -530,9 +530,11 @@ public final class LightCurve {
 
     /**
      * Betelgeuse's diary on a chart {@code w} x {@code h} px: each night measured a gold dot with its error bar, brighter
-     * up, the winter along the bottom (December to March), its usual brightness a faint line.
+     * up, the winter along the bottom (December to March), its usual brightness a faint line. The diary's other stars
+     * are left off it, and two sessions on one night make one dot.
      */
-    public static void paintDiary(Painter p, int w, int h, List<VariableStars.DiaryEntry> entries, TimeZone z) {
+    public static void paintDiary(Painter p, int w, int h, List<VariableStars.DiaryEntry> diary, TimeZone z) {
+        List<VariableStars.DiaryEntry> entries = VariableStars.nights(diary, VariableStars.BETELGEUSE);
         p.gradient(0, 0, w, h, 0xFF05080C, 0xFF0B1118);
         float s = w / 1000f;
         float left = 92 * s, right = w - 28 * s, top = 96 * s, bottom = h - 70 * s;

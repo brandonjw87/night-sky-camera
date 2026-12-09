@@ -42,7 +42,9 @@ public final class SkyHunt {
         // (3.11, the Plane Transit Hunter)
         TRANSITS("Planes across the Moon and Sun"),
         // planets and stars by day (3.11)
-        DAYSTARS("Planets and stars by day");
+        DAYSTARS("Planets and stars by day"),
+        // the Demon Star (3.11)
+        VARIABLES("Variable stars");
 
         public final String title;
 
@@ -352,6 +354,12 @@ public final class SkyHunt {
         for (String[] pc : DAYSTAR_CARDS) {
             Card c = new Card(pc[0], pc[1], Set.DAYSTARS, Integer.parseInt(pc[3]));
             c.about = pc[2];
+            d.add(c);
+        }
+        // the Demon Star (3.11): measured in a session's own frames
+        for (String[] vc : VariableStars.CARDS) {
+            Card c = new Card(vc[0], vc[1], Set.VARIABLES, Integer.parseInt(vc[3]));
+            c.about = vc[2];
             d.add(c);
         }
         return d;

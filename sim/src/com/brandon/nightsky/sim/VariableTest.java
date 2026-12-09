@@ -9,6 +9,7 @@ import com.brandon.nightsky.processing.NightPlan;
 import com.brandon.nightsky.processing.Parallel;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.ShadingMap;
+import com.brandon.nightsky.processing.StarBrackets;
 import com.brandon.nightsky.processing.Tonight;
 import com.brandon.nightsky.processing.VariableStars;
 
@@ -49,8 +50,9 @@ public final class VariableTest {
         BrightStars cat = SimRunner.loadCatalog();
         published();
         tonightCard();
+        appPath();
         algolSession(cat, work);
-        betelgeuse(cat);
+        betelgeuse(cat, work);
         blazeStar(cat);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
@@ -451,6 +453,56 @@ public final class VariableTest {
     // ------------------------------------------------------------------------------------------------
     // Algol's eclipse
 
+    // ------------------------------------------------------------------------------------------------
+    // the app's path: a session's short frames, their turns read off the stacked frames
+
+    static void appPath() {
+        System.out.println("== The app's path: short frames between the stacked ones");
+        // stacked frames every 10 s for 20 minutes, the sky turning about its pole; none for 2 minutes in the middle (a
+        // plane's frames left out); listed last first, as a report might
+        double rate = 2 * Math.PI / 86164.1, refT = 600.5;
+        double[] ax = {0.3, 0.5, 0.81};
+        double an = Math.sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+        List<Double> ts = new ArrayList<Double>();
+        List<double[]> rs = new ArrayList<double[]>();
+        for (double t = 0.5; t < 1200; t += 10) {
+            if (t > 700 && t < 820) continue;
+            double a = (t - refT) * rate;
+            ts.add(0, t);
+            rs.add(0, Rot.fromRotVec(ax[0] / an * a, ax[1] / an * a, ax[2] / an * a));
+        }
+        double[] t = new double[ts.size()];
+        for (int i = 0; i < t.length; i++) t[i] = ts.get(i);
+        // a short frame every minute
+        List<StarBrackets.Frame> frames = new ArrayList<StarBrackets.Frame>();
+        for (int k = 0; k < 20; k++) {
+            StarBrackets.Frame f = new StarBrackets.Frame();
+            f.index = k;
+            f.t = 25.3 + k * 60;
+            f.exposure = 0.5;
+            java.util.Arrays.fill(f.black, 64);
+            frames.add(f);
+        }
+        long refMs = utc(2026, 12, 19, 3, 0);
+        List<VariableStars.Shot> shots = VariableStars.shotsFrom(frames, t, rs, refT, refMs, 27);
+        double worst = 0;
+        long late = 0;
+        int inGap = 0;
+        for (VariableStars.Shot s : shots) {
+            StarBrackets.Frame f = frames.get(s.index);
+            if (f.t > 690.5 + 27 && f.t < 820.5 - 27) inGap++;
+            double a = (f.t - refT) * rate;
+            double[] d = Rot.toRotVec(Rot.mul(s.R, Rot.transpose(Rot.fromRotVec(ax[0] / an * a, ax[1] / an * a, ax[2] / an * a))));
+            worst = Math.max(worst, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+            late = Math.max(late, Math.abs(s.utcMs - (refMs + Math.round((f.t - refT) * 1000))));
+            if (!s.isShort || s.black[2] != 64 || s.exposure != 0.5) worst = 1;
+        }
+        check("each short frame's turn read off the stacked frames either side", worst < 1e-9,
+                String.format(Locale.US, "%.1e radians at worst", worst));
+        check("its time by the reference frame's", late == 0, late + " ms");
+        check("the short frames in the stack's gap left out", shots.size() == 18 && inGap == 0, shots.size() + " of 20 kept");
+    }
+
     static void algolSession(BrightStars cat, File work) throws Exception {
         System.out.println("== Algol's eclipse through the plan's 3 hours");
         // the best placed eclipse of the winter: Algol nearest the zenith at the minimum, in a dark sky
@@ -611,12 +663,14 @@ public final class VariableTest {
         VariableStars.Watch wn = VariableStars.algolNight(read);
         check("the night's curve from the sessions' files", wn != null && wn.fit != null && wn.fit.ok && Math.abs(wn.fit.minMs - f.minMs) < 60_000L,
                 wn == null || wn.fit == null ? "none" : when(wn.fit.minMs));
+        List<String> cards = VariableStars.cardsEarned(sessions.get(0), wn);
+        check("the night earns the Sky Hunt's \"Algol's eclipse measured\"", cards.contains("var:algol"), cards.toString());
     }
 
     // ------------------------------------------------------------------------------------------------
     // Betelgeuse
 
-    static void betelgeuse(BrightStars cat) throws Exception {
+    static void betelgeuse(BrightStars cat, File work) throws Exception {
         System.out.println("== Betelgeuse set to 0.95");
         Sky sky = new Sky(cat, 23);
         // Orion high in the south on a January evening; the phone flat, a little towards it
@@ -649,6 +703,38 @@ public final class VariableTest {
         check("the diary has the night", nights.size() == 1 && Math.abs(nights.get(0).v - w.v) < 1e-3, nights.size() + " nights");
         System.out.print("  " + VariableStars.diaryCsv(d, ZONE).replace("\n", "\n  "));
         System.out.println();
+        List<String> cards = VariableStars.cardsEarned(s, null);
+        check("it earns the Sky Hunt's \"Betelgeuse measured\" (and not Algol's)", cards.contains("var:betelgeuse") && !cards.contains("var:algol"),
+                cards.toString());
+        // the diary's chart, with a T CrB night in the diary too (left off it) and a few more winter nights
+        List<VariableStars.DiaryEntry> more = new ArrayList<VariableStars.DiaryEntry>(d);
+        for (int k = 1; k <= 6; k++) {
+            VariableStars.DiaryEntry e = new VariableStars.DiaryEntry();
+            e.star = VariableStars.BETELGEUSE.id;
+            e.ms = nights.get(0).ms + k * 9 * 86_400_000L;
+            e.night = "2027-02-" + (10 + k);
+            e.v = 0.95 - 0.04 * k;
+            e.err = 0.05;
+            e.frames = 8;
+            more.add(e);
+        }
+        VariableStars.DiaryEntry tc = new VariableStars.DiaryEntry();
+        tc.star = VariableStars.T_CRB.id;
+        tc.night = "2027-02-01";
+        tc.ms = nights.get(0).ms + 86_400_000L;
+        tc.limit = 4.5;
+        more.add(tc);
+        try {
+            int[] black = new int[1000 * 600];
+            java.util.Arrays.fill(black, 0xFF000000);
+            AwtPainter ap = new AwtPainter(black, 1000, 600);
+            LightCurve.paintDiary(ap, 1000, 600, more, ZONE);
+            work.mkdirs();
+            javax.imageio.ImageIO.write(ap.img, "png", new File(work, "betelgeuse_diary.png"));
+            check("the diary's chart drawn", true, new File(work, "betelgeuse_diary.png").getAbsolutePath());
+        } catch (RuntimeException | java.io.IOException e) {
+            check("the diary's chart drawn", false, e.toString());
+        }
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -682,11 +768,14 @@ public final class VariableTest {
             boolean in = w != null && w.used > 0;
             check("T CrB at " + v + " is in the picture and checked", in, w == null ? "not in the picture" : w.used + " frames" + whys(w));
             if (!in) continue;
+            List<String> cards = VariableStars.cardsEarned(s, null);
             if (v < 5) {
                 check("at 2.5 it raises the nova flag", w.nova, String.format(Locale.US, "measured %.2f", w.v));
                 check("and is measured near 2.5", Math.abs(w.v - 2.5) <= 0.3, String.format(Locale.US, "%.2f", w.v));
+                check("and earns the Sky Hunt's \"NOVA!\"", cards.contains("var:nova") && cards.contains("var:tcrb"), cards.toString());
             } else {
                 check("at 10 it doesn't (a satellite's glint in one frame or not)", !w.nova, String.format(Locale.US, "faintest seen %.1f", w.limit));
+                check("checked, but no \"NOVA!\" card", cards.contains("var:tcrb") && !cards.contains("var:nova"), cards.toString());
             }
             System.out.println("  " + w.line);
         }
