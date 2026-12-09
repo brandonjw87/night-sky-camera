@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.brandon.nightsky"
-    android:versionCode="29"
-    android:versionName="3.10">
+    android:versionCode="30"
+    android:versionName="3.11">
 
     <!-- 3.0, the Moonshot: Android 17 or newer -->
     <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
@@ -187,6 +187,13 @@
         <!-- the Sun's spin (3.11): Galileo's sunspot experiment from the Sunshot's diary (it never opens the camera) -->
         <activity
             android:name=".SunSpinActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- planets and stars by day (3.11): the 5x adds frames up to find Jupiter, Mars, Saturn and bright stars in the blue sky -->
+        <activity
+            android:name=".DayTargetActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />

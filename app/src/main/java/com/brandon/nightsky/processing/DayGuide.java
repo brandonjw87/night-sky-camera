@@ -15,6 +15,10 @@ import java.util.TimeZone;
  * <p>
  * Sunrise and sunset are the moment the Sun's top edge meets a flat horizon, refraction lifting it: the centre 0.833°
  * down (the Almanac's rule). Times come from {@link Tonight}'s search on the Sun's height.
+ * <p>
+ * Since 3.10 also the other planets and the brightest stars by day ({@link Target}): how bright the blue sky is round
+ * each ({@link #skyMu}), how much brighter than it each is ({@link #contrast}), how many 5x frames it takes to be sure
+ * of it ({@link #frames}), and when today each can be found ({@link #today}).
  */
 public final class DayGuide {
     private DayGuide() {}
@@ -348,5 +352,351 @@ public final class DayGuide {
         }
         return String.format(Locale.US, "No Moon in the daytime sky for the rest of today: it's %s, %d%% lit, up at night. It's up by day about half "
                 + "of every month, best around the half Moons.", phase, lit);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // planets and bright stars by day, on the 5x (3.10)
+
+    /** Offered by day only this high and this far from the Sun (degrees: the 5x shuts within 20° of it, so 30 leaves room), with the Sun up. */
+    public static final double TARGET_ALT = 15, TARGET_ELONG = 30;
+    /**
+     * Offered only if perfect sums would be sure of it in this many frames or fewer. The research note allowed 300 (10
+     * seconds); the real stack ({@link DayStack#EFFICIENCY}) takes about twice that, and a chunk can't be longer than 5
+     * seconds before the gyro's drift smears the point, so 120 is what it can still find in half a minute or so.
+     */
+    public static final double FRAMES_MAX = 120;
+    /**
+     * The 5x as the frame counts take it: electrons of sky in a green pixel each frame (a dim sensor's: the counts are
+     * on the safe side), arcseconds a pixel, the blur's spread (px: 2.5 px across at half its height), and how sure a
+     * find must be (7 times the sky's grain).
+     */
+    public static final double NE_REF = 600, ARCSEC_PX = 16.0, PSF_SIGMA = 1.06, SURE = 7;
+    /** How much the air dims a star at the zenith (magnitudes): a clear day, a deep blue dry one, a hazy one. */
+    public static final double K_CLEAR = 0.25, K_BLUE = 0.20, K_HAZY = 0.40;
+    /** Schaefer's daylight constant (10^(-0.4 (M_sun - M_0 + 43.27)), the Sun at -26.74 and his zero at -11.05) and the night sky's own glow. */
+    static final double SCHAEFER_DAY = 9.2897e-12, SUN_MAG = -26.74, MAG0 = -11.05, NIGHT_B = 1e-13;
+    /** Today's findable stretches are worked out on this step (ms), their ends to a minute. */
+    static final long STEP_MS = 10 * 60_000L;
+    /** The planets' diameters (km, the equator's), by {@link Planets#NAMES}. */
+    static final double[] PLANET_KM = {4879, VENUS_KM, 6779, 142984, 120536, 51118, 49528};
+
+    /**
+     * Something the 5x can find in the daytime sky (3.10): a planet ({@link Planets}) or a bright star
+     * ({@link BrightStars}). Each is a point a little brighter than the blue sky round it. The eye needs about
+     * magnitude -3 to pick a point out of a blue sky (Schaefer), so only Venus is easy by eye; the camera adds up
+     * frames, and the sky's grain averages away while the point's light keeps adding, so it goes 3 or 4 magnitudes
+     * deeper: Jupiter in a second, Sirius and Mars in a few.
+     */
+    public static final class Target {
+        /** "jupiter", "sirius"; "Jupiter", "Sirius". */
+        public final String id, name;
+        /** The planet's place in {@link Planets#NAMES}, or -1 for a star. */
+        public final int planet;
+        /** A star's J2000 direction and V magnitude (null and NaN for a planet). */
+        final double[] dir;
+        final double vmag;
+        /** The planet's diameter (km); 0 for a star, a point. */
+        public final double km;
+        /** For experts: a star near magnitude 0, a hundred frames or so held still. */
+        public final boolean expert;
+
+        private Target(String id, String name, int planet, double[] dir, double vmag, double km, boolean expert) {
+            this.id = id;
+            this.name = name;
+            this.planet = planet;
+            this.dir = dir;
+            this.vmag = vmag;
+            this.km = km;
+            this.expert = expert;
+        }
+
+        /** Planet {@code k} of {@link Planets#NAMES}. */
+        public static Target planet(int k) {
+            return new Target(Planets.NAMES[k].toLowerCase(Locale.US), Planets.NAMES[k], k, null, Double.NaN, PLANET_KM[k], false);
+        }
+
+        /** A star at J2000 right ascension and declination (degrees) and V magnitude. */
+        public static Target star(String name, double raDeg, double decDeg, double vmag, boolean expert) {
+            return new Target(name.toLowerCase(Locale.US).replace(' ', '-'), name, -1, Astro.vec(raDeg * Astro.DEG, decDeg * Astro.DEG), vmag, 0,
+                    expert);
+        }
+
+        /** Star {@code i} of the catalogue: for experts unless it's at least as bright as magnitude -1. */
+        public static Target star(BrightStars s, int i) {
+            String n = s.label(i).isEmpty() ? "star " + i : s.label(i);
+            return new Target(n.toLowerCase(Locale.US).replace(' ', '-'), n, -1, s.vec(i), s.vmag[i], 0, s.vmag[i] > -1);
+        }
+
+        public boolean isStar() {
+            return planet < 0;
+        }
+    }
+
+    /**
+     * What the 5x looks for by day (3.10): Venus, Jupiter, Mars and Saturn, Sirius, and for experts Vega, Arcturus and
+     * Capella (the catalogue's places and brightness). Not Mercury: it never gets 30° from the Sun.
+     */
+    public static final Target[] TARGETS = {Target.planet(1), Target.planet(3), Target.planet(2), Target.planet(4),
+            Target.star("Sirius", 101.28708, -16.71611, -1.46, false), Target.star("Vega", 279.23458, 38.78361, 0.03, true),
+            Target.star("Arcturus", 213.91542, 19.18250, -0.04, true), Target.star("Capella", 79.17250, 45.99806, 0.08, true)};
+
+    /** The target with this id ("jupiter"), or null. */
+    public static Target target(String id) {
+        if (id == null) return null;
+        for (Target t : TARGETS) if (t.id.equalsIgnoreCase(id)) return t;
+        return null;
+    }
+
+    /** A target at a moment, from a place: where, how bright against the sky there, and whether the 5x can find it. */
+    public static final class Sight {
+        public Target target;
+        public long ms;
+        /** Height and direction (degrees), magnitude (above the air), how far from the Sun (degrees), size (arcseconds), lit share. */
+        public double alt, az, mag, elong, sizeArcsec, illum = 1;
+        /** How far away (AU; NaN for a star), and the air's dimming used (magnitudes at the zenith). */
+        public double distAu = Double.NaN, k;
+        /** Its direction (east-north-up) and the Sun's. */
+        public double[] enu, sun;
+        public double sunAlt;
+        /**
+         * The sky's brightness round it ({@link #skyMu}, magnitudes a square arcsecond), its light against one 5x pixel's
+         * worth of that sky ({@link #contrast}), and the frames to be sure of it ({@link #frames}, at {@link #NE_REF}).
+         */
+        public double mu = Double.NaN, contrast = Double.NaN, frames = Double.POSITIVE_INFINITY;
+        /** Up with the Sun up; and high enough, far enough from the Sun and bright enough for the 5x. */
+        public boolean daylight, findable;
+        /** To the right of the Sun as you face it (west of it: in the morning sky). */
+        public boolean rightOfSun;
+
+        /** Its radius on the 5x (px). */
+        public double radiusPx() {
+            return sizeArcsec / 2 / ARCSEC_PX;
+        }
+    }
+
+    public static Sight sight(Target t, double lat, double lon, long ms) {
+        return sight(t, lat, lon, ms, K_CLEAR);
+    }
+
+    /** {@code t} from (lat, lon) (degrees) at {@code ms}, the air dimming {@code k} magnitudes at the zenith. */
+    public static Sight sight(Target t, double lat, double lon, long ms, double k) {
+        Sight s = new Sight();
+        s.target = t;
+        s.ms = ms;
+        s.k = k;
+        double jd = Astro.jdUtc(ms);
+        double[] dir;
+        if (t.planet >= 0) {
+            Planets.Seen p = Planets.seen(t.planet, Astro.jdTt(jd));
+            dir = p.dir;
+            s.mag = p.mag;
+            s.distAu = p.distAu;
+            s.sizeArcsec = 2 * Math.atan(t.km / 2 / (p.distAu * Astro.AU_KM)) / Astro.DEG * 3600;
+            s.illum = (1 + Math.cos(p.phaseDeg * Astro.DEG)) / 2;
+        } else {
+            dir = t.dir;
+            s.mag = t.vmag;
+        }
+        double[] m = Astro.j2000ToEnu(jd, lat * Astro.DEG, lon * Astro.DEG);
+        double[] e = new double[3];
+        Rot.apply(m, dir[0], dir[1], dir[2], e);
+        s.enu = e;
+        s.alt = Astro.altitude(e) / Astro.DEG;
+        s.az = Astro.azimuth(e) / Astro.DEG;
+        s.sun = Astro.sunEnu(ms, lat * Astro.DEG, lon * Astro.DEG);
+        s.sunAlt = Astro.altitude(s.sun) / Astro.DEG;
+        s.elong = Astro.sep(e, s.sun) / Astro.DEG;
+        s.rightOfSun = MoonGeo.norm180(s.az - Astro.azimuth(s.sun) / Astro.DEG) > 0;
+        s.daylight = s.sunAlt > 0 && s.alt > 0;
+        if (s.alt > 0) {
+            double z = 90 - s.alt;
+            s.mu = skyMu(z, s.elong, s.sunAlt, k);
+            s.contrast = contrast(s.mag, z, s.mu, k, ARCSEC_PX);
+            s.frames = frames(s.contrast, NE_REF, s.radiusPx());
+        }
+        s.findable = s.daylight && t.planet != 0 && s.alt >= TARGET_ALT && s.elong >= TARGET_ELONG && s.frames <= FRAMES_MAX;
+        return s;
+    }
+
+    /** The air's thickness toward zenith distance {@code zDeg} (1 overhead; Schaefer's formula, which stays finite at the horizon: 40). */
+    public static double airmass(double zDeg) {
+        double c = Math.cos(Math.min(90, Math.max(0, zDeg)) * Astro.DEG);
+        return 1 / (c + 0.025 * Math.exp(-11 * c));
+    }
+
+    /**
+     * The sky's brightness in the V band (magnitudes a square arcsecond: the smaller, the brighter), toward a point
+     * {@code zDeg} from the zenith and {@code rhoDeg} from the Sun, the Sun {@code sunAltDeg} up, the air dimming
+     * {@code k} magnitudes at the zenith. Schaefer's model (1993, "Astronomy and the limits of vision"; the constants as
+     * Stellarium's Skybright has them): sunlight scattered by the air's molecules and its dust (F, brightest near the
+     * Sun), dimmed on its way down and lit along the line of sight; at twilight, Schaefer's twilight formula instead,
+     * whichever is fainter. A clear blue sky 60° to 120° from the Sun comes out at 3.3 to 4.6 (1,600 to 5,000 candela a
+     * square metre, as measured skies are); darkest high up, 90° or so from a low Sun, in dry air.
+     */
+    public static double skyMu(double zDeg, double rhoDeg, double sunAltDeg, double k) {
+        double rho = Math.max(0.5, rhoDeg);
+        double ext = 1 - Math.pow(10, -0.4 * k * airmass(zDeg));
+        double c = sunAltDeg > 0 ? Math.pow(10, -0.4 * k * airmass(90 - sunAltDeg)) : 0;
+        double cr = Math.cos(rho * Astro.DEG);
+        double f = 6.2e7 / (rho * rho) + Math.pow(10, 6.15 - rho / 40) + Math.pow(10, 5.36) * (1.06 + cr * cr);
+        double day = SCHAEFER_DAY * ext * (f * c + 440000 * (1 - c));
+        double twilight = Math.pow(10, -0.4 * (SUN_MAG - MAG0 + 32.5 - sunAltDeg - zDeg / (360 * k))) * (100 / rho) * ext;
+        double nanoLamberts = (Math.min(day, twilight) + NIGHT_B) / 1.11e-15;
+        return (20.7233 - Math.log(nanoLamberts / 34.08)) / 0.92104;
+    }
+
+    /** A sky of {@code mu} magnitudes a square arcsecond in candela a square metre. */
+    public static double candela(double mu) {
+        return 3.183e-6 * 34.08 * Math.exp(20.7233 - 0.92104 * mu);
+    }
+
+    /**
+     * A point's light against the sky round it ("c"): its whole light (magnitude {@code mag} above the air, dimmed by
+     * {@code k} airmasses' worth at zenith distance {@code zDeg}) in pixels' worth of a sky of {@code mu}, each pixel
+     * {@code arcsecPerPx} across. Jupiter by day is 0.3 to 1: less light than one pixel of sky, spread over several.
+     */
+    public static double contrast(double mag, double zDeg, double mu, double k, double arcsecPerPx) {
+        return Math.pow(10, -0.4 * (mag + k * airmass(zDeg) - mu)) / (arcsecPerPx * arcsecPerPx);
+    }
+
+    /**
+     * How sure one frame is of a point of light {@code c} (its light in pixels' worth of sky), on a sky giving each
+     * green pixel {@code ne} electrons, the point {@code radiusPx} in radius blurred by the lens: the matched filter's
+     * signal against the sky's grain (photon noise: the square root of the electrons) on the green pixels, half of them.
+     */
+    public static double snr1(double c, double ne, double radiusPx) {
+        double r = Double.isNaN(radiusPx) ? 0 : radiusPx;
+        double sig = Math.sqrt(PSF_SIGMA * PSF_SIGMA + r * r / 4);
+        return c * Math.sqrt(ne) / (Math.sqrt(8 * Math.PI) * sig);
+    }
+
+    /** Frames to add up to be {@link #SURE} of it: the grain falls as the square root of the frames, the light adds. */
+    public static double frames(double c, double ne, double radiusPx) {
+        double s = snr1(c, ne, radiusPx);
+        return s > 0 && !Double.isNaN(s) ? (SURE / s) * (SURE / s) : Double.POSITIVE_INFINITY;
+    }
+
+    /** The frames for a sight at another sky's electrons (measured: the sky's level over its grain, squared). */
+    public static double frames(Sight s, double ne) {
+        return frames(s.contrast, ne, s.radiusPx());
+    }
+
+    /**
+     * How long to hold still for a find (seconds) at {@code fps}: {@link DayStack} adds up chunks of at least a second,
+     * each long enough on its own, and is sure only once two of three agree.
+     */
+    public static double holdSeconds(double frames, double fps) {
+        return DayStack.holdFrames(frames) / Math.max(1, fps);
+    }
+
+    /** "about 3 seconds". */
+    public static String holdWords(double seconds) {
+        long s = Math.max(1, (long) Math.ceil(seconds - 0.25));
+        return s == 1 ? "about a second" : "about " + s + " seconds";
+    }
+
+    /** A target over today: how it is now, today's findable stretches, and its best moment. */
+    public static final class Today {
+        public Target target;
+        public Sight now;
+        /** Today's stretches with it findable, {from, to} (Unix ms, to a minute), earliest first. */
+        public final List<long[]> windows = new ArrayList<long[]>();
+        /** Its best moment today (the fewest frames), or null. */
+        public Sight best;
+
+        /** A stretch that hasn't ended by {@code ms} (null: none left today). */
+        public long[] next(long ms) {
+            for (long[] w : windows) if (w[1] > ms) return w;
+            return null;
+        }
+    }
+
+    /** {@code t} today (midnight to midnight in {@code tz}) from (lat, lon). */
+    public static Today today(Target t, double lat, double lon, long nowMs, TimeZone tz) {
+        Today d = new Today();
+        d.target = t;
+        d.now = sight(t, lat, lon, nowMs);
+        long start = midnight(nowMs, tz), end = midnight(start + 30 * 3600_000L, tz);
+        boolean was = false;
+        long from = 0;
+        for (long ms = start; ms <= end; ms += STEP_MS) {
+            Sight s = sight(t, lat, lon, ms);
+            if (s.findable && (d.best == null || s.frames < d.best.frames)) d.best = s;
+            if (s.findable != was) {
+                long at = ms == start ? ms : edge(t, lat, lon, ms - STEP_MS, ms, was);
+                if (s.findable) from = at;
+                else d.windows.add(new long[]{from, at});
+            }
+            was = s.findable;
+        }
+        if (was) d.windows.add(new long[]{from, end});
+        return d;
+    }
+
+    /** Where between {@code a} (findable or not, as {@code at}) and {@code b} (the other) it changes, to a minute. */
+    static long edge(Target t, double lat, double lon, long a, long b, boolean at) {
+        while (b - a > 60_000L) {
+            long m = (a + b) / 2;
+            if (sight(t, lat, lon, m).findable == at) a = m;
+            else b = m;
+        }
+        return at ? a : b;
+    }
+
+    /**
+     * The targets findable today from (lat, lon) ({@code experts}: the faint stars too): the ones findable now first,
+     * then the rest of today's in order, then those whose stretch is over. Mercury and anything without a stretch today
+     * are left out.
+     */
+    public static List<Today> todays(double lat, double lon, long nowMs, TimeZone tz, boolean experts) {
+        List<Today> out = new ArrayList<Today>();
+        for (Target t : TARGETS) {
+            if (t.expert && !experts) continue;
+            Today d = today(t, lat, lon, nowMs, tz);
+            if (!d.windows.isEmpty() || d.now.findable) out.add(d);
+        }
+        final long now = nowMs;
+        java.util.Collections.sort(out, new java.util.Comparator<Today>() {
+            @Override
+            public int compare(Today a, Today b) {
+                return Long.compare(rank(a, now), rank(b, now));
+            }
+        });
+        return out;
+    }
+
+    /** For the order: now first, then by the next stretch's start, then the stretches over (latest first). */
+    static long rank(Today d, long now) {
+        if (d.now.findable) return Long.MIN_VALUE / 2 + (long) Math.min(1e6, d.now.frames);
+        long[] w = d.next(now);
+        if (w != null) return w[0];
+        long[] last = d.windows.isEmpty() ? null : d.windows.get(d.windows.size() - 1);
+        return Long.MAX_VALUE / 2 - (last == null ? 0 : last[1] / 1000);
+    }
+
+    /**
+     * One target in a line for the Day tab: "Jupiter: now, 36° up in the west, 103° from the Sun. Hold still about 3
+     * seconds." or when it can be found today.
+     */
+    public static String todayWords(Today d, long nowMs, TimeZone tz) {
+        Sight s = d.now;
+        String n = d.target.name;
+        if (s.findable) {
+            return String.format(Locale.US, "%s: now, %.0f° up in the %s, %.0f° from the Sun. Hold the phone still %s.", n, s.alt, way(s.az), s.elong,
+                    holdWords(holdSeconds(s.frames, 30)));
+        }
+        long[] w = d.next(nowMs);
+        if (w != null) {
+            Sight b = d.best;
+            String best = b != null && b.ms >= w[0] && b.ms <= w[1] ? String.format(Locale.US, ", best around %s (%.0f° up in the %s)",
+                    Tonight.clock(b.ms, tz), b.alt, way(b.az)) : "";
+            return String.format(Locale.US, "%s: today from %s to %s%s.", n, Tonight.clock(w[0], tz), Tonight.clock(w[1], tz), best);
+        }
+        if (!d.windows.isEmpty()) {
+            long[] last = d.windows.get(d.windows.size() - 1);
+            return String.format(Locale.US, "%s: earlier today (%s to %s).", n, Tonight.clock(d.windows.get(0)[0], tz), Tonight.clock(last[1], tz));
+        }
+        if (s.elong < TARGET_ELONG) return String.format(Locale.US, "%s: only %.0f° from the Sun, too close to look for.", n, s.elong);
+        return n + ": not in today's daylight sky.";
     }
 }

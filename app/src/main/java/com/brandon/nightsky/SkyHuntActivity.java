@@ -519,6 +519,8 @@ public final class SkyHuntActivity extends Activity {
                 // (3.11, the Plane Transit Hunter; the station's card is the Moonshot's)
                 else if (c.set == SkyHunt.Set.TRANSITS) startActivity(new Intent(SkyHuntActivity.this,
                         "transit:station".equals(c.id) ? MoonActivity.class : PlaneTransitActivity.class));
+                else if (c.set == SkyHunt.Set.DAYSTARS) startActivity(new Intent(SkyHuntActivity.this, DayTargetActivity.class) // planets and stars by day (3.11)
+                        .putExtra(DayTargetActivity.EXTRA_TARGET, DayTargetActivity.targetFor(c.id)));
                 else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)

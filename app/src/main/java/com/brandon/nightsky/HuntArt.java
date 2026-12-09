@@ -60,6 +60,8 @@ final class HuntArt {
             case TRANSITS:
                 // (3.11, the Plane Transit Hunter)
                 return "transit";
+            case DAYSTARS:
+                return "planet"; // planets and stars by day (3.11)
             default:
                 return "meteor";
         }
