@@ -1296,6 +1296,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                 SkyHunt.Outcome best = null;
                 for (String id : ids) {
                     SkyHunt.Outcome o = Hunt.catchDay(app, id, snap);
+                    BothSaw.afterCatch(SunsetActivity.this, o, snap); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
                     if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) continue;
                     lines.addAll(o.lines());
                     if (best == null || o.points > best.points) best = o;
