@@ -1539,11 +1539,14 @@ final class MeteorWatchUi implements View.OnTouchListener {
                 String name = Hunt.keepSnap(a, k.id, snap);
                 if (!name.isEmpty()) k.snap = name;
             }
-            snap.recycle();
         }
         Hunt.save(a, h);
         HuntSounds.play(a, Chimes.forCatch(o));
         a.updateHuntChip();
+        // (3.11) Family Hunt: "Both saw it?" for a meteor too, as for the Day tab's catches (a shower is watched
+        // together); it copies the snapshot before this one is let go
+        BothSaw.afterCatch(a, o, snap, true);
+        if (snap != null) snap.recycle();
         return o;
     }
 
