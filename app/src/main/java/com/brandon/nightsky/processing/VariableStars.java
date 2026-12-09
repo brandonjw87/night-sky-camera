@@ -22,7 +22,7 @@ import java.util.TimeZone;
  * (Montargès et al. 2021). T Coronae Borealis, the Blaze Star, is about magnitude 10, too faint to see, and is due to
  * flare up to about 2 for a week, as it did in 1866 and 1946.
  * <p>
- * Here: when Algol's eclipses come (its published elements, see {@link #ALGOL_EPOCH_HJD}), which one is well placed
+ * Here: when Algol's eclipses come (the Rare Sky foils' sums, {@link Foils#nextAlgolMinimum}), which one is well placed
  * tonight for the Tonight card and its plan, and the measuring itself: each star's light in the session's short frames
  * (the bright-star brackets, {@link StarBrackets}, 16 times shorter, so bright stars aren't burnt white) against an
  * ensemble of steady neighbours from the catalogue, the way the AAVSO's DSLR observers do it: the frame's zero point
@@ -72,20 +72,14 @@ public final class VariableStars {
     // ------------------------------------------------------------------------------------------------
     // Algol's eclipses
 
-    /**
-     * Algol's primary minima: heliocentric Julian date of one, and the period (days). Kreiner's up-to-date elements
-     * (Kreiner 2004, Acta Astronomica 54, 207, as the BAV quotes them: BAV Rundbrief 65 (2016) no. 2, p. 49): HJD
-     * 2452500.1750 + 2.8673390 E. They agree within 11 minutes with Sky &amp; Telescope's published minima of
-     * November and December 2025 (see the sim's VariableTest). The GCVS's older linear elements ({@link
-     * #GCVS_EPOCH_HJD}) now run more than four hours early: Algol's period has lengthened since the 1990s (its O-C, the
-     * observed minus the computed time, has risen by about 0.18 day since, Jetsu 2021, ApJ 920, 137), and the third
-     * star, Algol C, swings the times by about 7 minutes either way every 1.86 years.
+    /*
+     * Algol's primary minima come from the Rare Sky foils' elements (Foils.ALGOL_T0, a minimum measured on 18 December
+     * 2025, and Foils.ALGOL_P, the period Sky & Telescope's predictions use) and their light-time sum (Foils.helio), so
+     * the Demon Star and the "Algol at its faintest" foil never disagree. Older elements drift: the GCVS's 1980s ones
+     * (HJD 2445641.5135 + 2.8673043 E) now run more than four hours early, because Algol's period has lengthened since
+     * the 1990s (Jetsu 2021, ApJ 920, 137); and the third star, Algol C, swings the times by about 7 minutes either way
+     * every 1.86 years, so a measured minimum a few minutes off the prediction is real.
      */
-    public static final double ALGOL_EPOCH_HJD = 2452500.1750, ALGOL_PERIOD_D = 2.8673390;
-    /** The GCVS's elements (Samus et al. 2017, http://www.sai.msu.su/gcvs/gcvs/): HJD 2445641.5135 + 2.8673043 E. */
-    public static final double GCVS_EPOCH_HJD = 2445641.5135, GCVS_PERIOD_D = 2.8673043;
-    /** Light's time across one astronomical unit (days). */
-    static final double AU_LIGHT_DAYS = 499.004784 / 86400.0;
 
     /**
      * Algol's two stars (Baron et al. 2012, ApJ 752, 20; Richards 1993): the bright blue-white B8 star's radius, the
@@ -95,38 +89,31 @@ public final class VariableStars {
     public static final double ALGOL_RA_RSUN = 2.73, ALGOL_RB_RSUN = 3.48, ALGOL_A_RSUN = 14.1, ALGOL_TILT_DEG = 8.6;
     static final double ALGOL_LIGHT_A = 0.949;
 
-    /** The heliocentric correction (days) at a UTC Julian date for a star's J2000 direction: HJD = JD + this. */
-    public static double helio(double jdUtc, double[] dir) {
-        double[] s = Astro.sunOfDate(Astro.jdTt(jdUtc));
-        double au = s[3] / Astro.AU_KM;
-        // the light reaches the Earth before the Sun when the Earth is on the star's side (the Sun opposite it)
-        return -(s[0] * dir[0] + s[1] * dir[1] + s[2] * dir[2]) * au * AU_LIGHT_DAYS;
-    }
-
-    /** The UTC Julian date at the Earth of a heliocentric one, for a star. */
-    public static double jdOf(double hjd, double[] dir) {
-        double jd = hjd;
-        for (int i = 0; i < 3; i++) jd = hjd - helio(jd, dir);
-        return jd;
-    }
+    /** Algol's period (days): the foils'. */
+    public static final double ALGOL_PERIOD_D = Foils.ALGOL_P;
 
     static long msOfJd(double jd) {
         return Math.round((jd - 2440587.5) * 86_400_000.0);
     }
 
-    /** Algol's primary minimum nearest a time (Unix ms), by the given elements. */
+    /**
+     * Algol's primary minimum nearest a time (Unix ms), seen from the Earth, by given elements (a heliocentric Julian
+     * date of one, the period in days): the light's time across the Earth's orbit taken off as the foils do.
+     */
     public static long minimumNear(long ms, double epochHjd, double period) {
-        double hjd = Astro.jdUtc(ms) + helio(Astro.jdUtc(ms), ALGOL.dir);
-        double e = Math.rint((hjd - epochHjd) / period);
-        return msOfJd(jdOf(epochHjd + e * period, ALGOL.dir));
+        double jd = Astro.jdUtc(ms);
+        double e = Math.rint((jd + Foils.helio(jd) - epochHjd) / period);
+        double hjd = epochHjd + e * period, t = hjd;
+        for (int i = 0; i < 3; i++) t = hjd - Foils.helio(t);
+        return msOfJd(t);
     }
 
-    /** Algol's primary minimum nearest a time (Unix ms), by the adopted elements. */
+    /** Algol's primary minimum nearest a time (Unix ms), by the foils' elements. */
     public static long minimumNear(long ms) {
-        return minimumNear(ms, ALGOL_EPOCH_HJD, ALGOL_PERIOD_D);
+        return minimumNear(ms, Foils.ALGOL_T0, Foils.ALGOL_P);
     }
 
-    /** Algol's primary minima between two times (Unix ms), by the adopted elements, in order. */
+    /** Algol's primary minima between two times (Unix ms), in order. */
     public static List<Long> minima(long fromMs, long toMs) {
         List<Long> out = new ArrayList<Long>();
         double p = ALGOL_PERIOD_D * 86_400_000.0;
@@ -350,12 +337,29 @@ public final class VariableStars {
         void read(Shot s, short[] raw) throws IOException;
     }
 
-    /** Neighbours further than this aren't comparison stars (degrees), nor brighter or fainter than these (V). */
-    static final double COMP_RADIUS = 25, COMP_BRIGHT = -1.0, COMP_FAINT = 4.6;
-    /** At most this many comparison stars, the nearest first. */
-    static final int MAX_COMPS = 14;
+    /** Neighbours further than this aren't comparison stars (degrees). */
+    static final double COMP_RADIUS = 25;
+    /**
+     * The comparison stars come in two sets, the nearest of each: bright ones (V {@link #COMP_BRIGHT} to {@link
+     * #COMP_MID}) for the short frames, fainter ones (to {@link #COMP_FAINT}) for long frames, where the bright ones are
+     * burnt white. Each frame uses the ones it can measure well.
+     */
+    static final double COMP_BRIGHT = -1.0, COMP_MID = 4.0, COMP_FAINT = 6.0;
+    /** At most this many of each set. */
+    static final int MAX_COMPS = 16;
+    /**
+     * A comparison star counts in a frame when the light it should give (from the catalogue, not from what came out,
+     * so a faint one isn't picked just when it happens to come out bright) is at least this many times its noise.
+     */
+    static final double MIN_SNR = 8;
+    /** Twinkling and the catalogue's own small errors (magnitudes), added to each comparison star's noise. */
+    static final double COMP_FLOOR = 0.03;
     /** A frame this much dimmer than the clearest (magnitudes) is under cloud. */
     public static final double CLOUD_MAG = 0.4;
+    /** The comparison stars dimmer on one side of the picture than the other by this much (magnitudes): a patch of cloud. */
+    public static final double PATCH_MAG = 0.15;
+    /** The camera's colour term when the comparison stars can't give it (too few, or all much the same colour). */
+    static final double DEFAULT_COLOUR = 0;
 
     /**
      * Stars in the catalogue that vary by more than a few hundredths: never comparison stars. {constellation, letter}
@@ -378,15 +382,47 @@ public final class VariableStars {
         return false;
     }
 
-    /** A star's comparison stars: steady catalogue stars with a colour, near it, the nearest first. */
+    /** A star's comparison stars: steady catalogue stars with a colour, near it; the bright set, then the faint one. */
     public static int[] comparisons(BrightStars c, Star s) {
         int[] near = c.within(s.dir, COMP_RADIUS * Astro.DEG, COMP_FAINT);
-        List<int[]> keep = new ArrayList<int[]>();
+        List<int[]> bright = new ArrayList<int[]>(), faint = new ArrayList<int[]>();
         for (int i : near) {
-            if (c.vmag[i] < COMP_BRIGHT || Float.isNaN(c.bv[i]) || variable(c, i)) continue;
-            double sep = Astro.sep(s.dir, c.vec(i));
-            if (sep < 0.2 * Astro.DEG) continue;
-            keep.add(new int[]{i, (int) Math.round(sep / Astro.DEG * 1000)});
+            if (c.vmag[i] < COMP_BRIGHT || Float.isNaN(c.bv[i]) || variable(c, i) || nearWatched(c, i)) continue;
+            int sep = (int) Math.round(Astro.sep(s.dir, c.vec(i)) / Astro.DEG * 1000);
+            (c.vmag[i] <= COMP_MID ? bright : faint).add(new int[]{i, sep});
+        }
+        Comparator<int[]> nearest = new Comparator<int[]>() {
+            @Override
+            public int compare(int[] a, int[] b) {
+                return Integer.compare(a[1], b[1]);
+            }
+        };
+        Collections.sort(bright, nearest);
+        Collections.sort(faint, nearest);
+        int nb = Math.min(MAX_COMPS, bright.size()), nf = Math.min(MAX_COMPS, faint.size());
+        int[] out = new int[nb + nf];
+        for (int k = 0; k < nb; k++) out[k] = bright.get(k)[0];
+        for (int k = 0; k < nf; k++) out[nb + k] = faint.get(k)[0];
+        return out;
+    }
+
+    /** At most this many stars in the picture fit the camera's colour term. */
+    static final int MAX_COLOUR_STARS = 60;
+
+    /**
+     * The steady catalogue stars with a colour in the reference frame's picture (bright enough for the short frames),
+     * the brightest first: all of them together give the camera's colour term, the same over the whole picture, far
+     * better than a star's few neighbours can (Betelgeuse is much redder than any of its own).
+     */
+    static int[] colourStars(Setup s) {
+        BrightStars c = s.catalog;
+        double[] Rt = Rot.transpose(s.solutionR);
+        List<int[]> keep = new ArrayList<int[]>();
+        for (int i = 0; i < c.n; i++) {
+            if (c.vmag[i] > COMP_MID || c.vmag[i] < COMP_BRIGHT || Float.isNaN(c.bv[i]) || variable(c, i) || nearWatched(c, i)) continue;
+            double[] p = pixel(s, Rt, null, c.vec(i));
+            if (p == null || !inside(p, s.width, s.height, s.ringOut + 4)) continue;
+            keep.add(new int[]{i, Math.round(c.vmag[i] * 1000)});
         }
         Collections.sort(keep, new Comparator<int[]>() {
             @Override
@@ -394,10 +430,19 @@ public final class VariableStars {
                 return Integer.compare(a[1], b[1]);
             }
         });
-        int n = Math.min(MAX_COMPS, keep.size());
+        int n = Math.min(MAX_COLOUR_STARS, keep.size());
         int[] out = new int[n];
         for (int k = 0; k < n; k++) out[k] = keep.get(k)[0];
         return out;
+    }
+
+    /**
+     * Within 0.2 degrees of a watched star: never a comparison star. (The catalogue lists T CrB itself as a star of
+     * magnitude 2.0, its brightness in the 1866 eruption.)
+     */
+    static boolean nearWatched(BrightStars c, int i) {
+        for (Star w : ALL) if (Astro.sep(w.dir, c.vec(i)) < 0.2 * Astro.DEG) return true;
+        return false;
     }
 
     /** One frame of a star's night. */
@@ -470,10 +515,60 @@ public final class VariableStars {
         }
     }
 
-    /** One star's measurement in a frame: flux per second (shading taken out), its noise, the centre, and saturation. */
+    /**
+     * One star's measurement in a frame: flux per second (shading taken out), its noise (the sky's part, and the factor
+     * that gives the light's own: its variance is {@code perFlux} times the light), the centre, and saturation.
+     */
     static final class Phot {
-        double flux = Double.NaN, err = Double.NaN, x, y, bgSigma = Double.NaN;
+        double flux = Double.NaN, err = Double.NaN, skyErr = Double.NaN, perFlux = Double.NaN, x, y, bgSigma = Double.NaN;
         boolean saturated, ok;
+    }
+
+    /**
+     * One watched star through the session, and its comparison stars, as measured frame by frame: their light (flux a
+     * second; NaN where not measured or burnt white), the sky's noise there and the light's noise factor (see {@link
+     * Phot}), where they were in the frame, and their airmass.
+     */
+    static final class Track {
+        final Star star;
+        final int[] comps;
+        final double[][] flux, skyErr, perFlux, x, y, air;
+        final boolean[][] sat;
+        final double[] tFlux, tSkyErr, tPerFlux, tx, ty, tAir;
+        final boolean[] tSat, inPic;
+
+        Track(Star star, int[] comps, int n) {
+            this.star = star;
+            this.comps = comps;
+            int m = comps.length;
+            flux = nans(n, m);
+            skyErr = nans(n, m);
+            perFlux = nans(n, m);
+            x = nans(n, m);
+            y = nans(n, m);
+            air = nans(n, m);
+            sat = new boolean[n][m];
+            tFlux = nans(n);
+            tSkyErr = nans(n);
+            tPerFlux = nans(n);
+            tx = nans(n);
+            ty = nans(n);
+            tAir = nans(n);
+            tSat = new boolean[n];
+            inPic = new boolean[n];
+        }
+    }
+
+    static double[][] nans(int n, int m) {
+        double[][] a = new double[n][m];
+        for (double[] r : a) Arrays.fill(r, Double.NaN);
+        return a;
+    }
+
+    static double[] nans(int n) {
+        double[] a = new double[n];
+        Arrays.fill(a, Double.NaN);
+        return a;
     }
 
     /**
@@ -490,42 +585,27 @@ public final class VariableStars {
             out.startMs = Math.min(out.startMs, sh.utcMs);
             out.endMs = Math.max(out.endMs, sh.utcMs);
         }
-        int W = s.width, H = s.height;
-        // each star and its comparison stars
-        int nT = ALL.length;
-        int[][] comps = new int[nT][];
-        double[][][] mags = new double[nT][][], errs = new double[nT][][], air = new double[nT][][];
-        double[][] tMag = new double[nT][], tErr = new double[nT][], tAir = new double[nT][];
-        boolean[][] tSat = new boolean[nT][], inPic = new boolean[nT][];
-        for (int k = 0; k < nT; k++) {
-            comps[k] = comparisons(s.catalog, ALL[k]);
-            int n = shots.size(), m = comps[k].length;
-            mags[k] = new double[n][m];
-            errs[k] = new double[n][m];
-            air[k] = new double[n][m];
-            tMag[k] = new double[n];
-            tErr[k] = new double[n];
-            tAir[k] = new double[n];
-            tSat[k] = new boolean[n];
-            inPic[k] = new boolean[n];
-            for (double[] r : mags[k]) Arrays.fill(r, Double.NaN);
-            Arrays.fill(tMag[k], Double.NaN);
-        }
+        int W = s.width, H = s.height, n = shots.size(), nT = ALL.length;
+        Track[] tracks = new Track[nT];
+        for (int k = 0; k < nT; k++) tracks[k] = new Track(ALL[k], comparisons(s.catalog, ALL[k]), n);
+        // the whole picture's bright stars, for the camera's colour term
+        Track picture = new Track(null, colourStars(s), n);
         // which stars each frame holds (from where the sky lay), so a frame with none of them isn't read
         double[] Rt = Rot.transpose(s.solutionR);
+        double margin = s.ringOut + 4;
         short[] raw = null;
-        for (int f = 0; f < shots.size(); f++) {
+        for (int f = 0; f < n; f++) {
             if (progress != null) {
                 if (progress.cancelled()) throw new CancelledException();
-                progress.update("Measuring the variable stars", f / (float) shots.size());
+                progress.update("Measuring the variable stars", f / (float) n);
             }
             Shot sh = shots.get(f);
             double[][] tp = new double[nT][];
             boolean any = false;
             for (int k = 0; k < nT; k++) {
                 tp[k] = pixel(s, Rt, sh.R, ALL[k].dir);
-                if (tp[k] != null && inside(tp[k], W, H, s.ringOut + 4)) {
-                    inPic[k][f] = true;
+                if (tp[k] != null && inside(tp[k], W, H, margin)) {
+                    tracks[k].inPic[f] = true;
                     any = true;
                 }
             }
@@ -534,39 +614,52 @@ public final class VariableStars {
             reader.read(sh, raw);
             double[] enu = Double.isNaN(s.latDeg) ? null : Astro.j2000ToEnu(Astro.jdUtc(sh.utcMs), s.latDeg * Astro.DEG, s.lonDeg * Astro.DEG);
             for (int k = 0; k < nT; k++) {
-                if (!inPic[k][f]) continue;
+                Track t = tracks[k];
+                if (!t.inPic[f]) continue;
                 // T CrB is usually far too faint to centre on: it's measured where it should be
-                boolean forced = ALL[k] == T_CRB;
-                Phot p = phot(raw, s, sh, tp[k][0], tp[k][1], !forced);
-                tSat[k][f] = p.saturated;
-                tAir[k][f] = airmass(enu, ALL[k].dir);
+                Phot p = phot(raw, s, sh, tp[k][0], tp[k][1], ALL[k] != T_CRB);
+                t.tSat[f] = p.saturated;
+                t.tAir[f] = airmass(enu, ALL[k].dir);
+                t.tx[f] = p.ok ? p.x : tp[k][0];
+                t.ty[f] = p.ok ? p.y : tp[k][1];
                 if (p.ok) {
-                    tMag[k][f] = p.flux > 0 ? -2.5 * Math.log10(p.flux) : Double.POSITIVE_INFINITY;
-                    tErr[k][f] = p.flux > 0 ? 1.0857 * p.err / p.flux : Double.NaN;
-                    if (forced) tErr[k][f] = p.err; // T CrB: the noise in flux, for its limit
+                    t.tFlux[f] = p.flux;
+                    t.tSkyErr[f] = p.skyErr;
+                    t.tPerFlux[f] = p.perFlux;
                 }
-                for (int j = 0; j < comps[k].length; j++) {
-                    int ci = comps[k][j];
-                    double[] cp = pixel(s, Rt, sh.R, s.catalog.vec(ci));
-                    if (cp == null || !inside(cp, W, H, s.ringOut + 4)) continue;
-                    Phot q = phot(raw, s, sh, cp[0], cp[1], true);
-                    if (!q.ok || q.saturated || !(q.flux > 0) || q.err > 0.25 * q.flux) continue;
-                    mags[k][f][j] = -2.5 * Math.log10(q.flux);
-                    errs[k][f][j] = 1.0857 * q.err / q.flux;
-                    air[k][f][j] = airmass(enu, s.catalog.vec(ci));
-                }
-                if (forced && p.ok) tMag[k][f] = p.flux; // kept as flux for T CrB, turned into V below
+                measureComps(t, f, raw, s, sh, Rt, enu, margin);
             }
+            picture.inPic[f] = true;
+            measureComps(picture, f, raw, s, sh, Rt, enu, margin);
         }
-        for (int k = 0; k < nT; k++) {
+        // the camera's colour term from the whole picture, when its stars give it
+        Ens pe = ensemble(s, picture, Double.NaN);
+        double colour = pe.fitted ? pe.colour : Double.NaN;
+        for (Track t : tracks) {
             boolean anyIn = false;
-            for (boolean b : inPic[k]) anyIn |= b;
-            if (!anyIn) continue;
-            Watch w = solve(s, ALL[k], shots, comps[k], mags[k], errs[k], air[k], tMag[k], tErr[k], tAir[k], tSat[k], inPic[k]);
-            if (w != null) out.watches.add(w);
+            for (boolean b : t.inPic) anyIn |= b;
+            if (anyIn) out.watches.add(solve(s, shots, t, colour));
         }
         if (progress != null) progress.update("Measuring the variable stars", 1f);
         return out;
+    }
+
+    /** A track's comparison stars in frame f: each one in the picture measured, its sky's noise kept even when it's burnt white. */
+    static void measureComps(Track t, int f, short[] raw, Setup s, Shot sh, double[] Rt, double[] enu, double margin) {
+        for (int j = 0; j < t.comps.length; j++) {
+            int ci = t.comps[j];
+            double[] cp = pixel(s, Rt, sh.R, s.catalog.vec(ci));
+            if (cp == null || !inside(cp, s.width, s.height, margin)) continue;
+            Phot q = phot(raw, s, sh, cp[0], cp[1], true);
+            if (!q.ok) continue;
+            t.air[f][j] = airmass(enu, s.catalog.vec(ci));
+            t.x[f][j] = q.x;
+            t.y[f][j] = q.y;
+            t.skyErr[f][j] = q.skyErr;
+            t.perFlux[f][j] = q.perFlux;
+            t.sat[f][j] = q.saturated;
+            if (!q.saturated) t.flux[f][j] = q.flux;
+        }
     }
 
     /** A star's place in a frame (pixels), or null when it's behind the camera. */
@@ -711,7 +804,9 @@ public final class VariableStars {
         }
         double e = sh.exposure > 0 ? sh.exposure : 1;
         out.flux = 2 * sum * gain / e;
-        out.err = 2 * Math.sqrt(n * skySd * skySd + Math.max(0, sum)) * gain / e;
+        out.skyErr = 2 * Math.sqrt(n) * skySd * gain / e;
+        out.perFlux = 2 * gain / e;
+        out.err = Math.sqrt(out.skyErr * out.skyErr + out.perFlux * Math.max(0, out.flux));
         out.x = cx;
         out.y = cy;
         out.saturated = saturated;
@@ -724,162 +819,181 @@ public final class VariableStars {
         return (n & 1) == 1 ? sorted[n / 2] : 0.5f * (sorted[n / 2 - 1] + sorted[n / 2]);
     }
 
+    /** One set of comparison stars worked through the session (see {@link #ensemble}). */
+    static final class Ens {
+        /** The colour term, and whether the stars gave it (rather than {@link #DEFAULT_COLOUR} or a given one). */
+        double colour;
+        boolean fitted;
+        double[] V, BV, zp, scat, delta;
+        int[] nc;
+        boolean[] bad;
+        boolean[][] use;
+        double[][] mag, noise;
+    }
+
     /**
-     * The ensemble: each frame's zero point from the comparison stars (each against its catalogue V, its colour and its
-     * airmass), the colour term fitted on them, and each one's small catalogue error measured against the rest (so a
-     * star leaving the picture doesn't shift the zero point); then the star's brightness in each frame, and the frames
-     * under cloud (much dimmer than the clearest, or the comparison stars disagreeing) left out.
+     * The ensemble: each frame's zero point from the comparison stars it measures well (each against its catalogue V,
+     * its colour and its airmass), the colour term fitted on them (or {@code fixedColour}, when it's a number), and
+     * each one's small catalogue error measured against the rest (so a star leaving the picture doesn't shift the zero
+     * point; one far off the line, a double star or an unknown variable, is left out).
      */
-    static Watch solve(Setup s, Star star, List<Shot> shots, int[] comps, double[][] mags, double[][] errs, double[][] air,
-                       double[] tMag, double[] tErr, double[] tAir, boolean[] tSat, boolean[] inPic) {
-        int n = shots.size(), m = comps.length;
+    static Ens ensemble(Setup s, Track t, double fixedColour) {
+        int n = t.flux.length, m = t.comps.length;
+        BrightStars c = s.catalog;
+        double kx = Double.isNaN(s.latDeg) ? 0 : s.extinction;
+        Ens e = new Ens();
+        double[] V = e.V = new double[m], BV = e.BV = new double[m];
+        for (int j = 0; j < m; j++) {
+            V[j] = c.vmag[t.comps[j]];
+            BV[j] = c.bv[t.comps[j]];
+        }
+        double[][] mag = e.mag = new double[n][m];
+        for (int f = 0; f < n; f++) {
+            for (int j = 0; j < m; j++) mag[f][j] = t.flux[f][j] > 0 ? -2.5 * Math.log10(t.flux[f][j]) : Double.NaN;
+        }
+        double colour = Double.isNaN(fixedColour) ? DEFAULT_COLOUR : fixedColour;
+        double[] delta = e.delta = new double[m], zp = e.zp = nans(n), scat = e.scat = nans(n);
+        int[] nc = e.nc = new int[n];
+        boolean[] bad = e.bad = new boolean[m];
+        boolean[][] use = e.use = new boolean[n][m];
+        double[][] noise = e.noise = nans(n, m);
+        // a first zero point in each frame: the median over the comparison stars plainly seen
+        double[] tmp = new double[Math.max(n, m)];
+        for (int f = 0; f < n; f++) {
+            int k = 0;
+            for (int j = 0; j < m; j++) {
+                double F = t.flux[f][j];
+                if (!(F > 0) || Double.isNaN(t.air[f][j])) continue;
+                if (F < 5 * Math.sqrt(t.skyErr[f][j] * t.skyErr[f][j] + t.perFlux[f][j] * F)) continue;
+                tmp[k++] = V[j] + colour * BV[j] + kx * t.air[f][j] - mag[f][j];
+            }
+            if (k > 0) zp[f] = medianOf(tmp, k);
+        }
+        for (int it = 0; it < 8; it++) {
+            // each frame's zero point: the weighted mean over the comparison stars it measures well, far-off ones left out
+            for (int f = 0; f < n; f++) {
+                nc[f] = 0;
+                for (int j = 0; j < m; j++) use[f][j] = false;
+                if (Double.isNaN(zp[f])) continue;
+                for (int j = 0; j < m; j++) {
+                    if (bad[j] || Double.isNaN(mag[f][j]) || Double.isNaN(t.air[f][j])) continue;
+                    double ex = Math.pow(10, -0.4 * (V[j] + colour * BV[j] + kx * t.air[f][j] + delta[j] - zp[f]));
+                    double sig = Math.sqrt(t.skyErr[f][j] * t.skyErr[f][j] + t.perFlux[f][j] * ex);
+                    if (ex < MIN_SNR * sig) continue;
+                    noise[f][j] = 1.0857 * sig / ex;
+                    use[f][j] = true;
+                }
+                double z0 = Double.NaN, rms = 0;
+                for (int pass = 0; pass < 2; pass++) {
+                    double sw = 0, sz = 0, s2 = 0;
+                    int k = 0;
+                    for (int j = 0; j < m; j++) {
+                        if (!use[f][j]) continue;
+                        double z = V[j] + colour * BV[j] + kx * t.air[f][j] + delta[j] - mag[f][j];
+                        double e2 = noise[f][j] * noise[f][j] + COMP_FLOOR * COMP_FLOOR;
+                        if (pass == 1 && nCount(use[f]) >= 4 && Math.abs(z - z0) > Math.max(3 * Math.sqrt(e2), 2.5 * Math.max(rms, 0.02))) {
+                            use[f][j] = false;
+                            continue;
+                        }
+                        sw += 1 / e2;
+                        sz += z / e2;
+                        k++;
+                    }
+                    if (sw == 0) break;
+                    z0 = sz / sw;
+                    for (int j = 0; j < m; j++) {
+                        if (!use[f][j]) continue;
+                        double z = V[j] + colour * BV[j] + kx * t.air[f][j] + delta[j] - mag[f][j];
+                        double e2 = noise[f][j] * noise[f][j] + COMP_FLOOR * COMP_FLOOR;
+                        s2 += (z - z0) * (z - z0) / e2;
+                    }
+                    rms = Math.sqrt(s2 / sw);
+                    nc[f] = k;
+                }
+                if (nc[f] < 2 || Double.isNaN(z0)) {
+                    zp[f] = Double.NaN;
+                    nc[f] = 0;
+                    continue;
+                }
+                zp[f] = z0;
+                scat[f] = rms;
+            }
+            // each comparison star's median offset from the frames' zero points: its colour, and its catalogue error
+            double[] g = nans(m), gw = new double[m];
+            for (int j = 0; j < m; j++) {
+                int k = 0;
+                for (int f = 0; f < n; f++) if (use[f][j]) tmp[k++] = V[j] + kx * t.air[f][j] - mag[f][j] - zp[f];
+                if (k < 2) continue;
+                double med = medianOf(tmp, k);
+                for (int i = 0; i < k; i++) tmp[i] = Math.abs(tmp[i] - med);
+                double sd = Math.max(0.01, 1.4826 * medianOf(tmp, k));
+                g[j] = med;
+                gw[j] = 1 / (1.57 * sd * sd / k + COMP_FLOOR * COMP_FLOOR);
+            }
+            // g = a0 - colour BV - delta: the line through them gives the colour term, what's left each one's error
+            double[] line = colourLine(g, gw, BV, bad, fixedColour);
+            if (line == null) break;
+            colour = line[1];
+            e.fitted = line[2] > 0;
+            if (it >= 1) {
+                // one far off the line is a double star or a variable the catalogue doesn't say: left out
+                double[] r = new double[m];
+                int k = 0;
+                for (int j = 0; j < m; j++) if (!bad[j] && !Double.isNaN(g[j])) r[k++] = Math.abs(g[j] - (line[0] - colour * BV[j]));
+                double lim = k >= 4 ? Math.max(0.15, 4 * 1.4826 * medianOf(r, k)) : 1e9;
+                for (int j = 0; j < m; j++) if (!bad[j] && !Double.isNaN(g[j]) && Math.abs(g[j] - (line[0] - colour * BV[j])) > lim) bad[j] = true;
+            }
+            for (int j = 0; j < m; j++) {
+                delta[j] = bad[j] || Double.isNaN(g[j]) ? 0 : Math.max(-0.15, Math.min(0.15, -(g[j] - (line[0] - colour * BV[j]))));
+            }
+        }
+        e.colour = colour;
+        return e;
+    }
+
+    /**
+     * A watched star through the session: its comparison stars' ensemble (with the camera's colour term from the whole
+     * picture, {@code colour}, when that's a number), then its brightness in each frame, and the frames under cloud left
+     * out: much dimmer than the clearest, the comparison stars gone, disagreeing, or dimmer on one side of the picture.
+     */
+    static Watch solve(Setup s, List<Shot> shots, Track t, double pictureColour) {
+        int n = shots.size(), m = t.comps.length;
+        Star star = t.star;
         BrightStars c = s.catalog;
         Watch w = new Watch();
         w.star = star;
         double kx = Double.isNaN(s.latDeg) ? 0 : s.extinction;
-        double[] V = new double[m], BV = new double[m];
-        for (int j = 0; j < m; j++) {
-            V[j] = c.vmag[comps[j]];
-            BV[j] = c.bv[comps[j]];
-        }
-        double colour = 0;
-        double[] delta = new double[m], sig = new double[m], zp = new double[n], scat = new double[n];
-        int[] nc = new int[n];
-        Arrays.fill(sig, 0.05);
-        Arrays.fill(zp, Double.NaN);
-        double bvMin = 9, bvMax = -9;
-        for (int j = 0; j < m; j++) {
-            bvMin = Math.min(bvMin, BV[j]);
-            bvMax = Math.max(bvMax, BV[j]);
-        }
-        boolean fitColour = bvMax - bvMin >= 0.5;
-        boolean[][] out = new boolean[n][m];
-        for (int it = 0; it < 6; it++) {
-            // each frame's zero point: the weighted mean over its comparison stars, the far-off ones left out
-            for (int f = 0; f < n; f++) {
-                zp[f] = Double.NaN;
-                nc[f] = 0;
-                double sw = 0, sz = 0;
-                for (int j = 0; j < m; j++) {
-                    out[f][j] = false;
-                    if (Double.isNaN(mags[f][j]) || Double.isNaN(air[f][j])) continue;
-                    double z = V[j] + colour * BV[j] + kx * air[f][j] + delta[j] - mags[f][j];
-                    double wt = 1 / (sig[j] * sig[j] + errs[f][j] * errs[f][j] + 1e-4);
-                    sw += wt;
-                    sz += wt * z;
-                }
-                if (sw == 0) continue;
-                double z0 = sz / sw;
-                // once round: the comparison stars far from the rest are left out of this frame
-                double ss = 0;
-                int cnt = 0;
-                for (int j = 0; j < m; j++) {
-                    if (Double.isNaN(mags[f][j]) || Double.isNaN(air[f][j])) continue;
-                    double r = V[j] + colour * BV[j] + kx * air[f][j] + delta[j] - mags[f][j] - z0;
-                    ss += r * r;
-                    cnt++;
-                }
-                double rms = Math.sqrt(ss / Math.max(1, cnt));
-                sw = 0;
-                sz = 0;
-                double s2 = 0;
-                for (int j = 0; j < m; j++) {
-                    if (Double.isNaN(mags[f][j]) || Double.isNaN(air[f][j])) continue;
-                    double z = V[j] + colour * BV[j] + kx * air[f][j] + delta[j] - mags[f][j];
-                    double lim = Math.max(3 * sig[j], 2.5 * Math.max(rms, 0.02));
-                    if (it > 0 && Math.abs(z - z0) > lim) {
-                        out[f][j] = true;
-                        continue;
-                    }
-                    double wt = 1 / (sig[j] * sig[j] + errs[f][j] * errs[f][j] + 1e-4);
-                    sw += wt;
-                    sz += wt * z;
-                    s2 += wt * (z - z0) * (z - z0);
-                    nc[f]++;
-                }
-                if (sw == 0 || nc[f] < 2) continue;
-                zp[f] = sz / sw;
-                scat[f] = Math.sqrt(s2 / sw);
-            }
-            // each comparison star's median offset from the frames' zero points: its colour, and its catalogue error
-            double[] g = new double[m];
-            int[] ng = new int[m];
-            double[] tmp = new double[n];
-            for (int j = 0; j < m; j++) {
-                int k = 0;
-                for (int f = 0; f < n; f++) {
-                    if (Double.isNaN(zp[f]) || Double.isNaN(mags[f][j]) || Double.isNaN(air[f][j]) || out[f][j]) continue;
-                    tmp[k++] = V[j] + kx * air[f][j] - mags[f][j] - zp[f];
-                }
-                ng[j] = k;
-                if (k == 0) {
-                    g[j] = Double.NaN;
-                    continue;
-                }
-                double[] a = Arrays.copyOf(tmp, k);
-                Arrays.sort(a);
-                g[j] = a[k / 2];
-                // its own scatter frame to frame
-                for (int i = 0; i < k; i++) a[i] = Math.abs(a[i] - g[j]);
-                Arrays.sort(a);
-                sig[j] = Math.max(0.01, 1.4826 * a[k / 2]);
-            }
-            // g = a0 - colour BV - delta: the line through them gives the colour term, what's left each one's error
-            double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
-            for (int j = 0; j < m; j++) {
-                if (Double.isNaN(g[j]) || ng[j] < 2) continue;
-                double wt = 1 / (sig[j] * sig[j] + 0.03 * 0.03);
-                sw += wt;
-                sx += wt * BV[j];
-                sy += wt * g[j];
-                sxx += wt * BV[j] * BV[j];
-                sxy += wt * BV[j] * g[j];
-            }
-            if (sw == 0) break;
-            double slope = 0, a0 = sy / sw;
-            double den = sw * sxx - sx * sx;
-            if (fitColour && den > 1e-9) {
-                slope = (sw * sxy - sx * sy) / den;
-                a0 = (sy - slope * sx) / sw;
-            }
-            colour = Math.max(-0.5, Math.min(0.5, -slope));
-            for (int j = 0; j < m; j++) {
-                if (Double.isNaN(g[j]) || ng[j] < 2) {
-                    delta[j] = 0;
-                    continue;
-                }
-                // what the line doesn't explain, kept within the catalogue's few hundredths
-                delta[j] = Math.max(-0.15, Math.min(0.15, -(g[j] - (a0 - colour * BV[j]))));
-            }
-        }
+        Ens e = ensemble(s, t, pictureColour);
+        double colour = e.colour;
+        double[] V = e.V, BV = e.BV, zp = e.zp, scat = e.scat, delta = e.delta;
+        int[] nc = e.nc;
+        boolean[][] use = e.use;
+        double[][] mag = e.mag, noise = e.noise;
+        double[] tmp = new double[Math.max(n, m)];
         w.colourTerm = colour;
         // the comparison stars used, by name
         StringBuilder names = new StringBuilder();
         int usedComps = 0;
         for (int j = 0; j < m; j++) {
             boolean any = false;
-            for (int f = 0; f < n && !any; f++) any = !Double.isNaN(mags[f][j]) && !out[f][j];
+            for (int f = 0; f < n && !any; f++) any = use[f][j];
             if (!any) continue;
             usedComps++;
-            String l = c.label(comps[j]);
+            String l = c.label(t.comps[j]);
             if (usedComps <= 6 && !l.isEmpty()) names.append(names.length() == 0 ? "" : ", ").append(l);
         }
         w.comps = usedComps;
         w.compNames = names.toString();
-        // the clearest frames' zero point (by kind of frame: the short and the long ones' needn't quite agree)
+        // the clearest frames' zero point (by kind of frame: the short and the long ones' needn't quite agree), the usual scatter
         double clearShort = clearest(zp, shots, true), clearLong = clearest(zp, shots, false);
-        double[] sc = new double[n];
         int ns = 0;
-        for (int f = 0; f < n; f++) if (!Double.isNaN(zp[f]) && nc[f] >= 3) sc[ns++] = scat[f];
-        double typical = 0.03;
-        if (ns > 0) {
-            double[] a = Arrays.copyOf(sc, ns);
-            Arrays.sort(a);
-            typical = Math.max(0.015, a[ns / 2]);
-        }
+        for (int f = 0; f < n; f++) if (!Double.isNaN(zp[f]) && nc[f] >= 3) tmp[ns++] = scat[f];
+        double typical = ns > 0 ? Math.max(0.015, medianOf(tmp, ns)) : 0.03;
+        // a patch of cloud: the comparison stars dimmer on one side of the picture than the session usually has them
+        double[] patch = patches(t, use, noise, zp, V, BV, delta, mag, colour, kx);
         boolean nova = star == T_CRB;
         for (int f = 0; f < n; f++) {
-            if (!inPic[f]) continue;
+            if (!t.inPic[f]) continue;
             Shot sh = shots.get(f);
             Point p = new Point();
             p.ms = sh.utcMs;
@@ -890,35 +1004,44 @@ public final class VariableStars {
             double clear = sh.isShort ? clearShort : clearLong;
             p.dimming = Double.isNaN(zp[f]) || Double.isNaN(clear) ? Double.NaN : clear - zp[f];
             if (Double.isNaN(zp[f]) || nc[f] < 3) {
-                p.why = "too few comparison stars";
+                // enough of them in the picture that a clear sky would have shown: cloud hid them
+                if (clearCount(t, f, clear, V, BV, delta, colour, kx) >= 3) {
+                    p.why = "cloud (the comparison stars faded away)";
+                    w.cloudy++;
+                } else {
+                    p.why = "too few comparison stars";
+                }
             } else if (p.dimming > CLOUD_MAG) {
                 p.why = String.format(Locale.US, "cloud (the stars %.1f magnitudes dimmer)", p.dimming);
                 w.cloudy++;
             } else if (scat[f] > Math.max(0.06, 3 * typical)) {
                 p.why = String.format(Locale.US, "patchy cloud (the comparison stars disagree by %.2f)", scat[f]);
                 w.cloudy++;
-            } else if (tSat[f] && !nova) {
+            } else if (patch[f] > PATCH_MAG) {
+                p.why = String.format(Locale.US, "patchy cloud (the stars %.2f magnitudes dimmer on one side)", patch[f]);
+                w.cloudy++;
+            } else if (t.tSat[f] && !nova) {
                 p.why = "too bright in this frame (burnt white)";
-            } else if (nova) {
-                // T CrB: its light where it should be, as a magnitude if it's there at all
-                double flux = tMag[f], ferr = tErr[f];
-                if (Double.isNaN(flux) && !tSat[f]) {
-                    p.why = "not measured";
-                } else {
-                    double air1 = Double.isNaN(tAir[f]) ? 1 : tAir[f];
-                    double base = zp[f] - colour * star.bv - kx * air1;
-                    p.err = Double.isNaN(ferr) || ferr <= 0 ? Double.NaN : base - 2.5 * Math.log10(5 * ferr);
-                    if (tSat[f]) p.v = base - 2.5 * Math.log10(Math.max(1, flux));
-                    else p.v = flux > 3 * ferr ? base - 2.5 * Math.log10(flux) : Double.NaN;
-                    p.used = true;
-                }
-            } else if (Double.isNaN(tMag[f]) || Double.isInfinite(tMag[f])) {
+            } else if (Double.isNaN(t.tFlux[f])) {
                 p.why = "not measured";
             } else {
-                double air1 = Double.isNaN(tAir[f]) ? 1 : tAir[f];
-                p.v = tMag[f] - colour * star.bv - kx * air1 + zp[f];
-                p.err = Math.sqrt(tErr[f] * tErr[f] + typical * typical / Math.max(1, nc[f]));
-                p.used = true;
+                double air1 = Double.isNaN(t.tAir[f]) ? 1 : t.tAir[f];
+                double base = zp[f] - colour * star.bv - kx * air1;
+                double F = t.tFlux[f], sig = Math.sqrt(t.tSkyErr[f] * t.tSkyErr[f] + t.tPerFlux[f] * Math.max(0, F));
+                if (nova) {
+                    // T CrB: its light where it should be, as a magnitude if it's there at all; the faintest the frame would show
+                    p.err = t.tSkyErr[f] > 0 ? base - 2.5 * Math.log10(5 * t.tSkyErr[f]) : Double.NaN;
+                    if (t.tSat[f]) p.v = base - 2.5 * Math.log10(Math.max(1, F));
+                    else p.v = F > 3 * sig ? base - 2.5 * Math.log10(F) : Double.NaN;
+                    p.used = true;
+                } else if (!(F > 0)) {
+                    p.why = "not measured";
+                } else {
+                    p.v = base - 2.5 * Math.log10(F);
+                    double er = 1.0857 * sig / F;
+                    p.err = Math.sqrt(er * er + typical * typical / Math.max(1, nc[f]));
+                    p.used = true;
+                }
             }
             if (p.used) w.used++;
             w.points.add(p);
@@ -933,6 +1056,135 @@ public final class VariableStars {
         else if (star == BETELGEUSE) betelgeuse(w);
         else tcrb(w);
         return w;
+    }
+
+    static int nCount(boolean[] b) {
+        int k = 0;
+        for (boolean x : b) if (x) k++;
+        return k;
+    }
+
+    /** The median of the first k values (they're reordered). */
+    static double medianOf(double[] a, int k) {
+        double[] b = Arrays.copyOf(a, k);
+        Arrays.sort(b);
+        return (k & 1) == 1 ? b[k / 2] : 0.5 * (b[k / 2 - 1] + b[k / 2]);
+    }
+
+    /**
+     * The line g = a0 - colour BV through the comparison stars' offsets (weighted): {a0, colour, 1 if fitted}. The colour
+     * term is {@code fixed} when that's a number; else fitted when four of them at least span half a magnitude in B-V,
+     * else {@link #DEFAULT_COLOUR}. Null when there's no star.
+     */
+    static double[] colourLine(double[] g, double[] gw, double[] BV, boolean[] bad, double fixed) {
+        double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, lo = 9, hi = -9;
+        int k = 0;
+        for (int j = 0; j < g.length; j++) {
+            if (bad[j] || Double.isNaN(g[j])) continue;
+            double wt = gw[j];
+            sw += wt;
+            sx += wt * BV[j];
+            sy += wt * g[j];
+            sxx += wt * BV[j] * BV[j];
+            sxy += wt * BV[j] * g[j];
+            lo = Math.min(lo, BV[j]);
+            hi = Math.max(hi, BV[j]);
+            k++;
+        }
+        if (sw == 0) return null;
+        if (!Double.isNaN(fixed)) return new double[]{(sy + fixed * sx) / sw, fixed, 0};
+        double den = sw * sxx - sx * sx;
+        if (k >= 4 && hi - lo >= 0.5 && den > 1e-9) {
+            double slope = (sw * sxy - sx * sy) / den;
+            double colour = Math.max(-0.5, Math.min(0.5, -slope));
+            return new double[]{(sy + colour * sx) / sw, colour, 1};
+        }
+        return new double[]{(sy + DEFAULT_COLOUR * sx) / sw, DEFAULT_COLOUR, 0};
+    }
+
+    /**
+     * Each frame's patch of cloud (magnitudes): a plane fitted through the comparison stars' zero points across the
+     * picture, less the session's usual tilt (the lens's shading is never quite flat), across their spread; 0 where
+     * the tilt is no more than the stars' own noise could make (or too few stars to tell).
+     */
+    static double[] patches(Track t, boolean[][] use, double[][] noise, double[] zp, double[] V, double[] BV, double[] delta, double[][] mag,
+                            double colour, double kx) {
+        int n = zp.length, m = V.length;
+        double[] gx = nans(n), gy = nans(n), span = nans(n), out = new double[n];
+        double[][] inv = new double[n][];
+        for (int f = 0; f < n; f++) {
+            if (Double.isNaN(zp[f]) || nCount(use[f]) < 6 || Double.isNaN(t.tx[f])) continue;
+            double[][] M = new double[3][4];
+            double sd = 0, sw = 0;
+            double[] r = new double[m], wt = new double[m], dx = new double[m], dy = new double[m];
+            for (int j = 0; j < m; j++) {
+                if (!use[f][j]) continue;
+                r[j] = V[j] + colour * BV[j] + kx * t.air[f][j] + delta[j] - mag[f][j] - zp[f];
+                wt[j] = 1 / (COMP_FLOOR * COMP_FLOOR + noise[f][j] * noise[f][j]);
+                dx[j] = (t.x[f][j] - t.tx[f]) / 1000;
+                dy[j] = (t.y[f][j] - t.ty[f]) / 1000;
+                double[] row = {1, dx[j], dy[j]};
+                for (int a = 0; a < 3; a++) {
+                    for (int b = 0; b < 3; b++) M[a][b] += wt[j] * row[a] * row[b];
+                    M[a][3] += wt[j] * row[a] * r[j];
+                }
+                sd += wt[j] * (dx[j] * dx[j] + dy[j] * dy[j]);
+                sw += wt[j];
+            }
+            double[][] N = {M[0].clone(), M[1].clone(), M[2].clone()};
+            double[] sol = LightCurve.solve3(M);
+            if (sol == null) continue;
+            // the residuals' own size against their expected noise: the tilt's noise scaled by it
+            double chi = 0;
+            int k = 0;
+            for (int j = 0; j < m; j++) {
+                if (!use[f][j]) continue;
+                double e = r[j] - sol[0] - sol[1] * dx[j] - sol[2] * dy[j];
+                chi += wt[j] * e * e;
+                k++;
+            }
+            double s2 = Math.max(1, chi / Math.max(1, k - 3));
+            // the tilt's inverse covariance: the normal matrix with the mean taken out
+            double a = N[0][0];
+            inv[f] = new double[]{(N[1][1] - N[0][1] * N[0][1] / a) / s2, (N[1][2] - N[0][1] * N[0][2] / a) / s2,
+                    (N[2][2] - N[0][2] * N[0][2] / a) / s2};
+            gx[f] = sol[1];
+            gy[f] = sol[2];
+            span[f] = 2 * Math.sqrt(sd / sw);
+        }
+        double[] a = new double[n], b = new double[n];
+        int k = 0;
+        for (int f = 0; f < n; f++) {
+            if (Double.isNaN(gx[f])) continue;
+            a[k] = gx[f];
+            b[k++] = gy[f];
+        }
+        if (k == 0) return out;
+        double mx = medianOf(a, k), my = medianOf(b, k);
+        for (int f = 0; f < n; f++) {
+            if (Double.isNaN(gx[f])) continue;
+            double ux = gx[f] - mx, uy = gy[f] - my;
+            double chi2 = inv[f][0] * ux * ux + 2 * inv[f][1] * ux * uy + inv[f][2] * uy * uy;
+            // two numbers' worth of noise: more than 16 happens by chance once in 3000 frames
+            if (chi2 > 16) out[f] = Math.hypot(ux, uy) * span[f];
+        }
+        return out;
+    }
+
+    static double sq(double x) {
+        return x * x;
+    }
+
+    /** How many comparison stars in a frame a clear sky (zero point {@code clear}) would have shown well. */
+    static int clearCount(Track t, int f, double clear, double[] V, double[] BV, double[] delta, double colour, double kx) {
+        if (Double.isNaN(clear)) return 0;
+        int k = 0;
+        for (int j = 0; j < V.length; j++) {
+            if (Double.isNaN(t.skyErr[f][j]) || t.sat[f][j] || Double.isNaN(t.air[f][j])) continue;
+            double ex = Math.pow(10, -0.4 * (V[j] + colour * BV[j] + kx * t.air[f][j] + delta[j] - clear));
+            if (ex >= MIN_SNR * Math.sqrt(t.skyErr[f][j] * t.skyErr[f][j] + t.perFlux[f][j] * ex)) k++;
+        }
+        return k;
     }
 
     /** The clearest frames' zero point among the short (or long) ones: the 85th percentile; NaN if none. */

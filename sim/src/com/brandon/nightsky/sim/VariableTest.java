@@ -81,31 +81,55 @@ public final class VariableTest {
         return (a - b) / 60_000.0;
     }
 
+    /** Why the frames that didn't count were left out, counted. */
+    static String whys(VariableStars.Watch w) {
+        java.util.Map<String, Integer> m = new java.util.TreeMap<String, Integer>();
+        for (VariableStars.Point p : w.points) {
+            if (p.used) continue;
+            String k = p.why.replaceAll("[0-9.]+", "#");
+            m.put(k, m.containsKey(k) ? m.get(k) + 1 : 1);
+        }
+        return m.isEmpty() ? "" : "; left out: " + m;
+    }
+
     // ------------------------------------------------------------------------------------------------
     // the predictions against published lists
 
+    /** The GCVS's 1980s elements for Algol (Samus et al. 2017): HJD 2445641.5135 + 2.8673043 E. */
+    static final double GCVS_T0 = 2445641.5135, GCVS_P = 2.8673043;
+
     static void published() {
         System.out.println("== Algol's minima against published lists");
-        // the research note's times (6 December 2026), worked out from the GCVS's elements: the sums here must give them
-        long[] note = {ny(2026, 12, 16, 21, 40), ny(2027, 1, 8, 20, 13)};
-        for (long t : note) {
-            long m = VariableStars.minimumNear(t, VariableStars.GCVS_EPOCH_HJD, VariableStars.GCVS_PERIOD_D);
-            check("GCVS elements give the research note's minimum of " + when(t), Math.abs(min(m, t)) <= 2,
-                    String.format(Locale.US, "%s, %+.1f min", when(m), min(m, t)));
-        }
         // Sky & Telescope's "This Week's Sky at a Glance", November and December 2025 (EST)
         long[] st = {ny(2025, 11, 24, 23, 55), ny(2025, 11, 27, 20, 44), ny(2025, 12, 20, 19, 17)};
         double worst = 0, gcvs = 0;
         for (long t : st) {
             long m = VariableStars.minimumNear(t);
-            long g = VariableStars.minimumNear(t, VariableStars.GCVS_EPOCH_HJD, VariableStars.GCVS_PERIOD_D);
+            long g = VariableStars.minimumNear(t, GCVS_T0, GCVS_P);
             worst = Math.max(worst, Math.abs(min(m, t)));
             gcvs = Math.max(gcvs, Math.abs(min(g, t)));
-            check("the app's minimum near S&T's " + when(t), Math.abs(min(m, t)) <= 15,
+            check("the app's minimum near S&T's " + when(t), Math.abs(min(m, t)) <= 5,
                     String.format(Locale.US, "%s, %+.1f min; the GCVS's would be %+.0f min", when(m), min(m, t), min(g, t)));
         }
         System.out.println(String.format(Locale.US, "  (S&T's 2025 minima: the app's elements within %.1f min, the GCVS's off by up to %.0f min)",
                 worst, gcvs));
+        // the same sums as the Rare Sky foils' "Algol at its faintest", to the second, all winter
+        double apart = 0;
+        int count = 0;
+        for (long m : VariableStars.minima(ny(2026, 12, 1, 12, 0), ny(2027, 3, 31, 12, 0))) {
+            long f = com.brandon.nightsky.processing.Foils.nextAlgolMinimum(m - 3600_000L);
+            apart = Math.max(apart, Math.abs(f - m) / 1000.0);
+            count++;
+        }
+        check("the Demon Star's minima are the foils' minima", count > 30 && apart <= 2,
+                String.format(Locale.US, "%d minima, at most %.1f s apart", count, apart));
+        // the research note's times (6 December 2026) came from the GCVS's elements: they're hours early
+        long[] note = {ny(2026, 12, 16, 21, 40), ny(2027, 1, 8, 20, 13)};
+        for (long t : note) {
+            long g = VariableStars.minimumNear(t, GCVS_T0, GCVS_P), m = VariableStars.minimumNear(t + 3 * 3600_000L);
+            System.out.println(String.format(Locale.US, "  the research note's %s is the GCVS's (%+.1f min); the app's minimum is %s (%+.0f min)",
+                    when(t), min(g, t), when(m), min(m, t)));
+        }
         // one period from one minimum to the next
         long a = VariableStars.minimumNear(ny(2027, 1, 1, 0, 0));
         List<Long> next = VariableStars.minima(a + 1, a + 4 * 86_400_000L);
@@ -464,7 +488,7 @@ public final class VariableTest {
             times[f] = predicted - 95 * 60_000L + f * 4 * 60_000L + Math.round(r.nextGaussian() * 5000);
             seeing[f] = 1.1 + 0.15 * Math.sin(f / 5.0) + 0.05 * r.nextGaussian();
         }
-        // the cloud: thick across the picture for about 12 minutes after the minimum, and a thin patch an hour before it
+        // the cloud: thick across the picture for about 12 minutes after the minimum, and a cloud's edge across one side an hour before it
         final Set<Integer> cloudy = new HashSet<Integer>();
         final int patchy;
         int pf = -1;
@@ -478,7 +502,7 @@ public final class VariableTest {
         sky.cloud = new Cloud() {
             @Override
             public double t(int frame, double x, double y) {
-                if (frame == patchy) return 0.62 + 0.38 * x / 2040.0;
+                if (frame == patchy) return 0.45 + 0.55 * x / 2040.0;
                 if (cloudy.contains(frame)) return 0.22 * (1 + 0.4 * Math.sin(x / 260.0 + frame) * Math.cos(y / 310.0));
                 return 1;
             }
@@ -505,6 +529,7 @@ public final class VariableTest {
                 || VariableStars.offsetWords(f.minMs, predicted).equals("right on time"), VariableStars.offsetWords(f.minMs, predicted));
         // the cloud's frames left out, and the clear ones kept
         int left = 0, keptCloudy = 0, clearOut = 0;
+        StringBuilder clearWhy = new StringBuilder();
         StringBuilder why = new StringBuilder();
         for (int k = 0; k < w.points.size(); k++) {
             VariableStars.Point p = w.points.get(k);
@@ -515,10 +540,13 @@ public final class VariableTest {
             if (isCloud && outForCloud) left++;
             if (isCloud && why.length() < 400) why.append(frame).append(": ").append(p.used ? "kept" : p.why).append("; ");
             if (isCloud && p.used) keptCloudy++;
-            if (!isCloud && outForCloud) clearOut++;
+            if (!isCloud && outForCloud) {
+                clearOut++;
+                if (clearWhy.length() < 300) clearWhy.append(frame).append(": ").append(p.why).append("; ");
+            }
         }
         check("the cloud's frames left out", left == cloudy.size() && keptCloudy == 0, left + " of " + cloudy.size() + " (" + why + ")");
-        check("the clear frames kept", clearOut <= 1, clearOut + " clear frames left out for cloud");
+        check("the clear frames kept", clearOut <= 1, clearOut + " clear frames left out for cloud" + (clearOut > 0 ? ": " + clearWhy : ""));
         System.out.println(String.format(Locale.US, "  colour term %.3f (the camera's %.2f); %s", w.colourTerm, sky.colour, w.line));
         // the chart and the stars' drawing, for a look
         if (work != null) {
@@ -573,7 +601,7 @@ public final class VariableTest {
         List<VariableStars.Shot> shots = shots(sky, times, 0.55, n / 2, new Random(3), sol);
         VariableStars.Session s = VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
         VariableStars.Watch w = s.get(VariableStars.BETELGEUSE);
-        check("Betelgeuse in the picture and measured", w != null && !Double.isNaN(w.v), w == null ? "not in the picture" : w.used + " frames");
+        check("Betelgeuse in the picture and measured", w != null && !Double.isNaN(w.v), w == null ? "not in the picture" : w.used + " frames" + whys(w));
         if (w == null || Double.isNaN(w.v)) return;
         check("Betelgeuse recovered within 0.1", Math.abs(w.v - 0.95) <= 0.1, String.format(Locale.US, "%.3f +/- %.3f; colour term %.3f "
                 + "(the camera's %.2f), %d comparison stars: %s", w.v, w.err, w.colourTerm, sky.colour, w.comps, w.compNames));
@@ -616,7 +644,7 @@ public final class VariableTest {
             VariableStars.Session s = VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
             VariableStars.Watch w = s.get(VariableStars.T_CRB);
             boolean in = w != null && w.used > 0;
-            check("T CrB at " + v + " is in the picture and checked", in, w == null ? "not in the picture" : w.used + " frames");
+            check("T CrB at " + v + " is in the picture and checked", in, w == null ? "not in the picture" : w.used + " frames" + whys(w));
             if (!in) continue;
             if (v < 5) {
                 check("at 2.5 it raises the nova flag", w.nova, String.format(Locale.US, "measured %.2f", w.v));
