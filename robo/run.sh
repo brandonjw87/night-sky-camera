@@ -31,6 +31,10 @@
 #   robo/run.sh Transit              the Plane Transit Hunter (3.11): two airliners due across the Moon from saved answers, the
 #                                    list, the chosen one's card, map and walk, the countdown, a burst with the plane in it
 #                                    found, named, its GIF and strobe saved, the cards; the Sun's rules first; the Sunshot's button
+#   robo/run.sh Rainbow              the Rainbow Lab (3.10) on sim/RainbowSim's frames: the cross and the rings, the Sun guard,
+#                                    a double bow, a fogbow (with Both saw it), a hose's stripes measured, saved and caught; Back
+#   robo/run.sh Spin                 the Sun's spin (3.11): an empty diary, one from before 3.11, a fortnight of sim/SpinTest's
+#                                    Sunshots against what was drawn, the movie (flip book and MP4), the cards, no camera
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

@@ -126,22 +126,28 @@ public final class SpinTest {
     static final double[] AR4579_L = {348.9, 349.7, 348.5, 349.4, 350.2, 351.0, 350.8, 346.6, 351.4, 351.3, 351.1, 350.9, 350.7};
     static final int[] AR4579_AREA = {20, 170, 180, 250, 240, 180, 160, 160, 130, 130, 130, 60, 60};
 
-    static void ar4579() {
-        System.out.println("== AR 4579, November 2026 (NOAA's places), in a diary written before 3.11");
+    /** AR 4579's 13 days as the diary wrote them before 3.11 (version 1: three numbers a group); the robots read it too. */
+    public static String ar4579Diary() {
         StringBuilder js = new StringBuilder("{\"v\":1,\"days\":[");
-        double worst = 0;
         for (int k = 0; k < 13; k++) {
             long ms = MoonshotTest.utc(2026, 11, 15 + k, 0, 0);
             double L = MoonGeo.norm360(sun(ms)[2] + AR4579_CMD[k]);
-            worst = Math.max(worst, Math.abs(MoonGeo.norm180(L - AR4579_L[k])));
             if (k > 0) js.append(',');
-            // as the diary wrote it before 3.11: three numbers a group
             js.append(String.format(Locale.US, "{\"day\":\"%s\",\"ms\":%d,\"count\":12,\"groups\":1,\"spots\":2,\"noaa\":%d,\"big\":%.1f,"
                     + "\"regions\":\"4579:%.1f:%.1f\",\"photo\":\"\"}", SunDiary.day(ms, NY), ms, 60 + k, SunGeo.earths(AR4579_AREA[k]), (double) AR4579_LAT[k], L));
         }
-        js.append("]}");
+        return js.append("]}").toString();
+    }
+
+    static void ar4579() {
+        System.out.println("== AR 4579, November 2026 (NOAA's places), in a diary written before 3.11");
+        double worst = 0;
+        for (int k = 0; k < 13; k++) {
+            double L = MoonGeo.norm360(sun(MoonshotTest.utc(2026, 11, 15 + k, 0, 0))[2] + AR4579_CMD[k]);
+            worst = Math.max(worst, Math.abs(MoonGeo.norm180(L - AR4579_L[k])));
+        }
         check("the Sun's map as the research note's: each day's Carrington longitude within 0.15°", worst < 0.15, String.format(Locale.US, "%.2f° at most", worst));
-        List<SunDiary.Entry> d = SunDiary.fromJson(js.toString());
+        List<SunDiary.Entry> d = SunDiary.fromJson(ar4579Diary());
         check("the old diary read: 13 days, three numbers a group, 3.11's numbers unknown", d.size() == 13 && d.get(0).regions.get(0).length == 3
                 && Double.isNaN(d.get(0).l0) && Double.isNaN(SunDiary.get(d.get(0).regions.get(0), SunDiary.MU)), d.size() + " days");
         SunSpin.Report r = SunSpin.report(d);
@@ -421,8 +427,8 @@ public final class SpinTest {
     static final double LAT = 40, LON = -75;
     /** The stack's grid: half the 5x's binned pixel (arcseconds a pixel). */
     static final double GRID = 8.5;
-    /** Day 0: 1 March 2027, noon in New York. */
-    static final long T0 = MoonshotTest.utc(2027, 3, 1, 17, 0);
+    /** Day 0: 1 March 2027, noon in New York (the robots' fortnight moves it: {@link #robotFortnight}). */
+    static long T0 = MoonshotTest.utc(2027, 3, 1, 17, 0);
     /** The wanderings are kept a day apart from day {@link #FIRST}. */
     static final int FIRST = -32, NODES = 52;
 
@@ -1105,5 +1111,186 @@ public final class SpinTest {
         long t = when;
         for (String id : lane.report.cards) h.caught(deck, deck.get(id), t += 60_000, false, NY, null);
         check("the fortnight's cards caught: Galileo's Apprentice", h.badges.containsKey("galileo"), h.badges.keySet().toString());
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // for the robots (robo/Spin: the screen itself)
+
+    /** The robots' fortnight: the diary as the Sunshot keeps it, each day's spin frame, and what was drawn. */
+    public static final class Robot {
+        /** The diary as the Sunshot's preferences keep it (version 2, newest first). */
+        public final String diary;
+        /** Each day's spin frame (ARGB, {@link SunSpinMovie#SIDE} square), by the file name the diary gives it (the day, as the Sunshot names it). */
+        public final Map<String, int[]> frames = new HashMap<String, int[]>();
+        /** Day 0 (Unix ms), and the moments of the days with a spin frame (oldest first). */
+        public final long t0;
+        public final List<Long> spinDays = new ArrayList<Long>();
+        final Lane lane;
+        /** The diary's tracks, for their sightings: the truth's line goes through where the drawn groups really were then. */
+        final SunSpin.Report report;
+        final Map<SunSpin.Track, Integer> whose = new IdentityHashMap<SunSpin.Track, Integer>();
+
+        Robot(Lane lane) {
+            this.lane = lane;
+            t0 = T0;
+            for (SunDiary.Entry e : lane.diary) {
+                if (e.spin.isEmpty()) continue;
+                int[] px = lane.frames.get(e.spin);
+                e.spin = e.day + ".webp";
+                frames.put(e.spin, px);
+                spinDays.add(e.ms);
+            }
+            List<SunDiary.Entry> newest = new ArrayList<SunDiary.Entry>(lane.diary);
+            Collections.reverse(newest);
+            diary = SunDiary.toJson(newest);
+            report = SunSpin.report(lane.diary);
+            for (SunSpin.Track k : report.tracks) {
+                Set<Integer> s = new HashSet<Integer>();
+                for (SunSpin.Sighting x : k.seen) s.add(lane.ids.get(x.day)[x.group]);
+                if (s.size() == 1 && !s.contains(-1)) whose.put(k, s.iterator().next());
+            }
+        }
+
+        /** The drawn group the diary's track {@code name} ("AR 4632") followed, or null. */
+        Group group(String name) {
+            SunSpin.Track k = report.track(name);
+            Integer j = k == null ? null : whose.get(k);
+            return j == null ? null : lane.groups.get(j);
+        }
+
+        /** Its drawn group's name ("15°", "-7° (the trap)"; "" if none) and latitude (degrees; NaN if none). */
+        public String groupName(String name) {
+            Group g = group(name);
+            return g == null ? "" : g.name;
+        }
+
+        public double lat(String name) {
+            Group g = group(name);
+            return g == null ? Double.NaN : g.lat;
+        }
+
+        /** The truth's turn against the stars for track {@code name} (degrees a day; NaN if the diary hasn't measured it). */
+        public double trueOmega(String name) {
+            SunSpin.Track k = report.track(name);
+            Group g = group(name);
+            return g == null || k.fit == null ? Double.NaN : truthRate(k, g, k.fit.leader, false);
+        }
+
+        /** The truth's turn as we see it (days): against the Earth's share the diary's fit used. */
+        public double trueSyn(String name) {
+            SunSpin.Track k = report.track(name);
+            double w = trueOmega(name);
+            return Double.isNaN(w) ? Double.NaN : 360 / (w - k.fit.earth);
+        }
+
+        /** ... and against the stars (days). */
+        public double trueSid(String name) {
+            return 360 / trueOmega(name);
+        }
+
+        /** When track {@code name}'s drawn group is next so near the right-hand edge that it doesn't count (mu under {@link SunSpin#MIN_MU}), after {@code fromMs}; 0 if not within 16 days. */
+        public long leaves(String name, long fromMs) {
+            Group g = group(name);
+            if (g == null) return 0;
+            for (double dt = 0; dt < 16; dt += 0.02) {
+                long ms = fromMs + Math.round(dt * DAY);
+                double[] m = middle(g, (ms - t0) / DAY, false), ph = sun(ms);
+                double cmd = MoonGeo.norm180(m[1] - ph[2]);
+                if (cmd > 0 && mu(m[0], cmd, ph[1]) < SunSpin.MIN_MU) return ms;
+            }
+            return 0;
+        }
+
+        /** The diary's tracks by name, in its report's order. */
+        public List<String> names() {
+            List<String> l = new ArrayList<String>();
+            for (SunSpin.Track k : report.tracks) l.add(k.name());
+            return l;
+        }
+
+        /** Whether track {@code name} was measured on 4 days or more over 6 or more (the sim's bar for its 2%). */
+        public boolean wellSeen(String name) {
+            SunSpin.Track k = report.track(name);
+            return k != null && k.fit != null && k.fit.n >= 4 && k.fit.span >= 6;
+        }
+
+        /** Track {@code name}'s first and last sightings, and its sightings' mean moment (Unix ms). */
+        public long first(String name) {
+            return report.track(name).first().ms;
+        }
+
+        public long last(String name) {
+            return report.track(name).last().ms;
+        }
+
+        public long meanMs(String name) {
+            SunSpin.Track k = report.track(name);
+            double s = 0;
+            for (SunSpin.Sighting x : k.seen) s += x.ms;
+            return Math.round(s / k.seen.size());
+        }
+
+        /** Its drawn group's middle's mean latitude over its sightings (degrees; NaN if none). */
+        public double meanLat(String name) {
+            Group g = group(name);
+            if (g == null) return Double.NaN;
+            SunSpin.Track k = report.track(name);
+            double s = 0;
+            for (SunSpin.Sighting x : k.seen) s += middle(g, (x.ms - t0) / DAY, false)[0];
+            return s / k.seen.size();
+        }
+
+        /** Where track {@code name}'s drawn group's middle truly was at {@code ms}: {latitude, degrees west of the disk's middle, the Sun's B0}. */
+        public double[] where(String name, long ms) {
+            Group g = group(name);
+            if (g == null) return null;
+            double[] m = middle(g, (ms - t0) / DAY, false), ph = sun(ms);
+            return new double[]{m[0], MoonGeo.norm180(m[1] - ph[2]), ph[1]};
+        }
+
+        /** Whether a drawn group's middle was 50° or more east of the disk's middle on one day shot and 50° or more west on another. */
+        public boolean crossed() {
+            for (Group g : lane.groups) {
+                boolean e = false, w = false;
+                for (SunDiary.Entry d : lane.diary) {
+                    double t = (d.ms - t0) / DAY;
+                    if (!exists(g, t)) continue;
+                    double cmd = MoonGeo.norm180(middle(g, t, false)[1] - sun(d.ms)[2]);
+                    e |= cmd <= -50;
+                    w |= cmd >= 50;
+                }
+                if (e && w) return true;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * For the robots: the fortnight's five groups (their wandering, the trap, the -12° group's last turn) shot as the
+     * Sunshot would at 40°N 75°W up to yesterday: day 0 is ten days before today's noon in New York ({@link #T0} moves
+     * with it), the weather as in March (days 0 and 9 clear), each clear day shot at a moment from 11 to 1:30 New York
+     * time, when the Sun is 20° up or more even in December; the -12° group's last turn on days -28, -27 and -25.
+     */
+    public static Robot robotFortnight(long nowMs) {
+        T0 = nowMs - Math.floorMod(nowMs, 86_400_000L) + 17 * 3600_000L - 10 * 86_400_000L;
+        Lane lane = new Lane();
+        lane.groups = groups(new Random(1853));
+        boolean[] clear = new boolean[14];
+        double[] hour = new double[14];
+        int seed = 0, nClear;
+        do {
+            Random wx = new Random(++seed);
+            nClear = 0;
+            for (int d = 0; d < 14; d++) {
+                clear[d] = wx.nextDouble() < 0.6;
+                hour[d] = 5 * wx.nextDouble();
+                if (clear[d]) nClear++;
+            }
+        } while (!clear[0] || !clear[9] || nClear < 8 || nClear > 10);
+        long eleven = T0 - 3600_000L;
+        Random old = new Random(4611);
+        for (int b : new int[]{-28, -27, -25}) shoot(lane, eleven + Math.round((b + 2.5 * old.nextDouble() / 24) * DAY), b != -27, false);
+        for (int d = 0; d < 10; d++) if (clear[d]) shoot(lane, eleven + Math.round((d + hour[d] / 2 / 24) * DAY), d % 2 == 0, true);
+        return new Robot(lane);
     }
 }
