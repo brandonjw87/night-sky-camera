@@ -24,6 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.brandon.nightsky.processing.Astro;
+import com.brandon.nightsky.processing.DayHunt;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.SatCatalog;
 import com.brandon.nightsky.processing.Foils;
@@ -79,6 +80,8 @@ public final class SkyHuntActivity extends Activity {
     boolean south;
     TextView rankText, pointsText, countText;
     boolean filled;
+    /** By day, from when tonight's missions can be done ("" after dark): the two tabs agree (3.12). */
+    String missionsLater = "";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -146,6 +149,8 @@ public final class SkyHuntActivity extends Activity {
                 }
                 if (d != null && Hunt.tonight(ctx, h, p, passes, now)) Hunt.save(ctx, h);
                 final Map<String, String> hs = d != null ? hints(ctx, d, h, p, passes, now) : new HashMap<String, String>();
+                // the two tabs agree (3.12): by day, from when tonight's missions can be done
+                final String later = p != null ? DayHunt.missionsWords(h.night, now, p.latDeg, p.lonDeg, TimeZone.getDefault()) : "";
                 final boolean sth = p != null && p.latDeg < 0;
                 final Map<String, Bitmap> fs = d != null ? faces(ctx, d, h, faceSize(), sth) : new HashMap<String, Bitmap>();
                 main.post(new Runnable() {
@@ -157,6 +162,7 @@ public final class SkyHuntActivity extends Activity {
                         hints = hs;
                         faces = fs;
                         south = sth;
+                        missionsLater = later;
                         fill();
                     }
                 });
@@ -345,6 +351,9 @@ public final class SkyHuntActivity extends Activity {
         if (hunt.missions.isEmpty()) {
             ms.addView(text("Allow location in the Sky Window, and tonight's three missions show here.", 14, GREY, false), gap(4));
         }
+        // the two tabs agree (3.12): by day, when they can be done, and no Find into a daylit Sky tab
+        final boolean later = !missionsLater.isEmpty() && !hunt.missions.isEmpty();
+        if (later) ms.addView(text(missionsLater, 14, WHITE, false), gap(4));
         for (final SkyHunt.Mission m : hunt.missions) {
             LinearLayout mr = new LinearLayout(this);
             mr.setOrientation(LinearLayout.HORIZONTAL);
@@ -355,7 +364,7 @@ public final class SkyHuntActivity extends Activity {
             TextView w = text(m.words + "\n" + lvl + " · +" + m.points + " points", 14, m.done ? GREY : WHITE, false);
             mr.addView(w, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             final SkyHunt.Card c = deck.get(m.id);
-            if (!m.done && c != null && !findName(c).isEmpty()) {
+            if (!m.done && c != null && !findName(c).isEmpty() && !later) {
                 Button f = chip("Find");
                 f.setOnClickListener(new View.OnClickListener() {
                     @Override
@@ -379,8 +388,9 @@ public final class SkyHuntActivity extends Activity {
         col.addView(ms, gap(12));
         col.addView(text("How to play: hold the middle of the Sky Window on something in the sky for a second to catch it. New cards earn "
                 + "points, and double when the stars check the catch (after dark, once the labels lock onto the stars); a card caught "
-                + "without the lock earns the rest when caught again with it. The Moon counts again in each new phase. By day only the "
-                + "Moon can be caught, and nothing below the horizon or in time travel. Never point at the Sun.", 13, DIM, false), gap(10));
+                + "without the lock earns the rest when caught again with it. The Moon counts again in each new phase. Nothing below the "
+                + "horizon or in time travel can be caught. Never point the Sky Window at the Sun. "
+                + DayHunt.byDayWords(), 13, DIM, false), gap(10)); // the two tabs agree (3.12): what's true by day now, counted
 
         // the badges
         LinearLayout bs = card();
@@ -508,18 +518,9 @@ public final class SkyHuntActivity extends Activity {
         l.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                Intent tool = k == null ? dayTool(SkyHuntActivity.this, c) : null; // the two tabs agree (3.12): a day card's own tool
                 if (k != null) showCaught(c, k);
-                else if (c.set == SkyHunt.Set.PLANES) startActivity(new Intent(SkyHuntActivity.this, PlaneActivity.class));
-                else if (c.set == SkyHunt.Set.CLOUDS) startActivity(new Intent(SkyHuntActivity.this, CloudActivity.class));
-                else if (c.set == SkyHunt.Set.SUNSET) startActivity(new Intent(SkyHuntActivity.this, SunsetActivity.class));
-                else if (c.set == SkyHunt.Set.SNOW) startActivity(new Intent(SkyHuntActivity.this, SnowActivity.class));
-                else if (c.set == SkyHunt.Set.RAINBOW) startActivity(new Intent(SkyHuntActivity.this, RainbowActivity.class)); // 3.10
-                // the Sun's spin (3.11)
-                else if (c.set == SkyHunt.Set.SPIN) startActivity(new Intent(SkyHuntActivity.this, SunSpinActivity.class));
-                // (3.11, the Plane Transit Hunter; the station's card is the Moonshot's)
-                else if (c.set == SkyHunt.Set.TRANSITS) startActivity(new Intent(SkyHuntActivity.this,
-                        "transit:station".equals(c.id) ? MoonActivity.class : PlaneTransitActivity.class));
-                else if (c.id.startsWith("day:earth")) startActivity(new Intent(SkyHuntActivity.this, EarthActivity.class));
+                else if (tool != null) startActivity(tool);
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)
                         + (SHOWER_OFF.equals(hints.get(c.id)) ? ". " + SHOWER_OFF + "." : ""));
@@ -528,6 +529,47 @@ public final class SkyHuntActivity extends Activity {
         cells.put(c.id, l);
         cellWords.put(c.id, sub);
         return l;
+    }
+
+    /**
+     * The two tabs agree (3.12): the screen that catches a day card still out there ({@link DayHunt#tool}: the daytime
+     * sky's open the Sunshot, the Halo Hunter or Venus, as a cloud opens the Cloud Collector), or null for the Sky Window's.
+     */
+    static Intent dayTool(Context ctx, SkyHunt.Card c) {
+        DayHunt.Tool t = DayHunt.tool(c.id);
+        if (t == null) return null;
+        switch (t) {
+            case SUNSHOT:
+                return new Intent(ctx, SunActivity.class);
+            case SPIN:
+                return new Intent(ctx, SunSpinActivity.class);
+            case HALO:
+                return new Intent(ctx, HaloActivity.class);
+            case RAINBOW:
+                return new Intent(ctx, RainbowActivity.class);
+            case VENUS:
+                return new Intent(ctx, VenusActivity.class);
+            case DAYSTARS:
+                return new Intent(ctx, DayTargetActivity.class).putExtra(DayTargetActivity.EXTRA_TARGET, DayTargetActivity.targetFor(c.id));
+            case EARTH:
+                return new Intent(ctx, EarthActivity.class);
+            case SUNSET:
+                return new Intent(ctx, SunsetActivity.class);
+            case SHADOW:
+                return new Intent(ctx, ShadowActivity.class);
+            case PLANES:
+                return new Intent(ctx, PlaneActivity.class);
+            case CLOUDS:
+                return new Intent(ctx, CloudActivity.class);
+            case SNOW:
+                return new Intent(ctx, SnowActivity.class);
+            case TRANSITS:
+                return new Intent(ctx, PlaneTransitActivity.class);
+            case MOONSHOT:
+                return new Intent(ctx, MoonActivity.class);
+            default:
+                return null;
+        }
     }
 
     /** What the Sky Window finds a card by ("" for none). */

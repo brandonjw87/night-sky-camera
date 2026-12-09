@@ -585,6 +585,7 @@ public final class ShowerActivity extends Activity {
                 SkyHunt.Outcome o = null;
                 try {
                     o = Hunt.catchDay(app, id, snap);
+                    BothSaw.afterCatch(ShowerActivity.this, o, snap, true); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
                 } catch (RuntimeException e) {
                     android.util.Log.w("NightSky", "shower hunt", e);
                 } finally {

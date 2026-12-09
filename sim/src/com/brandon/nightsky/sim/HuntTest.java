@@ -73,6 +73,7 @@ public final class HuntTest {
             // the Day tab's screens, not the window
             if (c.set == SkyHunt.Set.DAY || c.set == SkyHunt.Set.PLANES || c.set == SkyHunt.Set.CLOUDS || c.set == SkyHunt.Set.SUNSET
                     || c.set == SkyHunt.Set.SNOW || c.set == SkyHunt.Set.RAINBOW) continue; // the Rainbow Lab's (3.10) too
+            if (c.set == SkyHunt.Set.DAYSTARS) continue; // planets and stars by day (3.11): found by the 5x
             if (c.set == SkyHunt.Set.METEORS) continue; // 3.10 Meteor Watch: swiped, not on the window's list
             // the Sun's spin's (3.11): caught by its own screen
             if (c.set == SkyHunt.Set.SPIN) continue;
