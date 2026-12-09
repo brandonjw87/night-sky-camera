@@ -222,7 +222,7 @@ final class FamilyBanner extends LinearLayout {
             a.banner.addView(row, lp);
         }
         SkyHunt.Caught k = h.caught.get(o.card.id);
-        row.offer(f, h.hunter, o, k != null ? k.lastMs : System.currentTimeMillis(), snap);
+        row.offer(f, h.hunter, o, k != null ? k.lastMs : Hunters.now(), snap); // (3.11 robot seam) the phone's clock
         return Math.max(Family.BOTH_MS + 1500, SkyWindowActivity.BANNER_MS + 1200L * Math.max(0, o.lines().size() - 2));
     }
 

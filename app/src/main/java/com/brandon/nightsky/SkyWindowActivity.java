@@ -1743,7 +1743,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         SkyHunt.Deck d = deck;
         if (h == null || d == null || a == null || isFinishing()) return;
         Bitmap snap = snapshot();
-        SkyHunt.Outcome o = h.caught(d, a.card, System.currentTimeMillis(), locked, TimeZone.getDefault(), a.phase);
+        // (3.11 robot seam) the phone's clock, as the family's weeks have it
+        SkyHunt.Outcome o = h.caught(d, a.card, Hunters.now(), locked, TimeZone.getDefault(), a.phase);
         if (snap != null) {
             SkyHunt.Caught k = h.caught.get(a.card.id);
             if (k != null && (o.fresh || o.lockUpgrade || k.snap.isEmpty())) {

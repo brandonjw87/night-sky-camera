@@ -25,6 +25,17 @@ final class Hunters {
 
     private Hunters() {}
 
+    /**
+     * (3.11 robot seam) How far the Family robot's clock runs ahead of the phone's (ms), so it can hunt through a week's
+     * end and four weeks whatever day it runs. Always 0 on a phone.
+     */
+    static volatile long robotAheadMs;
+
+    /** The time now (Unix ms) for a Sky tab catch and the family's weeks: the phone's clock. */
+    static long now() {
+        return System.currentTimeMillis() + robotAheadMs;
+    }
+
     private static SharedPreferences prefs(Context c) {
         return c.getApplicationContext().getSharedPreferences(Hunt.PREFS, Context.MODE_PRIVATE);
     }
@@ -83,7 +94,7 @@ final class Hunters {
             Family f = family(c);
             if (!f.isFamily()) return null;
             List<SkyHunt> all = albums(c, f, h);
-            Family.Met m = f.check(all, System.currentTimeMillis(), TimeZone.getDefault());
+            Family.Met m = f.check(all, now(), TimeZone.getDefault());
             if (m != null) {
                 for (SkyHunt a : all) Hunt.save(c, a);
                 if (o != null) {

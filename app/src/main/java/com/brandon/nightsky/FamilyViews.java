@@ -281,7 +281,7 @@ final class FamilyViews {
 
     /** This week: each hunter's points, the star, the family goal and the days left; last week; the patches and the Sky Team. */
     static View week(SkyHuntActivity a, Family f) {
-        long now = System.currentTimeMillis();
+        long now = Hunters.now(); // (3.11 robot seam) the phone's clock
         String night = SkyHunt.nightOf(now, TimeZone.getDefault()), wk = Family.weekOf(night), last = Family.weekBefore(wk);
         List<SkyHunt> albums = Hunters.albums(a, f, a.hunt);
         Family.Goal g = Hunters.goal(a, wk, albums);
