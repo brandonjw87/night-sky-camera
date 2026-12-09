@@ -233,6 +233,14 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** The last catch (for the robots), and when its burst began (uptime ms; 0: none). */
     SkyHunt.Outcome lastCatch;
     long burstMs;
+    /**
+     * (3.11) A finished tour's card's banner stays up its full time: until then (uptime ms) a catch made meanwhile is saved
+     * at once but waits, with its snapshot, for its banner after the tour's (the latest one, if more). When the banner up
+     * now goes (uptime ms).
+     */
+    long tourBannerUntil, bannerUntil;
+    SkyHunt.Outcome waiting;
+    Bitmap waitingSnap;
     /** Drawing the window for a catch's snapshot: no ring, no catching. */
     boolean snapping;
     Button bHunt;
@@ -246,6 +254,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     private final Runnable hideBanner = new Runnable() {
         @Override
         public void run() {
+            if (waiting != null) {
+                showWaiting(); // (3.11) a catch that waited for a tour's card's banner: its banner now
+                return;
+            }
             if (banner != null) banner.setVisibility(View.GONE);
             window.invalidate();
         }
@@ -1068,6 +1080,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     @Override
     protected void onPause() {
         super.onPause();
+        if (waiting != null) showWaiting(); // (3.11) a catch waiting for its banner: its banner and the family's tally now
         hold.reset();
         aiming = null;
         stopGps();
@@ -1764,16 +1777,41 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         // its sound (3.6): the biggest thing it earned, a chime to a fanfare
         HuntSounds.play(this, com.brandon.nightsky.processing.Chimes.forCatch(o));
+        boolean tour = a.card.id.startsWith("tour:");
+        if (!tour && SystemClock.uptimeMillis() < tourBannerUntil) {
+            // (3.11) a finished tour's card's banner stays up its full time: this catch, saved above, has its banner after it
+            if (waitingSnap != null) waitingSnap.recycle();
+            waiting = o;
+            waitingSnap = snap;
+        } else {
+            announce(o, snap);
+            if (tour) tourBannerUntil = bannerUntil; // (3.11)
+            if (snap != null) snap.recycle();
+        }
+        updateHuntChip();
+        window.invalidate();
+    }
+
+    /** A catch's banner; Family Hunt (3.10): whose catch it is, "Both saw it?" for 8 s (the banner stays up for it), the family's goal. */
+    void announce(SkyHunt.Outcome o, Bitmap snap) {
         showBanner(o, snap);
-        // Family Hunt (3.10): whose catch it is, "Both saw it?" for 8 s (the banner stays up for it), the family's goal
         long family = FamilyBanner.caught(this, o, snap);
         if (family > 0) {
             main.removeCallbacks(hideBanner);
             main.postDelayed(hideBanner, family);
+            bannerUntil = SystemClock.uptimeMillis() + family;
         }
-        if (snap != null) snap.recycle();
-        updateHuntChip();
-        window.invalidate();
+    }
+
+    /** (3.11) The catch that waited for a tour's card's banner: its banner now (as the tour's goes, or the window does). */
+    void showWaiting() {
+        SkyHunt.Outcome o = waiting;
+        Bitmap s = waitingSnap;
+        waiting = null;
+        waitingSnap = null;
+        tourBannerUntil = 0;
+        if (o != null) announce(o, s);
+        if (s != null) s.recycle();
     }
 
     /** What a catch earned, under the top, for a few seconds (longer for more news). */
@@ -1799,8 +1837,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         banner.setAlpha(0f);
         banner.setTranslationY(-dp(16));
         banner.animate().alpha(1f).translationY(0).setDuration(250).start();
+        long ms = BANNER_MS + 1200L * Math.max(0, l.size() - 2);
         main.removeCallbacks(hideBanner);
-        main.postDelayed(hideBanner, BANNER_MS + 1200L * Math.max(0, l.size() - 2));
+        main.postDelayed(hideBanner, ms);
+        bannerUntil = SystemClock.uptimeMillis() + ms; // (3.11)
     }
 
     /**
