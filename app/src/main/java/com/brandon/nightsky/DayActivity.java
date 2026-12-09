@@ -692,7 +692,7 @@ public final class DayActivity extends Activity {
     }
 
     private void huntWords() {
-        // the two tabs agree (3.12): every day set counted, from the one list the Hunt tab counts from too
+        // the two tabs agree (3.11): every day set counted, from the one list the Hunt tab counts from too
         huntLine.setText(com.brandon.nightsky.processing.DayHunt.dayLine(Hunt.load(this)));
     }
 

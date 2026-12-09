@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * The Day tab and the Hunt tab telling the same story (3.12). Both count the daytime cards from one list of the day
+ * The Day tab and the Hunt tab telling the same story (3.11). Both count the daytime cards from one list of the day
  * sets ({@link SkyHunt#DAY_SETS}): the Day tab's Sky Hunt card set by set ({@link #dayLine}), the Hunt tab's How to
  * play in one number ({@link #byDayWords}). A day card still out there opens the tool that catches it ({@link #tool}),
  * as a cloud's or a plane's always did. And by day, tonight's missions say from when they can be done

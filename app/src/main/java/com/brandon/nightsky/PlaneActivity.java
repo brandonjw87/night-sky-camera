@@ -800,7 +800,7 @@ public final class PlaneActivity extends Activity implements HaloCamera.Listener
                 for (String id : cards) {
                     if (caughtNow.contains(id)) continue;
                     SkyHunt.Outcome o = Hunt.catchDay(getApplicationContext(), id, card);
-                    BothSaw.afterCatch(PlaneActivity.this, o, card); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
+                    BothSaw.afterCatch(PlaneActivity.this, o, card); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                     if (o != null) got.add(o);
                     caughtNow.add(id);
                 }

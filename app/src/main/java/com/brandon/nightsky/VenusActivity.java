@@ -595,7 +595,7 @@ public final class VenusActivity extends Activity implements MoonCamera.Listener
             @Override
             public void run() {
                 final SkyHunt.Outcome o = Hunt.catchDay(app, "day:venus", pic);
-                BothSaw.afterCatch(VenusActivity.this, o, pic); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
+                BothSaw.afterCatch(VenusActivity.this, o, pic); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (pic != null) pic.recycle();
                 main.post(new Runnable() {
                     @Override
