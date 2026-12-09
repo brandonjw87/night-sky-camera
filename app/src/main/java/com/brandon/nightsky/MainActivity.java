@@ -2188,6 +2188,23 @@ public final class MainActivity extends Activity {
             planetsSection(c, t);
             stationSection(c);
             if (ahead != null) showerSection(c, ahead);
+            // 3.11 Demon Star: Algol's eclipse tonight, when it's well placed, and a plan for it
+            final com.brandon.nightsky.processing.VariableStars.Dimming algol = com.brandon.nightsky.processing.VariableStars.tonight(t, now);
+            if (algol != null) {
+                final Locator.Place ap = place;
+                final Tonight at = t;
+                c.addView(text(algol.line, 14, RED_DIM, false), gap(10));
+                Button pa = button("Plan Algol's eclipse", false);
+                pa.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        toastish(DemonStarActivity.plan(MainActivity.this, ap, at, algol));
+                        editPlan = null;
+                        openPage(PAGE_PLAN);
+                    }
+                });
+                c.addView(pa, gap(8));
+            }
         }
         String night = Plans.planningNight(now, t, TimeZone.getDefault());
         int planned = 0;
@@ -3541,6 +3558,7 @@ public final class MainActivity extends Activity {
         row2.addView(again, weight());
         col.addView(row2, gap(6));
         if (r != null && r.meteors != null) addMeteors(col, r);
+        if (r != null && DemonStarActivity.offered(this, r.session)) col.addView(DemonStarActivity.resultCard(this, r.session, RED, RED_DIM), gap(12)); // 3.11 Demon Star
         if (r != null && r.replay != null) addReplay(col, r);
         if (r != null && (!r.zooms.isEmpty() || !r.zoomWords.isEmpty())) addDeepZoom(col, r);
         if (r != null && r.songFrom != null && !r.trails) addXRay(col, r);
@@ -6652,6 +6670,17 @@ public final class MainActivity extends Activity {
                 }
             });
             r1.addView(sp, weight());
+        }
+        if (DemonStarActivity.offered(e.store.dir)) {
+            // 3.11 Demon Star: the variable stars measured in this session's frames, Algol's light curve
+            Button ds = smallButton("Demon Star", false);
+            ds.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    DemonStarActivity.open(MainActivity.this, e.folder());
+                }
+            });
+            r1.addView(ds, weight());
         }
         if (r1.getChildCount() > 0) c.addView(r1, gap(10));
         LinearLayout r2 = row();

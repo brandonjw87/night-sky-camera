@@ -99,6 +99,10 @@ final class BothSaw extends LinearLayout {
             @Override
             public void run() {
                 View root = a.isFinishing() || a.isDestroyed() ? null : a.findViewById(android.R.id.content);
+                // (3.11) the Sky Window (Meteor Watch's catches): inside its own root, so red mode reddens the card too
+                if (root != null && a instanceof SkyWindowActivity && ((SkyWindowActivity) a).root != null) {
+                    root = ((SkyWindowActivity) a).root;
+                }
                 if (!(root instanceof FrameLayout)) {
                     if (kept != null) kept.recycle();
                     return;
