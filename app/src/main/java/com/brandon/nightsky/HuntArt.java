@@ -62,6 +62,8 @@ final class HuntArt {
                 return "transit";
             case DAYSTARS:
                 return "planet"; // planets and stars by day (3.11)
+            case VARIABLES:
+                return "sparkle"; // the Demon Star (3.11): stars that change
             default:
                 return "meteor";
         }

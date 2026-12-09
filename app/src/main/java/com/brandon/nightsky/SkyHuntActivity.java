@@ -521,6 +521,7 @@ public final class SkyHuntActivity extends Activity {
                 Intent tool = k == null ? dayTool(SkyHuntActivity.this, c) : null; // the two tabs agree (3.12): a day card's own tool
                 if (k != null) showCaught(c, k);
                 else if (tool != null) startActivity(tool);
+                else if (c.set == SkyHunt.Set.VARIABLES) startActivity(new Intent(SkyHuntActivity.this, DemonStarActivity.class)); // the Demon Star (3.11)
                 else if (!findName(c).isEmpty() && !SHOWER_OFF.equals(hints.get(c.id))) find(c);
                 else toast(SkyWindowActivity.cap(c.title()) + ": " + (c.about.isEmpty() ? "still out there" : c.about)
                         + (SHOWER_OFF.equals(hints.get(c.id)) ? ". " + SHOWER_OFF + "." : ""));

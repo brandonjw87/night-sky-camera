@@ -598,6 +598,8 @@ final class SessionController {
     /** Bright-star brackets: their exposure (0: none this session), in flight, taken, failed, and long frames sent. */
     private long bracketNs;
     private int bracketEvery = StarBrackets.EVERY;
+    /** 3.11 Demon Star: short frames this session may take (more while Algol's eclipse is on). */
+    private int bracketCap = StarBrackets.MAX_FRAMES;
     private int bracketsInFlight, bracketsTaken, bracketsFailed, longSent;
     private long stalledMs;
     /** Times the camera was opened again after an error as it opened (once: such errors often pass). */
@@ -4381,7 +4383,10 @@ final class SessionController {
         p.setProperty("scheduled", Boolean.toString(settings.scheduled));
         bracketNs = settings.brackets && !settings.trails ? StarBrackets.shortNs(plan.frameExpNs) : 0;
         // spread over the whole session, no more than develop uses (each is a whole raw frame on the disk)
-        bracketEvery = Math.max(StarBrackets.EVERY, (plan.frames + StarBrackets.MAX_FRAMES - 1) / StarBrackets.MAX_FRAMES);
+        // 3.11 Demon Star: while Algol's eclipse is on, more of them for its light curve
+        bracketCap = place == null ? StarBrackets.MAX_FRAMES
+                : com.brandon.nightsky.processing.VariableStars.bracketCap(System.currentTimeMillis(), place.latDeg, place.lonDeg, StarBrackets.MAX_FRAMES);
+        bracketEvery = Math.max(StarBrackets.EVERY, (plan.frames + bracketCap - 1) / bracketCap);
         p.setProperty("brackets", Long.toString(bracketNs));
         p.setProperty("earth", Boolean.toString(settings.earth && !settings.trails));
         p.setProperty("timelapse", Boolean.toString(settings.timelapse && !settings.trails && !settings.earth));
@@ -4444,7 +4449,7 @@ final class SessionController {
         if (bracketNs <= 0 || up == null || bracketsFailed >= 3) return false;
         int wanted = longSent / bracketEvery;
         return longSent > 0 && longSent % bracketEvery == 0 && bracketsTaken + bracketsInFlight + bracketsFailed < wanted
-                && bracketsTaken + bracketsInFlight < StarBrackets.MAX_FRAMES && framesDone + inFlight - bracketsInFlight < plan.frames;
+                && bracketsTaken + bracketsInFlight < bracketCap && framesDone + inFlight - bracketsInFlight < plan.frames;
     }
 
     /** A bright-star bracket is in (or lost): stored for developing, never counted as a frame of the stack. */
@@ -5688,6 +5693,26 @@ final class SessionController {
         // Cosmic Ray Hunter (2.6): the particles that went through the chip, looked for in the frames while they're here
         CosmicRays.Result rays = null;
         if (!m.trails && plain) rays = huntCosmicRays(st, o, sp);
+        // 3.11 Demon Star: the variable stars measured in the short frames, while they're here (never costs the photo)
+        if (!m.trails && plain && m.merge == null && !isRehearsal(m.props)) {
+            post(Phase.DEVELOPING, "Saving", "The Demon Star: measuring the variable stars", -1f);
+            VariableWatch.measure(ctx, st, o, sp, m.sky, new Progress() {
+                long last;
+
+                @Override
+                public void update(String stage, float fraction) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (now - last < 300 && fraction < 1f) return;
+                    last = now;
+                    post(Phase.DEVELOPING, "Saving", "The Demon Star: measuring the variable stars", fraction);
+                }
+
+                @Override
+                public boolean cancelled() {
+                    return cancelDevelop;
+                }
+            });
+        }
         // the photo is saved: the frames stay for editing and merging while the budget allows (an edit leaves them be)
         if (!m.edit && (m.merge == null || home != st)) keepOrDeleteFrames(st, home);
         // another look can be made from the frames only while they're kept
