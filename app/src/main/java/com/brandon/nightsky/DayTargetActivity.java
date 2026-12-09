@@ -779,6 +779,7 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
                 final List<SkyHunt.Outcome> got = new ArrayList<SkyHunt.Outcome>();
                 for (String id : ids) {
                     SkyHunt.Outcome o = Hunt.catchDay(app, id, pic);
+                    BothSaw.afterCatch(DayTargetActivity.this, o, pic); // Family Hunt off the Sky tab (3.12): "Both saw it?" for the other hunters
                     if (o != null) got.add(o);
                 }
                 if (pic != null) pic.recycle();
