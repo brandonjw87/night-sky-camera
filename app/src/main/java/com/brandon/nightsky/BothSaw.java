@@ -53,6 +53,8 @@ final class BothSaw extends LinearLayout {
     final List<Bitmap> snaps = new ArrayList<Bitmap>();
     /** Kept up until then at least (UTC ms): a ✓'s answer being read. */
     long keepUntil;
+    /** Faded in already. */
+    boolean shown;
     private final Runnable expire = new Runnable() {
         @Override
         public void run() {
@@ -188,8 +190,9 @@ final class BothSaw extends LinearLayout {
         g.setColor(night ? SkyWindowActivity.CARD : DayUi.CARD);
         g.setStroke(dp(2), colour);
         setBackground(g);
-        if (getVisibility() != VISIBLE || getAlpha() < 1f) {
-            setVisibility(VISIBLE);
+        if (!shown) {
+            // in once: the catches after the first join it where it is
+            shown = true;
             setAlpha(0f);
             setTranslationY(dp(16));
             animate().alpha(1f).translationY(0).setDuration(250).start();
