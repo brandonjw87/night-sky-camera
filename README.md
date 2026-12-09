@@ -1545,4 +1545,8 @@ both ways up, with the camera sitting 0.4° crooked in the phone. `robo/run.sh S
 world so the Sun is where each part needs it: the Sunset Lab shut while the Sun is high, the bare-Sun stop at 5°, the
 low Sun's shape measured on a round Sun and on the textbook's squashed one, the green-flash watch (the last light's
 time, the almanac's sunset, the skyline's height, the GIF), and then the Earth's shadow and the Belt of Venus caught.
-[robo/README.md](robo/README.md) lists every scenario.
+3.11 adds `robo/run.sh Transit` (the Plane Transit Hunter: planes due across the Moon, the walk, the countdown, the
+burst and the catch), `Rainbow` (the Rainbow Lab, Both saw it included), `Spin` (the Sun's spin from a fortnight of
+simulated Sunshots, its movie, and no camera opened), `Tours` (star-hop tours from the Sky tab, with a finished tour's
+banner kept up) and `Family` (Family Hunt's hunters, weeks and goals). [robo/README.md](robo/README.md) lists every
+scenario.
