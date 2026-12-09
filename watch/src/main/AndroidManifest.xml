@@ -2,8 +2,8 @@
 <!-- Night Sky on the watch (2.5): the phone's session on the wrist, over Bluetooth or the internet. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.brandon.nightsky.watch"
-    android:versionCode="29"
-    android:versionName="3.10">
+    android:versionCode="30"
+    android:versionName="3.11">
 
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
 
