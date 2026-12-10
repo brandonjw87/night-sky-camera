@@ -2031,7 +2031,7 @@ public final class MainActivity extends Activity {
         Tonight.Forecast fc = Forecasts.cached(this, place.latDeg, place.lonDeg);
         Site site = Sites.at(Sites.load(prefs), place);
         double sky = site != null ? site.skyMedian() : Double.NaN;
-        return Tonight.compute(place.latDeg, place.lonDeg, System.currentTimeMillis(), TimeZone.getDefault(), fc, sky);
+        return Tonight.compute(place.latDeg, place.lonDeg, DemonStarActivity.now(), TimeZone.getDefault(), fc, sky); // (3.11 robot seam) the phone's clock
     }
 
     /** Asks for a new forecast if one is due, and redraws what shows tonight when it comes. */
@@ -2065,7 +2065,7 @@ public final class MainActivity extends Activity {
         LinearLayout box = nightBox;
         if (box == null) return;
         box.removeAllViews();
-        long now = System.currentTimeMillis();
+        long now = DemonStarActivity.now(); // (3.11 robot seam) the phone's clock
         PlanRunner runner = service != null ? service.plans() : null;
         shownPlanVersion = runner != null ? runner.version() : -1;
         NightPlan saved = Plans.load(this);
@@ -2496,7 +2496,7 @@ public final class MainActivity extends Activity {
 
     /** Tonight's plan: its sessions, its options, and Arm (or, armed, what comes next and Cancel). */
     private void showPlan() {
-        final long now = System.currentTimeMillis();
+        final long now = DemonStarActivity.now(); // (3.11 robot seam) the phone's clock
         final TimeZone zone = TimeZone.getDefault();
         final Locator.Place place = Locator.best(this, prefs);
         final Tonight t = tonight(place);

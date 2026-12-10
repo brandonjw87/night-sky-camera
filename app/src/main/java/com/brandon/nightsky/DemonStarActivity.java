@@ -41,6 +41,17 @@ public final class DemonStarActivity extends Activity {
     /** The charts' width (px): sharp on the phone. */
     static final int WIDTH = 1200;
 
+    /**
+     * (3.11 robot seam) How far the DemonStar robot's clock runs ahead of the phone's (ms), so it can plan an eclipse
+     * evening from the Tonight card: always 0 on a phone.
+     */
+    static volatile long robotAheadMs;
+
+    /** The phone's clock for the Tonight card, its plan and {@link #plan} (3.11 robot seam: plus {@link #robotAheadMs}, 0 on a phone). */
+    static long now() {
+        return System.currentTimeMillis() + robotAheadMs;
+    }
+
     /** Opens the Demon Star for the session in {@code folder} (its folder's name; "" for none). */
     static void open(Context c, String folder) {
         c.startActivity(new Intent(c, DemonStarActivity.class).putExtra(EXTRA_FOLDER, folder == null ? "" : folder));
@@ -355,7 +366,7 @@ public final class DemonStarActivity extends Activity {
 
     /** The night's plan for an eclipse (3.11, from the Tonight card): its sessions added to tonight's plan; what was done, in words. */
     static String plan(Context c, Locator.Place place, Tonight t, VariableStars.Dimming d) {
-        long now = System.currentTimeMillis();
+        long now = now(); // (3.11 robot seam) the phone's clock
         if (place == null || t == null || d == null) return "Allow location first: the eclipse's times come from where you are";
         String night = Plans.planningNight(now, t, TimeZone.getDefault());
         com.brandon.nightsky.processing.NightPlan p = Plans.forNight(c, night, place, now);
