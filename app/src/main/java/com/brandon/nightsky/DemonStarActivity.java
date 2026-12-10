@@ -41,6 +41,17 @@ public final class DemonStarActivity extends Activity {
     /** The charts' width (px): sharp on the phone. */
     static final int WIDTH = 1200;
 
+    /**
+     * (3.11 robot seam) How far the DemonStar robot's clock runs ahead of the phone's (ms), so it can plan an eclipse
+     * evening from the Tonight card: always 0 on a phone.
+     */
+    static volatile long robotAheadMs;
+
+    /** The phone's clock for the Tonight card, its plan and {@link #plan} (3.11 robot seam: plus {@link #robotAheadMs}, 0 on a phone). */
+    static long now() {
+        return System.currentTimeMillis() + robotAheadMs;
+    }
+
     /** Opens the Demon Star for the session in {@code folder} (its folder's name; "" for none). */
     static void open(Context c, String folder) {
         c.startActivity(new Intent(c, DemonStarActivity.class).putExtra(EXTRA_FOLDER, folder == null ? "" : folder));
@@ -173,7 +184,7 @@ public final class DemonStarActivity extends Activity {
         if (pairs != null) {
             a.addView(image(pairs), gap(10));
             a.addView(text("Why it dims: Algol is two stars going round each other. Every 2 days 21 hours the big dim orange one passes in "
-                    + "front of the small bright blue-white one, and for about two hours we see a third of its light gone. Goodricke, "
+                    + "front of the small bright blue-white one, and for a few hours Algol fades to about a third of its usual light. Goodricke, "
                     + "a deaf 18-year-old, timed it in 1783 and guessed why.", 13, GREY, false), gap(6));
         }
         col.addView(a, gap(12));
@@ -279,6 +290,15 @@ public final class DemonStarActivity extends Activity {
         open.setText("See the light curve");
         open.setAllCaps(false);
         open.setTextColor(red);
+        // (3.11 robot fix) as the result's other buttons: Android's own grey button glared on the red night screen
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(14 * d);
+        bg.setColor(MainActivity.RED_DARK);
+        bg.setStroke(Math.max(1, Math.round(d)), redDim);
+        open.setBackground(bg);
+        open.setStateListAnimator(null);
+        open.setTextSize(16);
+        open.setPadding(Math.round(12 * d), Math.round(12 * d), Math.round(12 * d), Math.round(12 * d));
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -355,13 +375,34 @@ public final class DemonStarActivity extends Activity {
 
     /** The night's plan for an eclipse (3.11, from the Tonight card): its sessions added to tonight's plan; what was done, in words. */
     static String plan(Context c, Locator.Place place, Tonight t, VariableStars.Dimming d) {
-        long now = System.currentTimeMillis();
+        long now = now(); // (3.11 robot seam) the phone's clock
         if (place == null || t == null || d == null) return "Allow location first: the eclipse's times come from where you are";
         String night = Plans.planningNight(now, t, TimeZone.getDefault());
         com.brandon.nightsky.processing.NightPlan p = Plans.forNight(c, night, place, now);
         if (p.armed) return "Tonight's plan is armed already";
         List<com.brandon.nightsky.processing.NightPlan.Item> items = VariableStars.plan(d, now);
         if (items.isEmpty()) return "There's not enough of the eclipse left tonight to plan it";
+        // (3.11 robot fix) tapped again: a session the plan has already isn't added a second time, nor one that would run
+        // over a session already planned (tapped again once the window has opened, the eclipse's sessions start later;
+        // and any session in the eclipse's hours measures Algol: the phone can't take two at once)
+        List<com.brandon.nightsky.processing.NightPlan.Item> fresh = new java.util.ArrayList<com.brandon.nightsky.processing.NightPlan.Item>();
+        for (com.brandon.nightsky.processing.NightPlan.Item it : items) {
+            boolean there = false;
+            long s = it.clockMs, e = it.clockMs + it.durationSec * 1000L;
+            for (com.brandon.nightsky.processing.NightPlan.Item o : p.items) {
+                there |= o.rule == it.rule && o.clockMs == it.clockMs && o.durationSec == it.durationSec;
+                // only a session still to come or running holds its time (one given up for cloud can be planned again)
+                if (o.state != com.brandon.nightsky.processing.NightPlan.State.PLANNED && o.state != com.brandon.nightsky.processing.NightPlan.State.WAITING
+                        && o.state != com.brandon.nightsky.processing.NightPlan.State.RUNNING) continue;
+                long os = o.rule == com.brandon.nightsky.processing.NightPlan.Rule.CLOCK ? o.clockMs : o.startMs;
+                if (os <= 0) continue;
+                long oe = o.endMs > os ? o.endMs : os + o.durationSec * 1000L;
+                there |= os < e && s < oe;
+            }
+            if (!there) fresh.add(it);
+        }
+        if (fresh.isEmpty()) return "Algol's eclipse is in tonight's plan already";
+        items = fresh;
         for (com.brandon.nightsky.processing.NightPlan.Item it : items) p.add(it);
         p.note(now, String.format(Locale.US, "Algol's eclipse planned: %d %s, faintest at %s", items.size(), items.size() == 1 ? "session" : "sessions",
                 com.brandon.nightsky.processing.Tonight.clock(d.minMs, TimeZone.getDefault())));

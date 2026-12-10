@@ -503,9 +503,82 @@ public final class VariableTest {
         check("the short frames in the stack's gap left out", shots.size() == 18 && inGap == 0, shots.size() + " of 20 kept");
     }
 
-    static void algolSession(BrightStars cat, File work) throws Exception {
-        System.out.println("== Algol's eclipse through the plan's 3 hours");
-        // the best placed eclipse of the winter: Algol nearest the zenith at the minimum, in a dark sky
+    /**
+     * Algol's eclipse through the plan's sessions, simulated (the test's and the robots'): the winter's best placed
+     * eclipse at 40 N 75 W and the truth ({@link #eclipse}), the plan's short frames and the cloud ({@link #frames}),
+     * then each session measured by itself ({@link #measure}).
+     */
+    static final class Eclipse {
+        VariableStars.Dimming best;
+        long predicted, trueMin;
+        /** The truth's depth (magnitudes). */
+        final double depth = 1.23;
+        Sky sky;
+        List<NightPlan.Item> plan;
+        /** The short frames' moments and seeing, where each session's frames start in them (and the end), the frames under cloud. */
+        long[] times;
+        final double exp = 0.55;
+        double[] seeing;
+        final List<Integer> starts = new ArrayList<Integer>();
+        final Set<Integer> cloudy = new HashSet<Integer>();
+        int n;
+        final List<VariableStars.Session> sessions = new ArrayList<VariableStars.Session>();
+
+        /** The plan's sessions, each taking a short frame after every few long ones (8.8 s each) as the phone does, more while the eclipse is on; the cloud. */
+        void frames() {
+            plan = VariableStars.plan(best, best.fromMs - 3600_000L);
+            List<Long> all = new ArrayList<Long>();
+            Random r = new Random(5);
+            for (NightPlan.Item it : plan) {
+                int cap = VariableStars.bracketCap(it.clockMs, LAT, LON, 24);
+                int longs = (int) ((it.endMs - it.clockMs) / 9100L), every = Math.max(4, (longs + cap - 1) / cap);
+                starts.add(all.size());
+                for (int k = every; k <= longs && all.size() - starts.get(starts.size() - 1) < cap; k += every) {
+                    all.add(it.clockMs + k * 9100L + Math.round(r.nextGaussian() * 400));
+                }
+            }
+            starts.add(all.size());
+            n = all.size();
+            times = new long[n];
+            seeing = new double[n];
+            for (int f = 0; f < n; f++) {
+                times[f] = all.get(f);
+                seeing[f] = 1.1 + 0.15 * Math.sin(f / 9.0) + 0.05 * r.nextGaussian();
+            }
+            // the cloud: thick across the picture for about 12 minutes after the minimum, and a cloud's edge across one side an hour before it
+            int pf = -1;
+            for (int f = 0; f < n; f++) {
+                double dm = min(times[f], trueMin);
+                if (dm >= 28 && dm <= 42) cloudy.add(f);
+                if (pf < 0 && dm >= -62) pf = f;
+            }
+            final int patchy = pf;
+            cloudy.add(patchy);
+            sky.cloud = new Cloud() {
+                @Override
+                public double t(int frame, double x, double y) {
+                    if (frame == patchy) return 0.45 + 0.55 * x / 2040.0;
+                    if (cloudy.contains(frame)) return 0.22 * (1 + 0.4 * Math.sin(x / 260.0 + frame) * Math.cos(y / 310.0));
+                    return 1;
+                }
+            };
+        }
+
+        /** Each session measured by itself (its own plate solution). */
+        void measure() throws java.io.IOException {
+            Random rs = new Random(17);
+            for (int k = 0; k + 1 < starts.size(); k++) {
+                int a0 = starts.get(k), a1 = starts.get(k + 1);
+                if (a1 <= a0) continue;
+                double[] sol = new double[9];
+                List<VariableStars.Shot> shots = shots(sky, java.util.Arrays.copyOfRange(times, a0, a1), exp, (a1 - a0) / 2, rs, sol, a0);
+                sessions.add(VariableStars.measure(setup(sky, sol), shots, reader(sky, exp, seeing), null));
+            }
+        }
+    }
+
+    /** The best placed eclipse of the winter (Algol nearest the zenith at the minimum, in a dark sky), and a sky with Algol following the truth; null if none. */
+    static Eclipse eclipse(BrightStars cat) {
         VariableStars.Dimming best = null;
         long t = ny(2026, 12, 1, 12, 0);
         while (t < ny(2027, 2, 28, 12, 0)) {
@@ -514,83 +587,52 @@ public final class VariableTest {
             if (best == null || d.alt > best.alt) best = d;
             t = d.toMs + 3600_000L;
         }
-        if (best == null) {
-            check("an eclipse to simulate", false, "none");
-            return;
-        }
-        final long predicted = best.minMs;
+        if (best == null) return null;
+        final Eclipse e = new Eclipse();
+        e.best = best;
+        e.predicted = best.minMs;
         // the truth: 7 minutes late (the third star's swing), 1.23 magnitudes deep
-        final long trueMin = predicted + 7 * 60_000L;
-        final double depth = 1.23;
-        System.out.println("  predicted " + when(predicted) + String.format(Locale.US, " (Algol %.0f deg up); true minimum 7 min later, %.2f deep", best.alt, depth));
-        Sky sky = new Sky(cat, 11);
-        sky.point(25, 2.5, 140);
-        int algol = catIndex(cat, VariableStars.ALGOL.dir);
+        e.trueMin = e.predicted + 7 * 60_000L;
+        e.sky = new Sky(cat, 11);
+        e.sky.point(25, 2.5, 140);
         Source a = new Source() {
             @Override
             double v(long ms) {
-                double model = VariableStars.algolModel((ms - trueMin) / 3600_000.0);
-                return VariableStars.ALGOL.v + (model - VariableStars.ALGOL.v) * depth / (VariableStars.ALGOL.vOther - VariableStars.ALGOL.v);
+                double model = VariableStars.algolModel((ms - e.trueMin) / 3600_000.0);
+                return VariableStars.ALGOL.v + (model - VariableStars.ALGOL.v) * e.depth / (VariableStars.ALGOL.vOther - VariableStars.ALGOL.v);
             }
         };
-        a.cat = algol;
-        sky.sources.add(a);
+        a.cat = catIndex(cat, VariableStars.ALGOL.dir);
+        e.sky.sources.add(a);
+        return e;
+    }
+
+    static void algolSession(BrightStars cat, File work) throws Exception {
+        System.out.println("== Algol's eclipse through the plan's 3 hours");
+        Eclipse ec = eclipse(cat);
+        if (ec == null) {
+            check("an eclipse to simulate", false, "none");
+            return;
+        }
+        VariableStars.Dimming best = ec.best;
+        final long predicted = ec.predicted, trueMin = ec.trueMin;
+        final double depth = ec.depth;
+        System.out.println("  predicted " + when(predicted) + String.format(Locale.US, " (Algol %.0f deg up); true minimum 7 min later, %.2f deep", best.alt, depth));
+        Sky sky = ec.sky;
         // the plan's sessions, each taking a short frame after every few long ones (8.8 s each) as the phone does, with
         // more of them while the eclipse is on
         check("a session in the eclipse takes more short frames", VariableStars.bracketCap(predicted - 60 * 60_000L, LAT, LON, 24)
                 == VariableStars.ECLIPSE_BRACKETS && VariableStars.bracketCap(predicted - 12 * 3600_000L, LAT, LON, 24) == 24, "");
-        List<NightPlan.Item> plan = VariableStars.plan(best, best.fromMs - 3600_000L);
-        List<Long> all = new ArrayList<Long>();
-        List<Integer> starts = new ArrayList<Integer>();
-        Random r = new Random(5);
-        for (NightPlan.Item it : plan) {
-            int cap = VariableStars.bracketCap(it.clockMs, LAT, LON, 24);
-            int longs = (int) ((it.endMs - it.clockMs) / 9100L), every = Math.max(4, (longs + cap - 1) / cap);
-            starts.add(all.size());
-            for (int k = every; k <= longs && all.size() - starts.get(starts.size() - 1) < cap; k += every) {
-                all.add(it.clockMs + k * 9100L + Math.round(r.nextGaussian() * 400));
-            }
-        }
-        starts.add(all.size());
-        int n = all.size();
-        final long[] times = new long[n];
-        double exp = 0.55;
-        final double[] seeing = new double[n];
-        for (int f = 0; f < n; f++) {
-            times[f] = all.get(f);
-            seeing[f] = 1.1 + 0.15 * Math.sin(f / 9.0) + 0.05 * r.nextGaussian();
-        }
+        ec.frames();
+        List<NightPlan.Item> plan = ec.plan;
+        int n = ec.n;
+        final long[] times = ec.times;
         System.out.println(String.format(Locale.US, "  %d sessions, %d short frames, from %s to %s", plan.size(), n, when(times[0]), when(times[n - 1])));
-        // the cloud: thick across the picture for about 12 minutes after the minimum, and a cloud's edge across one side an hour before it
-        final Set<Integer> cloudy = new HashSet<Integer>();
-        final int patchy;
-        int pf = -1;
-        for (int f = 0; f < n; f++) {
-            double dm = min(times[f], trueMin);
-            if (dm >= 28 && dm <= 42) cloudy.add(f);
-            if (pf < 0 && dm >= -62) pf = f;
-        }
-        patchy = pf;
-        cloudy.add(patchy);
-        sky.cloud = new Cloud() {
-            @Override
-            public double t(int frame, double x, double y) {
-                if (frame == patchy) return 0.45 + 0.55 * x / 2040.0;
-                if (cloudy.contains(frame)) return 0.22 * (1 + 0.4 * Math.sin(x / 260.0 + frame) * Math.cos(y / 310.0));
-                return 1;
-            }
-        };
+        final Set<Integer> cloudy = ec.cloudy;
         // each session measured by itself (its own plate solution), then the night's curve from both
         long t0 = System.currentTimeMillis();
-        List<VariableStars.Session> sessions = new ArrayList<VariableStars.Session>();
-        Random rs = new Random(17);
-        for (int k = 0; k + 1 < starts.size(); k++) {
-            int a0 = starts.get(k), a1 = starts.get(k + 1);
-            if (a1 <= a0) continue;
-            double[] sol = new double[9];
-            List<VariableStars.Shot> shots = shots(sky, java.util.Arrays.copyOfRange(times, a0, a1), exp, (a1 - a0) / 2, rs, sol, a0);
-            sessions.add(VariableStars.measure(setup(sky, sol), shots, reader(sky, exp, seeing), null));
-        }
+        ec.measure();
+        List<VariableStars.Session> sessions = ec.sessions;
         System.out.println(String.format(Locale.US, "  measured %d frames in %.1f s", n, (System.currentTimeMillis() - t0) / 1000.0));
         VariableStars.Session s = sessions.get(0);
         VariableStars.Watch w = VariableStars.algolNight(sessions);
@@ -670,26 +712,35 @@ public final class VariableTest {
     // ------------------------------------------------------------------------------------------------
     // Betelgeuse
 
-    static void betelgeuse(BrightStars cat, File work) throws Exception {
-        System.out.println("== Betelgeuse set to 0.95");
-        Sky sky = new Sky(cat, 23);
-        // Orion high in the south on a January evening; the phone flat, a little towards it
+    /**
+     * A night of Betelgeuse set to {@code v}: 8 short frames 3 minutes apart from {@code fromMs}, the phone flat and a little
+     * towards the south (at the test's moment, a January evening, Orion is high there; any night at the same star time sees
+     * the same sky).
+     */
+    static VariableStars.Session betelgeuseNight(Sky sky, long fromMs, double v) throws java.io.IOException {
         sky.point(10, 12, 180);
         Source b = new Source();
-        b.cat = catIndex(cat, VariableStars.BETELGEUSE.dir);
-        b.fixed = 0.95;
+        b.cat = catIndex(sky.cat, VariableStars.BETELGEUSE.dir);
+        b.fixed = v;
         sky.sources.add(b);
         int n = 8;
         long[] times = new long[n];
         double[] seeing = new double[n];
         Random r = new Random(9);
         for (int f = 0; f < n; f++) {
-            times[f] = utc(2027, 1, 20, 2, 45) + f * 3 * 60_000L;
+            times[f] = fromMs + f * 3 * 60_000L;
             seeing[f] = 1.1 + 0.1 * r.nextGaussian();
         }
         double[] sol = new double[9];
         List<VariableStars.Shot> shots = shots(sky, times, 0.55, n / 2, new Random(3), sol);
-        VariableStars.Session s = VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
+        return VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
+    }
+
+    static void betelgeuse(BrightStars cat, File work) throws Exception {
+        System.out.println("== Betelgeuse set to 0.95");
+        Sky sky = new Sky(cat, 23);
+        // Orion high in the south on a January evening; the phone flat, a little towards it
+        VariableStars.Session s = betelgeuseNight(sky, utc(2027, 1, 20, 2, 45), 0.95);
         VariableStars.Watch w = s.get(VariableStars.BETELGEUSE);
         check("Betelgeuse in the picture and measured", w != null && !Double.isNaN(w.v), w == null ? "not in the picture" : w.used + " frames" + whys(w));
         if (w == null || Double.isNaN(w.v)) return;
@@ -740,30 +791,35 @@ public final class VariableTest {
     // ------------------------------------------------------------------------------------------------
     // T CrB
 
+    /** T CrB set to {@code v} on an April morning (6 short frames from 7:00 UTC), the phone tipped a little east; at 10, a satellite's glint crosses it in one frame. */
+    static VariableStars.Session blazeNight(Sky sky, double v) throws java.io.IOException {
+        sky.point(40, 2, 90);
+        Source t = new Source();
+        // the catalogue lists T CrB at 2.0, its brightness in the 1866 eruption: here it's set by the test
+        t.cat = catIndex(sky.cat, VariableStars.T_CRB.dir);
+        t.dir = VariableStars.T_CRB.dir;
+        t.bv = 1.4;
+        t.fixed = v;
+        // at 10, one frame has a satellite's glint at its place
+        if (v > 5) t.flash = 2;
+        sky.sources.add(t);
+        int n = 6;
+        long[] times = new long[n];
+        double[] seeing = new double[n];
+        for (int f = 0; f < n; f++) {
+            times[f] = utc(2027, 4, 15, 7, 0) + f * 3 * 60_000L;
+            seeing[f] = 1.15;
+        }
+        double[] sol = new double[9];
+        List<VariableStars.Shot> shots = shots(sky, times, 0.55, n / 2, new Random(4), sol);
+        return VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
+    }
+
     static void blazeStar(BrightStars cat) throws Exception {
         System.out.println("== The Blaze Star");
         for (double v : new double[]{2.5, 10.0}) {
             Sky sky = new Sky(cat, 31);
-            sky.point(40, 2, 90);
-            Source t = new Source();
-            // the catalogue lists T CrB at 2.0, its brightness in the 1866 eruption: here it's set by the test
-            t.cat = catIndex(cat, VariableStars.T_CRB.dir);
-            t.dir = VariableStars.T_CRB.dir;
-            t.bv = 1.4;
-            t.fixed = v;
-            // at 10, one frame has a satellite's glint at its place
-            if (v > 5) t.flash = 2;
-            sky.sources.add(t);
-            int n = 6;
-            long[] times = new long[n];
-            double[] seeing = new double[n];
-            for (int f = 0; f < n; f++) {
-                times[f] = utc(2027, 4, 15, 7, 0) + f * 3 * 60_000L;
-                seeing[f] = 1.15;
-            }
-            double[] sol = new double[9];
-            List<VariableStars.Shot> shots = shots(sky, times, 0.55, n / 2, new Random(4), sol);
-            VariableStars.Session s = VariableStars.measure(setup(sky, sol), shots, reader(sky, 0.55, seeing), null);
+            VariableStars.Session s = blazeNight(sky, v);
             VariableStars.Watch w = s.get(VariableStars.T_CRB);
             boolean in = w != null && w.used > 0;
             check("T CrB at " + v + " is in the picture and checked", in, w == null ? "not in the picture" : w.used + " frames" + whys(w));
@@ -779,5 +835,57 @@ public final class VariableTest {
             }
             System.out.println("  " + w.line);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // for the robots (robo/DemonStar: the screens themselves)
+
+    /** The test's January evening for Betelgeuse (Unix ms), and a star day (ms): a night a whole number of star days away sees the same sky. */
+    public static final long BETELGEUSE_MS = utc(2027, 1, 20, 2, 45), STAR_DAY_MS = 86_164_091L;
+
+    /** The robots' nights, measured as the app measures a session's short frames (each session by itself). */
+    public static final class Robot {
+        /** Algol's eclipse (the winter's best placed at 40 N 75 W): the predicted minimum, and the truth (7 minutes late, {@link #depth} deep). */
+        public long predictedMs, trueMinMs;
+        public double depth;
+        /** The plan's sessions (in order), each one's start and end (Unix ms), and the moments of the short frames a cloud covered. */
+        public final List<VariableStars.Session> algol = new ArrayList<VariableStars.Session>();
+        public final List<long[]> algolSpans = new ArrayList<long[]>();
+        public final Set<Long> cloudyMs = new HashSet<Long>();
+        /** Betelgeuse's nights (in order) and what it was set to on each. */
+        public final List<VariableStars.Session> betelgeuse = new ArrayList<VariableStars.Session>();
+        public final List<Double> betelgeuseV = new ArrayList<Double>();
+        /** The Blaze Star on an April morning: quiet (set to 10, a satellite's glint in one frame) and erupting (set to 2.5). */
+        public VariableStars.Session tcrbQuiet, tcrbNova;
+    }
+
+    /**
+     * For the robots: Algol's eclipse through the plan's two sessions as {@link #algolSession} has it (the cloud, the truth
+     * 7 minutes late); Betelgeuse set to {@code betelgeuseV[k]} on a night of 8 frames from {@code betelgeuseFromMs[k]}
+     * ({@link #BETELGEUSE_MS} a whole number of {@link #STAR_DAY_MS} away has Orion high in the south); the Blaze Star
+     * quiet and erupting. The catalogue as the sims load it; the stars' lines worded in the default time zone.
+     */
+    public static Robot robotNights(long[] betelgeuseFromMs, double[] betelgeuseV) throws Exception {
+        BrightStars cat = SimRunner.loadCatalog();
+        Robot r = new Robot();
+        Eclipse e = eclipse(cat);
+        if (e == null) throw new IllegalStateException("no eclipse to simulate");
+        e.frames();
+        e.measure();
+        r.predictedMs = e.predicted;
+        r.trueMinMs = e.trueMin;
+        r.depth = e.depth;
+        r.algol.addAll(e.sessions);
+        for (int k = 0; k + 1 < e.starts.size(); k++) {
+            if (e.starts.get(k + 1) > e.starts.get(k)) r.algolSpans.add(new long[]{e.plan.get(k).clockMs, e.plan.get(k).endMs});
+        }
+        for (int f : e.cloudy) r.cloudyMs.add(e.times[f]);
+        for (int k = 0; k < betelgeuseFromMs.length; k++) {
+            r.betelgeuse.add(betelgeuseNight(new Sky(cat, 23), betelgeuseFromMs[k], betelgeuseV[k]));
+            r.betelgeuseV.add(betelgeuseV[k]);
+        }
+        r.tcrbQuiet = blazeNight(new Sky(cat, 31), 10.0);
+        r.tcrbNova = blazeNight(new Sky(cat, 31), 2.5);
+        return r;
     }
 }
