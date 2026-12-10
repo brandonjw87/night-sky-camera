@@ -290,6 +290,15 @@ public final class DemonStarActivity extends Activity {
         open.setText("See the light curve");
         open.setAllCaps(false);
         open.setTextColor(red);
+        // (3.11 robot fix) as the result's other buttons: Android's own grey button glared on the red night screen
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(14 * d);
+        bg.setColor(MainActivity.RED_DARK);
+        bg.setStroke(Math.max(1, Math.round(d)), redDim);
+        open.setBackground(bg);
+        open.setStateListAnimator(null);
+        open.setTextSize(16);
+        open.setPadding(Math.round(12 * d), Math.round(12 * d), Math.round(12 * d), Math.round(12 * d));
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
