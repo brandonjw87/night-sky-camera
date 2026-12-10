@@ -40,6 +40,10 @@
 #                                    banners; swipe: a Geminid swiped mid-tour too (slow: each red frame long after the touch)
 #   robo/run.sh Family               Family Hunt (3.10): the hunters on the Hunt tab, the Sky tab's whose-turn chip and "Both
 #                                    saw it?", This week, the goal met, the week turning, Sky Team, the 3.9 album kept
+#   robo/run.sh DemonStar            the Demon Star (3.11) over sim/VariableTest's nights: nothing yet, Algol's eclipse through the
+#                                    plan's two sessions (the curve, the night's line against its fit and the truth, the photos,
+#                                    Next), Betelgeuse's diary and its table shared, the Blaze Star quiet and erupting, the cards,
+#                                    the result's card, the sessions page, "Plan Algol's eclipse" on 19 December's evening
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
