@@ -325,7 +325,9 @@ public class DemonStar {
         String f1 = algolDirs.get(0);
         ActivityController<DemonStarActivity> c = open(new Intent(app, DemonStarActivity.class).putExtra(DemonStarActivity.EXTRA_FOLDER, f1));
         DemonStarActivity a = c.get();
-        check("it says it's working it out at first, then shows the night", working && ((TextView) Moon.field(a, "status")).getVisibility() == View.GONE, "");
+        // "Working it out…" shows only until the screen's own thread is done, which can beat the robot's first look: a race, so not a check
+        check("it shows the night once it has worked it out", ((TextView) Moon.field(a, "status")).getVisibility() == View.GONE,
+                working ? "\"Working it out…\" at first" : "(worked out before the robot's first look)");
         List<ImageView> iv = images(a);
         Bitmap curve = iv.isEmpty() ? null : bitmap(iv.get(0));
         check("the light curve: a chart 1200 x 768 (sharp on the phone)", curve != null && size(curve).equals("1200 x 768") && lit(curve) > 3000,
