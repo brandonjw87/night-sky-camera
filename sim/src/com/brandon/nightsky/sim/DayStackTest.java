@@ -245,18 +245,21 @@ public final class DayStackTest {
     // ------------------------------------------------------------------------------------------------
     // the stacker on a simulated 5x
 
-    /** Something in the simulated sky: a point (a planet, a star, a plane, a balloon), a blob (a bird) or a line (a contrail). */
-    static final class Thing {
+    /**
+     * Something in the simulated sky: a point (a planet, a star, a plane, a balloon), a blob (a bird) or a line (a
+     * contrail). Public for the robots (robo/Daylight: the 5x's frames for the screen itself).
+     */
+    public static final class Thing {
         /** Where in the sky at frame 0 (px of the first frame), and its own motion (px a frame). */
-        double u, v, du, dv;
+        public double u, v, du, dv;
         /** Its light: a point's or a blob's whole light in pixels' worth of the sky round it; a line's at its middle, as a share of the sky. */
-        double c;
+        public double c;
         /** Its blur (px). */
-        double sigma;
-        int from, to = Integer.MAX_VALUE;
-        boolean line;
+        public double sigma;
+        public int from, to = Integer.MAX_VALUE;
+        public boolean line;
 
-        static Thing point(double u, double v, double c, double sigma) {
+        public static Thing point(double u, double v, double c, double sigma) {
             Thing t = new Thing();
             t.u = u;
             t.v = v;
@@ -271,40 +274,55 @@ public final class DayStackTest {
      * 35% darker (the lens), a gradient across the sky (brighter toward the Sun's side), each pixel's sensitivity 0.7%
      * its own, the photons' grain (600 electrons a green pixel in the middle) and the read noise; a hand that shakes it
      * about 15 px a frame round where it's held and turns it a little; a gyro that says where it went, half a pixel out
-     * each frame and drifting 1 px a second.
+     * each frame and drifting 1 px a second. 1024 x 768 here; the robots (robo/Daylight) take the stack's whole crop,
+     * the hand's place and turn each frame ({@link #tx}, {@link #ty}, {@link #th}) for the phone's true pointing and the
+     * gyro's ({@link #gtx}, {@link #gty}, {@link #gth}) for its turn sensor.
      */
-    static final class Sky5x {
+    public static final class Sky5x {
         static final int W = 1024, H = 768;
-        final SensorSpec spec = new SensorSpec();
-        final double level = 0.40 * (1023 - 64), ne, gain, read = 1.5;
-        final double cx = (W - 1) / 2.0, cy = (H - 1) / 2.0;
-        final float[] vp = new float[W * H];
-        final float[] extra = new float[W * H];
-        final short[] frame = new short[W * H];
+        public final int w, h;
+        public final SensorSpec spec = new SensorSpec();
+        public final double level = 0.40 * (1023 - 64), ne, gain, read = 1.5;
+        public final double cx, cy;
+        final float[] vp;
+        final float[] extra;
+        public final short[] frame;
         final Random rnd;
         final float[] gauss = new float[1 << 22];
         /** The hand: how much of the last frame's place it keeps, how far it moves each frame (px), its turn (radians). */
-        double keep = 0.95, shake = 15, turn = 0.0003;
-        double gyroNoise = 0.5, driftX, driftY;
+        public double keep = 0.95, shake = 15, turn = 0.0003;
+        public double gyroNoise = 0.5, driftX, driftY;
         /** The sky's gradient: this much brighter across half the frame, toward this direction (radians). */
-        double grad = 0.25, gradDir = 0.4;
-        double tx, ty, th, gtx, gty, gth;
-        int n = -1;
-        final List<Thing> things = new ArrayList<Thing>();
+        public double grad = 0.25, gradDir = 0.4;
+        public double tx, ty, th, gtx, gty, gth;
+        public int n = -1;
+        public final List<Thing> things = new ArrayList<Thing>();
         /** Hot pixels: {x, y, DN over the rest}. */
-        final List<int[]> hot = new ArrayList<int[]>();
+        public final List<int[]> hot = new ArrayList<int[]>();
 
         Sky5x(long seed, double electrons) {
+            this(seed, electrons, W, H);
+        }
+
+        /** {@code w} x {@code h} RAW pixels (even). */
+        public Sky5x(long seed, double electrons, int w, int h) {
+            this.w = w;
+            this.h = h;
+            cx = (w - 1) / 2.0;
+            cy = (h - 1) / 2.0;
+            vp = new float[w * h];
+            extra = new float[w * h];
+            frame = new short[w * h];
             rnd = new Random(seed);
             ne = electrons;
             gain = ne / level;
             for (int i = 0; i < gauss.length; i++) gauss[i] = (float) rnd.nextGaussian();
             double r2c = cx * cx + cy * cy;
-            for (int y = 0; y < H; y++) {
-                for (int x = 0; x < W; x++) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
                     double r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
                     double ch = ((x & 1) == 0 && (y & 1) == 0) ? 0.55 : ((x & 1) == 1 && (y & 1) == 1) ? 1.25 : 1;
-                    vp[y * W + x] = (float) ((1 - 0.35 * r2 / r2c) * (1 + 0.007 * rnd.nextGaussian()) * ch);
+                    vp[y * w + x] = (float) ((1 - 0.35 * r2 / r2c) * (1 + 0.007 * rnd.nextGaussian()) * ch);
                 }
             }
             double a = rnd.nextDouble() * 2 * Math.PI;
@@ -313,13 +331,13 @@ public final class DayStackTest {
         }
 
         /** Held still (on a wall, say): the hand barely moves it. */
-        void still() {
+        public void still() {
             shake = 0.03;
             turn = 0;
         }
 
         /** The next frame. */
-        ShortBuffer next() {
+        public ShortBuffer next() {
             n++;
             tx = keep * tx + shake * rnd.nextGaussian();
             ty = keep * ty + shake * rnd.nextGaussian();
@@ -331,7 +349,7 @@ public final class DayStackTest {
             double cs = Math.cos(th), sn = Math.sin(th);
             // the sky's gradient on the sensor: the sky's direction turned with the phone
             double ex = Math.cos(gradDir) * cs - Math.sin(gradDir) * sn, ey = Math.cos(gradDir) * sn + Math.sin(gradDir) * cs;
-            double gk = grad / (W / 2.0);
+            double gk = grad / (w / 2.0);
             for (Thing t : things) {
                 if (n < t.from || n >= t.to) continue;
                 double su = t.u + t.du * n, sv = t.v + t.dv * n;
@@ -342,10 +360,10 @@ public final class DayStackTest {
             int start = rnd.nextInt(gauss.length), stride = 2 * rnd.nextInt(1 << 20) + 1, mask = gauss.length - 1;
             int k = start;
             double r2 = read * read;
-            for (int y = 0; y < H; y++) {
+            for (int y = 0; y < h; y++) {
                 double g0 = 1 + gk * ((0 - cx - tx) * ex + (y - cy - ty) * ey);
-                int o = y * W;
-                for (int x = 0; x < W; x++, o++) {
+                int o = y * w;
+                for (int x = 0; x < w; x++, o++) {
                     double sky = level * (g0 + gk * x * ex);
                     double s = vp[o] * (sky + extra[o]);
                     double v = s + Math.sqrt(Math.max(0, s) / gain + r2) * gauss[k & mask];
@@ -354,9 +372,9 @@ public final class DayStackTest {
                     frame[o] = (short) Math.max(0, Math.min(1023, dn));
                 }
             }
-            for (int[] h : hot) {
-                int o = h[1] * W + h[0];
-                frame[o] = (short) Math.min(1023, frame[o] + h[2]);
+            for (int[] hp : hot) {
+                int o = hp[1] * w + hp[0];
+                frame[o] = (short) Math.min(1023, frame[o] + hp[2]);
             }
             return ShortBuffer.wrap(frame);
         }
@@ -380,12 +398,12 @@ public final class DayStackTest {
             }
             for (int j = -r; j <= r; j++) {
                 int yy = y0 + j;
-                if (yy < 0 || yy >= H) continue;
+                if (yy < 0 || yy >= h) continue;
                 for (int i = -r; i <= r; i++) {
                     int xx = x0 + i;
-                    if (xx < 0 || xx >= W) continue;
+                    if (xx < 0 || xx >= w) continue;
                     double col = ((xx & 1) == 0 && (yy & 1) == 0) ? 1.4 : ((xx & 1) == 1 && (yy & 1) == 1) ? 0.6 : 1;
-                    extra[yy * W + xx] += (float) (f * wx[i + r] * wy[j + r] * col);
+                    extra[yy * w + xx] += (float) (f * wx[i + r] * wy[j + r] * col);
                 }
             }
         }
@@ -394,11 +412,11 @@ public final class DayStackTest {
         void drawLine(double x, double y, double du, double dv, double share, double sigma, double cs, double sn, double ex, double ey, double gk) {
             double len = Math.hypot(du, dv);
             double lx = (cs * du - sn * dv) / len, ly = (sn * du + cs * dv) / len;
-            for (int yy = 0; yy < H; yy++) {
-                for (int xx = 0; xx < W; xx++) {
+            for (int yy = 0; yy < h; yy++) {
+                for (int xx = 0; xx < w; xx++) {
                     double d = (xx - x) * ly - (yy - y) * lx;
                     if (Math.abs(d) > 5 * sigma) continue;
-                    extra[yy * W + xx] += (float) (share * level * (1 + gk * ((xx - cx - tx) * ex + (yy - cy - ty) * ey)) * Math.exp(-d * d / (2 * sigma * sigma)));
+                    extra[yy * w + xx] += (float) (share * level * (1 + gk * ((xx - cx - tx) * ex + (yy - cy - ty) * ey)) * Math.exp(-d * d / (2 * sigma * sigma)));
                 }
             }
         }
