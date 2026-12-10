@@ -382,11 +382,23 @@ public final class DemonStarActivity extends Activity {
         if (p.armed) return "Tonight's plan is armed already";
         List<com.brandon.nightsky.processing.NightPlan.Item> items = VariableStars.plan(d, now);
         if (items.isEmpty()) return "There's not enough of the eclipse left tonight to plan it";
-        // (3.11 robot fix) tapped again: a session the plan has already isn't added a second time
+        // (3.11 robot fix) tapped again: a session the plan has already isn't added a second time, nor one that would run
+        // over a session already planned (tapped again once the window has opened, the eclipse's sessions start later;
+        // and any session in the eclipse's hours measures Algol: the phone can't take two at once)
         List<com.brandon.nightsky.processing.NightPlan.Item> fresh = new java.util.ArrayList<com.brandon.nightsky.processing.NightPlan.Item>();
         for (com.brandon.nightsky.processing.NightPlan.Item it : items) {
             boolean there = false;
-            for (com.brandon.nightsky.processing.NightPlan.Item o : p.items) there |= o.rule == it.rule && o.clockMs == it.clockMs && o.durationSec == it.durationSec;
+            long s = it.clockMs, e = it.clockMs + it.durationSec * 1000L;
+            for (com.brandon.nightsky.processing.NightPlan.Item o : p.items) {
+                there |= o.rule == it.rule && o.clockMs == it.clockMs && o.durationSec == it.durationSec;
+                // only a session still to come or running holds its time (one given up for cloud can be planned again)
+                if (o.state != com.brandon.nightsky.processing.NightPlan.State.PLANNED && o.state != com.brandon.nightsky.processing.NightPlan.State.WAITING
+                        && o.state != com.brandon.nightsky.processing.NightPlan.State.RUNNING) continue;
+                long os = o.rule == com.brandon.nightsky.processing.NightPlan.Rule.CLOCK ? o.clockMs : o.startMs;
+                if (os <= 0) continue;
+                long oe = o.endMs > os ? o.endMs : os + o.durationSec * 1000L;
+                there |= os < e && s < oe;
+            }
             if (!there) fresh.add(it);
         }
         if (fresh.isEmpty()) return "Algol's eclipse is in tonight's plan already";

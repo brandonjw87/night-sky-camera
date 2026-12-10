@@ -703,6 +703,25 @@ public class DemonStar {
         NightPlan p2 = Plans.load(app);
         check("tapped again: the eclipse's sessions aren't added a second time, and it says they're planned already", p2 != null && p2.items.size() == 2
                 && "Algol's eclipse is in tonight's plan already".equals(said), (p2 == null ? "no plan" : p2.items.size() + " sessions") + "; it said: " + said);
+        // tapped again once the window has opened (9:20 PM): the sessions it would plan now start later, over the planned ones
+        DemonStarActivity.robotAheadMs = ny(2026, 12, 19, 21, 20) - System.currentTimeMillis();
+        Moon.setField(main, "page", 0);
+        Moon.call(main, "showHome", new Class<?>[0]);
+        waitIdle(800);
+        Day.layout(main);
+        pa = Moon.button((ViewGroup) content(main), "Plan Algol's eclipse");
+        t0 = Field.toasts().size();
+        if (pa != null) Monkey.tap(pa, 0.5f, 0.5f);
+        waitIdle(800);
+        said = Field.toastAfter(t0, "");
+        NightPlan p3 = Plans.load(app);
+        List<NightPlan.Item> later = d == null ? new ArrayList<NightPlan.Item>() : VariableStars.plan(d, DemonStarActivity.now());
+        StringBuilder sl = new StringBuilder();
+        for (NightPlan.Item it : later) sl.append(Tonight.clock(it.clockMs, ny)).append('-').append(Tonight.clock(it.endMs, ny)).append(' ');
+        check("tapped again at 9:20 PM, the window open: its later sessions would run over the planned ones, so none is added", pa != null && p3 != null
+                        && p3.items.size() == 2 && !later.isEmpty() && first != null && later.get(0).clockMs > first.clockMs
+                        && "Algol's eclipse is in tonight's plan already".equals(said),
+                (p3 == null ? "no plan" : p3.items.size() + " sessions") + " (it would plan " + sl.toString().trim() + "); it said: " + said);
         // too late in the evening for it
         DemonStarActivity.robotAheadMs = ny(2026, 12, 19, 22, 35) - System.currentTimeMillis();
         Moon.setField(main, "page", 0);
