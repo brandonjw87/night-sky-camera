@@ -382,7 +382,7 @@ public class DemonStar {
                 && orange > 500, (pairs == null ? "none" : size(pairs)) + ", " + blue + " blue-white, " + orange + " orange");
         Moon.save(pairs, "pairs");
         check("  why it dims, and Goodricke", line(a, "Why it dims: ").equals("Why it dims: Algol is two stars going round each other. Every 2 days 21 hours "
-                + "the big dim orange one passes in front of the small bright blue-white one, and for about two hours we see a third of its light gone. Goodricke, "
+                + "the big dim orange one passes in front of the small bright blue-white one, and for a few hours Algol fades to about a third of its usual light. Goodricke, "
                 + "a deaf 18-year-old, timed it in 1783 and guessed why."), "");
         // Betelgeuse's diary
         List<VariableStars.DiaryEntry> diary = VariableWatch.diary(app);

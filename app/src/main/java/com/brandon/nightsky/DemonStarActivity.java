@@ -184,7 +184,7 @@ public final class DemonStarActivity extends Activity {
         if (pairs != null) {
             a.addView(image(pairs), gap(10));
             a.addView(text("Why it dims: Algol is two stars going round each other. Every 2 days 21 hours the big dim orange one passes in "
-                    + "front of the small bright blue-white one, and for about two hours we see a third of its light gone. Goodricke, "
+                    + "front of the small bright blue-white one, and for a few hours Algol fades to about a third of its usual light. Goodricke, "
                     + "a deaf 18-year-old, timed it in 1783 and guessed why.", 13, GREY, false), gap(6));
         }
         col.addView(a, gap(12));
