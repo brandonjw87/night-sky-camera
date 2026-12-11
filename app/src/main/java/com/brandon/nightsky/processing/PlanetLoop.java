@@ -931,6 +931,10 @@ public final class PlanetLoop {
      * how fast Mars slides back (ω); the Earth and Mars each go round the Sun at a speed set by how far out they are
      * (vis-viva: v = 29.78 √(2/r − 1/a) km/s, r and a in AU), and at opposition the Earth passes Mars at the difference,
      * square to the line between them, so it's ω × distance: distance = (v⊕ − v♂) / ω.
+     * <p>
+     * Mars slides back fastest at opposition, so a straight line through dots either side of it gives the average over
+     * their days, a few percent slower (and the distance a few percent too far). The app's own path at the same moments,
+     * put through the same line, says by how much, and the dots' rate is put back to the opposition's by that much.
      */
     public static Distance distance(List<Point> pts, Loop loop) {
         Distance r = new Distance();
@@ -961,7 +965,18 @@ public final class PlanetLoop {
         double den = sw * stt - st * st;
         if (!(Math.abs(den) > 1e-12)) return r;
         double slope = (sw * stl - st * sl) / den;
-        r.rateDegDay = Math.abs(slope) * cb;
+        // the same line through the app's own path at the same moments, against its speed at opposition itself
+        double pl = 0, ptl = 0, pref = Double.NaN;
+        for (double[] u : use) {
+            double lon = lon(MARS, t0 + u[0]);
+            if (Double.isNaN(pref)) pref = lon;
+            double wgt = 1 / (u[2] * u[2]), l = pref + wrap(lon - pref);
+            pl += wgt * l;
+            ptl += wgt * u[0] * l;
+        }
+        double pathSlope = (sw * ptl - st * pl) / den, atOpposition = rate(MARS, t0);
+        double k = Math.abs(pathSlope) > 1e-6 ? atOpposition / pathSlope : 1;
+        r.rateDegDay = Math.abs(slope * k) * cb;
         Planets.Seen m = Planets.seen(MARS, t0);
         double rEarth = Astro.sunOfDate(t0)[3] / Astro.AU_KM;
         r.earthKmS = V_AU * Math.sqrt(2 / rEarth - 1 / EARTH_A);
