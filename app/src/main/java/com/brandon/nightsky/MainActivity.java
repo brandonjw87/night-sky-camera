@@ -1089,7 +1089,8 @@ public final class MainActivity extends Activity {
             }
         });
         col.addView(start, gap(24));
-        col.addView(text("Tap Start, then lay the phone screen-down on the ground or a table with the back camera "
+        col.addView(text(CometShot.ID.equals(prefs.preset()) ? CometShot.START_HINT // 3.12 Comet: propped and aimed instead
+                : "Tap Start, then lay the phone screen-down on the ground or a table with the back camera "
                 + "facing the sky. Once it's still, it checks the sky and says what it found, then starts by itself. "
                 + "It beeps when it's done.", 14, RED_DIM, false), gap(10));
 

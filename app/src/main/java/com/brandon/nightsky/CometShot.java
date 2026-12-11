@@ -43,6 +43,10 @@ final class CometShot {
     static final String PLACE_TEXT = "Point the back camera where the Sky tab's Find shows the comet, and lean the phone on something "
             + "steady or put it on a tripod. It starts by itself once the phone is still.";
 
+    /** The Photos tab's words under Start while the Comet preset is chosen. */
+    static final String START_HINT = "Tap Start, then prop the phone or put it on a tripod, the back camera aimed at the comet "
+            + "(the Sky tab's Find shows where). Once it's still, it checks the sky, then starts by itself. It beeps when it's done.";
+
     /** A session with the Comet preset (not a rehearsal, a plan's or a sky reading): propped and aimed, any way up. */
     static boolean aimed(SessionController.Settings s) {
         return s != null && Preset.COMET.equals(s.presetId) && !s.trails && !s.rehearsal && !s.scheduled && !s.readingOnly;
