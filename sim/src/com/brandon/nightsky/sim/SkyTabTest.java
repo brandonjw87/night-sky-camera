@@ -4,6 +4,8 @@ import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.GpsClock;
 import com.brandon.nightsky.processing.InView;
+import com.brandon.nightsky.processing.LineUp;
+import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatCatalog;
 import com.brandon.nightsky.processing.SatSky;
 import com.brandon.nightsky.processing.SkyWindow;
@@ -20,7 +22,9 @@ import java.util.TimeZone;
  * and how bright next to the Sun, how far it would reach in the Sun's place) checked against famous stars; the planets',
  * the Moon's and a satellite's facts; the phone's clock checked against GPS time; a satellite's height, speed and the
  * moment it flies into the Earth's shadow; and what's in view: the planets, constellations and stars on a screen pointed
- * at them.
+ * at them. Then (3.12) lining up on one bright light: a phone whose compass is 6° off and whose tilt is 2° off, one tap
+ * on where Jupiter truly is, and every label must land within 0.3° of its thing; a tap far from anything bright changes
+ * nothing.
  * <p>
  * Usage: SkyTabTest [work dir]
  */
@@ -39,6 +43,7 @@ public final class SkyTabTest {
         gpsClock();
         satellite();
         inView(stars);
+        lineUp(stars);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }
@@ -278,6 +283,97 @@ public final class SkyTabTest {
         for (SkyWindow.Item it : g.deep) allBelow &= g.below(it);
         check("pointed at the ground: what's there is below the horizon, and most of the screen is", g.belowShare > 0.8 && allBelow,
                 String.format(Locale.US, "%.0f%% below; %s", 100 * g.belowShare, g.summary()));
+    }
+
+    /**
+     * Line up on one bright light (3.12). The true frame: a 1080 x 2400 screen pointed near Jupiter on the night of its
+     * opposition (11 PM on 10 Feb 2027 at 40°N 75°W), held straight and then rolled 8°. The phone's idea of it: 6° off in
+     * the compass and 2° off in tilt. One tap on Jupiter's true pixel must bring every label (the Moon, planets, bright
+     * named stars on the screen) within 0.3° of where its thing truly is.
+     */
+    static void lineUp(BrightStars stars) {
+        System.out.println("== lining up on one bright light (3.12)");
+        SkyWindow.Catalogue cat = new SkyWindow.Catalogue(stars);
+        double lat = 40, lon = -75;
+        long t = MoonshotTest.utc(2027, 2, 11, 4, 0);
+        SkyWindow.Sky s = SkyWindow.sky(cat, t, lat, lon, false);
+        SkyWindow.Item jup = s.find("Jupiter");
+        check("Jupiter is a bright light to line up on, high in the dark", jup != null && LineUp.bright(jup) && jup.altDeg > 40 && s.dark(),
+                jup == null ? "none" : String.format(Locale.US, "%.0f° up", jup.altDeg));
+        if (jup == null) return;
+        // the screen's middle 8° below and 5° west of Jupiter, so it's off the middle
+        double alt = Math.toRadians(jup.altDeg - 8), az = Math.toRadians(jup.azDeg - 5);
+        double[] aim = {Math.cos(alt) * Math.sin(az), Math.cos(alt) * Math.cos(az), Math.sin(alt)};
+        for (double roll : new double[]{0, 8}) {
+            double[] truth = Rot.mul(view(aim).viewToEnu, turnZ(roll));
+            // the compass 6° off (about the vertical), the tilt 2° off (about the screen's sideways axis)
+            double[] wrong = Rot.mul(Rot.mul(turnZ(6), truth), turnX(2));
+            SkyWindow.View tv = new SkyWindow.View(1080, 2400, view(aim).f, truth), wv = new SkyWindow.View(1080, 2400, view(aim).f, wrong);
+            double before = worst(s, tv, wv);
+            double[] px = new double[2];
+            boolean on = tv.project(jup.enu, px);
+            double[] tap = wv.enuAt(px[0], px[1]);
+            SkyWindow.Item got = LineUp.nearest(s.items, tap);
+            LineUp.Turn turn = got == null ? null : LineUp.correction(wrong, tap, got.enu);
+            double after = Double.NaN;
+            if (turn != null) after = worst(s, tv, new SkyWindow.View(1080, 2400, tv.f, Rot.mul(turn.R, wrong)));
+            check(String.format(Locale.US, "rolled %.0f°: a tap on Jupiter's true pixel takes Jupiter, and every label lands within 0.3°", roll),
+                    on && got == jup && turn != null && after <= 0.3, String.format(Locale.US, "labels %.1f° off before, %.4f° after; the compass %.1f° off, "
+                            + "the tilt %.1f°", before, after, turn == null ? Double.NaN : turn.headingDeg, turn == null ? Double.NaN : turn.tiltDeg));
+            // the shortest turn from the tap to Jupiter would fix Jupiter but roll the rest round it
+            double[] ax = cross(tap, jup.enu);
+            double ang = Astro.sep(tap, jup.enu);
+            double[] k = norm(ax);
+            double c = Math.cos(ang), sn = Math.sin(ang), v = 1 - c;
+            double[] shortest = {c + k[0] * k[0] * v, k[0] * k[1] * v - k[2] * sn, k[0] * k[2] * v + k[1] * sn,
+                    k[1] * k[0] * v + k[2] * sn, c + k[1] * k[1] * v, k[1] * k[2] * v - k[0] * sn,
+                    k[2] * k[0] * v - k[1] * sn, k[2] * k[1] * v + k[0] * sn, c + k[2] * k[2] * v};
+            System.out.println(String.format(Locale.US, "    (the shortest turn instead would leave labels %.2f° off)",
+                    worst(s, tv, new SkyWindow.View(1080, 2400, tv.f, Rot.mul(shortest, wrong)))));
+        }
+        // a tap where nothing bright is within 15°: nothing taken, nothing changed
+        double[] empty = null;
+        for (int i = 0; i < 2000 && empty == null; i++) {
+            double a2 = Math.toRadians(10 + (i * 37) % 70), z2 = Math.toRadians((i * 53) % 360);
+            double[] d = {Math.cos(a2) * Math.sin(z2), Math.cos(a2) * Math.cos(z2), Math.sin(a2)};
+            double near = 180;
+            for (SkyWindow.Item it : s.items) if (LineUp.bright(it)) near = Math.min(near, Astro.sep(d, it.enu) / Astro.DEG);
+            if (near > 15.5) empty = d;
+        }
+        check("a tap more than 15° from anything bright takes nothing (so nothing changes)", empty != null && LineUp.nearest(s.items, empty) == null,
+                empty == null ? "no empty patch found" : "");
+        // held still, a fix lasts 5 minutes by the gyro's assumed drift; turning the phone uses it up faster
+        check("held still, it holds 4 minutes, not 6; 4 minutes and three turns round, not", LineUp.holds(4 * 60_000L, 0) && !LineUp.holds(6 * 60_000L, 0)
+                && !LineUp.holds(4 * 60_000L, 3 * 360), "");
+    }
+
+    /** The farthest any bright label on the screen is from its thing (degrees): the phone's frame against the true one. */
+    static double worst(SkyWindow.Sky s, SkyWindow.View truth, SkyWindow.View phone) {
+        double w = 0;
+        double[] p = new double[2];
+        for (SkyWindow.Item it : s.items) {
+            if (!LineUp.bright(it) && it.kind != SkyWindow.Kind.STAR) continue;
+            if (it.enu == null || !truth.project(it.enu, p) || p[0] < 0 || p[0] > truth.width || p[1] < 0 || p[1] > truth.height) continue;
+            // where the phone draws its label, and the true sky behind that pixel
+            if (!phone.project(it.enu, p)) {
+                w = 180;
+                continue;
+            }
+            w = Math.max(w, Astro.sep(truth.enuAt(p[0], p[1]), it.enu) / Astro.DEG);
+        }
+        return w;
+    }
+
+    /** A turn of {@code deg} about the z axis (anticlockwise), row-major: on the left, about the vertical; on the right, the screen's roll. */
+    static double[] turnZ(double deg) {
+        double a = Math.toRadians(deg), c = Math.cos(a), s = Math.sin(a);
+        return new double[]{c, -s, 0, s, c, 0, 0, 0, 1};
+    }
+
+    /** A turn of {@code deg} about the screen's sideways (x) axis, on the right of a frame: a tilt. */
+    static double[] turnX(double deg) {
+        double a = Math.toRadians(deg), c = Math.cos(a), s = Math.sin(a);
+        return new double[]{1, 0, 0, 0, c, -s, 0, s, c};
     }
 
     @SuppressWarnings("unused")
