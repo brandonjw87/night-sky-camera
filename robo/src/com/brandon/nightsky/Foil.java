@@ -574,6 +574,8 @@ public class Foil {
         }
         check("each foil's face shimmers and its words end \" ✦\"; no other card shimmers", sheen == 5 && marks == 5 && plainSheen == 0,
                 sheen + " shimmering, " + marks + " marked, " + plainSheen + " others shimmering");
+        // the picture: the Moon and the planets (two foils, a plain card, the rest still out there in their rarities)
+        scrollTo(header(SkyHunt.Set.SOLAR.title + " · "));
         Window.screenOf(hs, "6_album");
 
         // the Geminids' card opened
@@ -912,6 +914,15 @@ public class Foil {
         Window.texts(hs.root, ts);
         for (TextView t : ts) if (Meteors.text(t).startsWith(start)) return t;
         return null;
+    }
+
+    /** The page scrolled so these words are near its top (a set's header: its cards under it). */
+    void scrollTo(View t) {
+        if (t == null) return;
+        int y = 0;
+        for (View v = t; v != null && v != hs.col; v = v.getParent() instanceof View ? (View) v.getParent() : null) y += v.getTop();
+        hs.scroll.scrollTo(0, Math.max(0, y - hs.dp(12)));
+        sky.hand.idle(50);
     }
 
     /** A badge's name on the page. */
