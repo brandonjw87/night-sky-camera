@@ -190,6 +190,8 @@ public final class PostProcessor {
     public SessionSky sky;
     /** 3.12 Comet: where the camera was aimed (J2000 unit vector, a comet's place), or null for a phone lying face up. */
     public double[] aimAxis;
+    /** 3.12 Comet: propped and aimed, not lying face up (with or without a comet to aim at): searched everywhere, not round the zenith. */
+    public boolean aimed;
     /**
      * The unit to use as the reference frame if it can be, and as the noise measurement's one frame (tests set
      * it to compare runs); -1 to choose.
@@ -2127,25 +2129,41 @@ public final class PostProcessor {
             pr.maxTilt = 25 * Astro.DEG;
         }
         long t0 = System.currentTimeMillis();
-        SkySolver.Solution s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model,
-                sky.catalog, pr);
-        if (s == null && aimAxis != null) {
-            // 3.12 Comet: not where it was aimed: round the zenith (lying face up after all), then the whole sky
-            pr.axis = null;
-            pr.maxTilt = 20 * Astro.DEG;
-            if (pr.located()) s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, pr);
-            if (s == null) s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, null);
+        boolean propped = aimed || aimAxis != null, chance = false;
+        SkySolver.Solution s = propped && aimAxis == null ? null : SkySolver.solve(confirmed != null ? confirmed : refDetections,
+                refDetections, model, sky.catalog, pr);
+        if (propped) {
+            // 3.12 Comet: propped and aimed: unless the stars round the aim match convincingly, the whole sky is searched
+            // (not the zenith: a phone pointing elsewhere finds a few chance matches round any spot), and a few chance
+            // matches are no answer
+            if (!convincing(s)) {
+                SkySolver.Solution all = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, null);
+                if (all != null && (s == null || all.matched > s.matched)) s = all;
+            }
+            if (s != null && !convincing(s)) {
+                chance = true;
+                s = null;
+            }
         }
         long ms = System.currentTimeMillis() - t0;
         if (s == null) {
             decide(out, String.format(Locale.US, "sky: couldn't match the stars to the catalogue (%d stars, %s), so the "
-                    + "photo isn't labelled", refDetections.count, aimAxis != null ? "searched around where it was aimed, the zenith, then everywhere"
-                    : pr.located() ? "searched around the zenith" : "no place or time"));
+                    + "photo isn't labelled", refDetections.count, chance ? "only a few chance matches, round where it was aimed and "
+                    + "across the whole sky" : aimAxis != null ? "searched around where it was aimed, then everywhere"
+                    : propped ? "searched everywhere" : pr.located() ? "searched around the zenith" : "no place or time"));
             return;
         }
         out.solution = s;
         out.solutionJd = pr.jdUtc;
         store.log(String.format(Locale.US, "sky: %s (%d ms, %s)", s.describe(), ms, sky.describe()));
+    }
+
+    /**
+     * 3.12 Comet: a match of the stars that can't be chance: at least 20 of them, and a tenth of those tried (a phone
+     * pointing well away from where the search looks finds a dozen or so chance matches among 600 stars).
+     */
+    public static boolean convincing(SkySolver.Solution s) {
+        return s != null && s.matched >= 20 && s.matched * 10 >= s.tried;
     }
 
     /**

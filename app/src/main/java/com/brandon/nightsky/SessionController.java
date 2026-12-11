@@ -5342,6 +5342,7 @@ final class SessionController {
         sk.catalog = SkyCatalog.get(ctx);
         pp.sky = sk;
         pp.aimAxis = CometShot.aimAxis(props, sk); // 3.12 Comet: aimed at a comet, its stars looked for there
+        pp.aimed = CometShot.aimed(props); // 3.12 Comet: propped and aimed (a practice night, no comet): searched everywhere too
         if (!trails) {
             if (isRehearsal(props)) {
                 pp.satellitesMissing = "a rehearsal's sky is drawn without satellites";

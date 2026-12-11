@@ -56,8 +56,13 @@ final class CometShot {
      * Where a Comet preset session's camera was aimed: the brightest comet worth looking for (magnitude 9 or brighter) at
      * the session's time (J2000); null for any other session, or with no comet about.
      */
+    /** A session taken with the Comet preset (its properties), comet or not: the phone propped and aimed. */
+    static boolean aimed(Properties props) {
+        return props != null && Preset.COMET.equals(props.getProperty("preset.id", ""));
+    }
+
     static double[] aimAxis(Properties props, SessionSky sk) {
-        if (props == null || !Preset.COMET.equals(props.getProperty("preset.id", ""))) return null;
+        if (!aimed(props)) return null;
         long ms = sk != null && sk.clockValid ? sk.clockWallMs : System.currentTimeMillis();
         double jdTt = Astro.jdTt(Astro.jdUtc(ms));
         Comets.Seen best = null;

@@ -56,11 +56,14 @@ public final class CometTest {
         nearParabolic();
         magnitudes(encke);
         tail(encke);
-        window(SimRunner.loadCatalog());
+        BrightStars stars = SimRunner.loadCatalog();
+        window(stars);
         tonight();
         ahead();
         photo();
-        pipeline(SimRunner.loadCatalog(), new File(args.length > 0 ? args[0] : "comet-out"));
+        File out = new File(args.length > 0 ? args[0] : "comet-out");
+        pipeline(stars, out);
+        propped(stars, out);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }
@@ -304,7 +307,7 @@ public final class CometTest {
     /**
      * The photo's own path: a simulated session of the real sky (12 frames at a third of the size, the phone face up)
      * developed with the Comet preset's aim, that aim 60 degrees from where the camera really pointed (so the search round
-     * it fails, and the one round the zenith finds it); then the solution's pixels against the photo's: a bright star
+     * it fails, and the whole sky's finds it); then the solution's pixels against the photo's: a bright star
      * measured where the solution puts it (sharp, on the spot), and a comet's head drawn into the photo at a direction
      * found there.
      */
@@ -380,6 +383,64 @@ public final class CometTest {
         CometPhoto.Result cr = CometPhoto.lookAt(o.image, o.solution, cd, o.referenceStars);
         check("a comet's head drawn in: found where it should be, fuzzy", cr != null && cr.found && cr.offDeg < 0.05, cr == null ? "not in the picture"
                 : String.format(Locale.US, "%.3f deg off, %.1f px wide, stars %.1f, %.0f sigma; %s", cr.offDeg, cr.fwhmPx, cr.starFwhmPx, cr.snr, cr.why));
+    }
+
+    /**
+     * A propped phone, aimed 45 degrees up in the west-south-west (the sim draws real stars to 62 degrees from the
+     * zenith, so a comet's real 10-30 degrees is out of its reach): developed with the Comet preset's aim 10 degrees off
+     * (found round the aim), and with no comet to aim at (a practice night: found by searching everywhere).
+     */
+    static void propped(BrightStars cat, File dir) throws Exception {
+        System.out.println("A propped phone, aimed low");
+        for (int k = 0; k < 2; k++) {
+            int scale = 3, W = 4080 / scale, H = 3072 / scale;
+            CameraModel truth = CameraModel.nominal(W, H, 2875.0 / scale);
+            truth.cx = W / 2.0 + 14.0 / scale;
+            truth.cy = H / 2.0 - 9.0 / scale;
+            truth.k1 = -0.045;
+            truth.k2 = 0.018;
+            truth.source = "truth";
+            SkySim sim = MergeTest.night(W, H, truth, cat, SimRunner.DEFAULT_TIME_MS, SimRunner.DEFAULT_LON, scale);
+            sim.setAttitude(160, 45, 250);
+            SensorSpec spec = sim.spec(true);
+            ColorMath.compute(spec, ColorMath.DEFAULT_CCT);
+            File root = new File(dir, "propped" + k);
+            //noinspection ResultOfMethodCallIgnored
+            root.mkdirs();
+            SessionStore store = MergeTest.capture(sim, spec, root, 12, 11);
+            com.brandon.nightsky.processing.PostProcessor pp = new com.brandon.nightsky.processing.PostProcessor(store, spec);
+            pp.sky = MergeTest.sky(sim, cat, SimRunner.DEFAULT_TIME_MS, SimRunner.DEFAULT_LON);
+            double[] tb = new double[3], t0 = new double[3];
+            truth.unproject(truth.cx, truth.cy, tb);
+            double tn = Math.sqrt(tb[0] * tb[0] + tb[1] * tb[1] + tb[2] * tb[2]);
+            Rot.apply(sim.cameraToJ2000(0), tb[0] / tn, tb[1] / tn, tb[2] / tn, t0);
+            pp.aimed = true;
+            pp.aimAxis = k == 0 ? CometPhoto.nudgeFor(t0, 10) : null;
+            com.brandon.nightsky.processing.PostProcessor.Output o = pp.run(false, PhotoVideoTest.QUIET);
+            if (k == 1 && o.referenceStars != null) {
+                // why not round the zenith: a phone pointing 45 degrees away finds a few chance matches there
+                com.brandon.nightsky.processing.SkySolver.Prior zp = new com.brandon.nightsky.processing.SkySolver.Prior();
+                zp.jdUtc = o.solutionJd;
+                zp.lat = sim.latitudeDeg * Astro.DEG;
+                zp.lon = SimRunner.DEFAULT_LON * Astro.DEG;
+                com.brandon.nightsky.processing.SkySolver.Solution za = com.brandon.nightsky.processing.SkySolver.solve(o.referenceStars, null,
+                        CameraModel.nominal(W, H, 2875.0 / scale), cat, zp);
+                check("  round the zenith it finds only chance matches, which don't count", !com.brandon.nightsky.processing.PostProcessor.convincing(za),
+                        za == null ? "none" : za.matched + " of " + za.tried);
+            }
+            double off = Double.NaN;
+            if (o.solution != null) {
+                double[] tw = new double[3];
+                Rot.apply(sim.cameraToJ2000(o.referenceUnit), tb[0] / tn, tb[1] / tn, tb[2] / tn, tw);
+                off = Astro.sep(o.solution.direction(o.solution.model.cx, o.solution.model.cy), tw) / Astro.DEG;
+            }
+            double[] zen = new double[3];
+            Rot.apply(Rot.transpose(Astro.j2000ToEnu(Astro.jdUtc(SimRunner.DEFAULT_TIME_MS), sim.latitudeDeg * Astro.DEG,
+                    SimRunner.DEFAULT_LON * Astro.DEG)), 0, 0, 1, zen);
+            check((k == 0 ? "aimed 10 deg off" : "no comet to aim at (a practice night)") + ", " + Math.round(Astro.sep(t0, zen) / Astro.DEG)
+                    + " deg from the zenith: solved, where the simulated camera pointed", o.solution != null && off < 0.2,
+                    String.format(Locale.US, "%.3f deg; %s", off, o.solution == null ? o.summary : o.solution.matched + " of " + o.solution.tried + " stars"));
+        }
     }
 
     static CometPhoto.Result withName(CometPhoto.Result r) {
