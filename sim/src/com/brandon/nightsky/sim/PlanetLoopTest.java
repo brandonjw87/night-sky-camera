@@ -196,12 +196,7 @@ public final class PlanetLoopTest {
         System.out.println("-- Mars in a simulated night's photo (SkySim's frames, developed as the app does)");
         long start = utc(2027, 2, 20, 4, 30);
         int W = 4080 / SCALE, H = 3072 / SCALE;
-        CameraModel truth = CameraModel.nominal(W, H, 2875.0 / SCALE);
-        truth.cx = W / 2.0 + 14.0 / SCALE;
-        truth.cy = H / 2.0 - 9.0 / SCALE;
-        truth.k1 = -0.045;
-        truth.k2 = 0.018;
-        truth.source = "truth";
+        CameraModel truth = truth();
         double lon = -75;
         File root = new File(work, "sessions");
         deleteAll(root);
@@ -406,6 +401,36 @@ public final class PlanetLoopTest {
         long june = utc(2027, 7, 15, 23, 0);
         Tonight tj = Tonight.compute(40.0, -75.0, june, NY, null, Tonight.DEFAULT_SKY_MAG);
         check("  nor in July, outside the loop's season", PlanetLoop.tonight(tj, PlanetLoop.season(PlanetLoop.MARS, PlanetLoop.jdTt(june)), june, false) == null, "");
+    }
+
+    /** The sim's lens: the main camera's, a little off-centre and barrel-shaped, at the test's scale. */
+    static CameraModel truth() {
+        int W = 4080 / SCALE, H = 3072 / SCALE;
+        CameraModel truth = CameraModel.nominal(W, H, 2875.0 / SCALE);
+        truth.cx = W / 2.0 + 14.0 / SCALE;
+        truth.cy = H / 2.0 - 9.0 / SCALE;
+        truth.k1 = -0.045;
+        truth.k2 = 0.018;
+        truth.source = "truth";
+        return truth;
+    }
+
+    /**
+     * (for the MarsLoop robot) A developed session over Leo from 11:30 PM on 19 February 2027 (New York; shot at 40°N
+     * 75°W), Mars in it where and as bright as it is then, written under {@code root} as the phone leaves one; its folder.
+     */
+    public static String robotSession(File root) throws Exception {
+        BrightStars cat = SimRunner.loadCatalog();
+        long start = utc(2027, 2, 20, 4, 30);
+        CameraModel truth = truth();
+        SkySim probe = MergeTest.night(truth.width, truth.height, truth, cat, start, -75, SCALE);
+        double secs = FRAMES * (probe.frameExp + probe.gap);
+        long mid = start + Math.round(secs * 500);
+        double[] mars = PlanetLoop.at(PlanetLoop.MARS, PlanetLoop.jdTt(mid)).dir;
+        double mag = Planets.seen(PlanetLoop.MARS, PlanetLoop.jdTt(mid)).mag;
+        root.mkdirs();
+        SessionStore st = night(cat, truth, start, -75, root, 7, new double[][]{mars}, mag, ColorCalibration.kelvin(1.36f), secs);
+        return st.dir.getName();
     }
 
     /** Mars looked for at {@code dir} in a session's master, as the app's own measure does from a square of it. */

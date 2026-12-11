@@ -46,8 +46,10 @@ final class MarsUi {
     final Handler main = new Handler(Looper.getMainLooper());
     final SharedPreferences prefs;
     Button chip;
+    /** The chip's own row, over the window's row of chips (which is full), shown in Mars's loop's season. */
+    LinearLayout row;
     boolean on;
-    final Paths paths = new Paths();
+    final Paths paths;
     /** Both planets' paths and seasons, the family's points (null until read, off the main thread). */
     volatile LoopChart.Track mars, jupiter;
     volatile PlanetLoop.Loop marsLoop, jupiterLoop;
@@ -60,6 +62,7 @@ final class MarsUi {
 
     private MarsUi(SkyWindowActivity a) {
         this.a = a;
+        paths = new Paths();
         prefs = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         on = prefs.getBoolean("on", false);
     }
@@ -80,7 +83,7 @@ final class MarsUi {
     }
 
     private void build() {
-        // the chip, after Time in the bottom's row
+        // the chip, in a row of its own at the right over the bottom's row of chips (eight would squeeze every chip's words)
         chip = new Button(a);
         chip.setText("Paths");
         chip.setAllCaps(false);
@@ -105,11 +108,17 @@ final class MarsUi {
                 a.window.invalidate();
             }
         });
-        ViewGroup bar = (ViewGroup) a.bTime.getParent();
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = a.dp(2);
+        row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = a.dp(2);
-        bar.addView(chip, bar.indexOfChild(a.bTime) + 1, lp);
+        row.addView(chip, lp);
+        row.setVisibility(View.GONE);
+        View bar = (View) a.bTime.getParent();
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = a.dp(6);
+        a.bottomBar.addView(row, a.bottomBar.indexOfChild(bar), rlp);
     }
 
     private void style() {
@@ -146,6 +155,11 @@ final class MarsUi {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        PlanetLoop.Loop L = marsLoop;
+                        boolean season = L != null && !Double.isNaN(L.oppositionJd)
+                                && Math.abs(PlanetLoop.jdTt(MarsWatch.now()) - L.oppositionJd) <= PlanetLoop.SEASON_DAYS;
+                        row.setVisibility(season ? View.VISIBLE : View.GONE);
+                        if (!season) on = false;
                         a.window.invalidate();
                     }
                 });
@@ -232,7 +246,10 @@ final class MarsUi {
         final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), tick = new Paint(Paint.ANTI_ALIAS_FLAG), words = new Paint(Paint.ANTI_ALIAS_FLAG),
                 dot = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
-        final double[] p = new double[2], q = new double[2], e = new double[3];
+        final double[] p = new double[2], q = new double[2], e = new double[3], mid = new double[2];
+        /** The words drawn so far this time (a month's name that would cover them is left out), and the months' names to draw. */
+        final List<android.graphics.RectF> taken = new ArrayList<android.graphics.RectF>();
+        final List<Object[]> months = new ArrayList<Object[]>();
         /** What was drawn last time (for the robot): segments of Mars's path and Jupiter's on the screen, ticks, points. */
         int marsDrawn, jupiterDrawn, ticksDrawn, dotsDrawn;
 
@@ -254,6 +271,8 @@ final class MarsUi {
         @Override
         public void draw(Canvas c) {
             marsDrawn = jupiterDrawn = ticksDrawn = dotsDrawn = 0;
+            taken.clear();
+            months.clear();
             if (!on) return;
             SkyWindow.View v = a.lastView;
             Locator.Place pl = a.place;
@@ -261,6 +280,17 @@ final class MarsUi {
             if (v == null || pl == null || tm == null) return;
             long utc = a.now() + a.offsetMs;
             double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(utc), pl.latDeg * Astro.DEG, pl.lonDeg * Astro.DEG);
+            // the middle of Mars's loop on the screen: words go on the side away from it
+            double sx = 0, sy = 0;
+            int sn = 0;
+            for (double[] d : tm.dirs) {
+                if (!at(v, toEnu, d, p) || !v.onScreen(p[0], p[1], 0)) continue;
+                sx += p[0];
+                sy += p[1];
+                sn++;
+            }
+            mid[0] = sn > 0 ? sx / sn : v.cx;
+            mid[1] = sn > 0 ? sy / sn : v.cy;
             if (tj != null) jupiterDrawn = track(c, v, toEnu, tj, JUPITER, false);
             marsDrawn = track(c, v, toEnu, tm, MARS, true);
             PlanetLoop.Loop L = marsLoop;
@@ -270,6 +300,9 @@ final class MarsUi {
                 mark(c, v, toEnu, L.oppositionJd, "closest " + LoopChart.shortDate(L.closestJd, z));
                 mark(c, v, toEnu, L.forwardJd, "forward again " + LoopChart.shortDate(L.forwardJd, z));
             }
+            // the months' names where they leave the marks' words clear
+            words.setColor(MARS);
+            for (Object[] m : months) label(c, (String) m[0], (Float) m[1], (Float) m[2], (Float) m[3], (Float) m[4], a.dp(10), v, false);
             // the family's points, numbered
             List<PlanetLoop.Point> pts = dots;
             for (int i = 0; i < pts.size(); i++) {
@@ -315,7 +348,11 @@ final class MarsUi {
                 if (!at(v, toEnu, t.dirs.get(k), p) || !v.onScreen(p[0], p[1], 0) || L < 1e-6) continue;
                 float nx = (float) (-dy / L), ny = (float) (dx / L), r = a.dp(7);
                 c.drawLine((float) p[0] - nx * r, (float) p[1] - ny * r, (float) p[0] + nx * r, (float) p[1] + ny * r, tick);
-                if (named) c.drawText(t.tickWords.get(i), (float) p[0] + nx * a.dp(10), (float) p[1] + ny * a.dp(10) + a.dp(4), words);
+                if (named) {
+                    // the month's name ("Mar"), outside the loop, once the marks have their words
+                    String w = t.tickWords.get(i);
+                    months.add(new Object[]{w.substring(w.indexOf(' ') + 1), (float) p[0], (float) p[1], nx, ny});
+                }
                 ticksDrawn++;
             }
             return n;
@@ -328,7 +365,30 @@ final class MarsUi {
             c.drawCircle((float) p[0], (float) p[1], a.dp(6), edge);
             edge.setColor(WHITE);
             words.setColor(GOLD);
-            c.drawText(s, (float) p[0] + a.dp(9), (float) p[1] + a.dp(16), words);
+            double ox = p[0] - mid[0], oy = p[1] - mid[1], L = Math.hypot(ox, oy);
+            label(c, s, (float) p[0], (float) p[1], L > 1 ? (float) (ox / L) : 0, L > 1 ? (float) (oy / L) : 1, a.dp(10), v, true);
+        }
+
+        /**
+         * Words beside a point of the path, {@code gap} px out along (nx, ny) turned to point away from the loop's middle,
+         * lined up on that side and kept on the screen; left out ({@code must} false) where it would cover words drawn already.
+         */
+        void label(Canvas c, String s, float x, float y, float nx, float ny, float gap, SkyWindow.View v, boolean must) {
+            if ((x - mid[0]) * nx + (y - mid[1]) * ny < 0) {
+                nx = -nx;
+                ny = -ny;
+            }
+            float w = words.measureText(s), h = words.getTextSize();
+            float lx = x + nx * gap, ly = y + ny * gap;
+            float left = nx > 0.35f ? lx : nx < -0.35f ? lx - w : lx - w / 2;
+            float base = ny > 0.35f ? ly + h * 0.8f : ny < -0.35f ? ly : ly + h * 0.35f;
+            left = Math.max(a.dp(4), Math.min((float) v.width - a.dp(4) - w, left));
+            android.graphics.RectF r = new android.graphics.RectF(left - a.dp(2), base - h, left + w + a.dp(2), base + h * 0.25f);
+            if (!must) {
+                for (android.graphics.RectF o : taken) if (android.graphics.RectF.intersects(o, r)) return;
+            }
+            taken.add(r);
+            c.drawText(s, left, base, words);
         }
 
         /** Where a J2000 direction is on the screen now. */
