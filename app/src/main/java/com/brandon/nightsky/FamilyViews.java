@@ -406,6 +406,7 @@ final class FamilyViews {
         over.addView(box, lp);
         a.detail = over;
         a.root.addView(over, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        a.backCloses(true); // (3.11 robot fix)
         return box;
     }
 

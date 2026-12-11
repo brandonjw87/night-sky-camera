@@ -44,6 +44,9 @@
 #                                    plan's two sessions (the curve, the night's line against its fit and the truth, the photos,
 #                                    Next), Betelgeuse's diary and its table shared, the Blaze Star quiet and erupting, the cards,
 #                                    the result's card, the sessions page, "Plan Algol's eclipse" on 19 December's evening
+#   robo/run.sh Foil                 Rare Sky foils and rarity gems (3.11): a plain Geminid evening, their peak's rainbow ring
+#                                    and foil banner and sound, "Both saw it" on a foil, Algol's foil and the badges, the Hunt
+#                                    tab's gems, edges, "✦" counts and a foil card's tilting rainbow
 #   robo/run.sh Daylight             planets and stars by day (3.11): the Day tab's targets against the robot's own sky, Jupiter's
 #                                    screen on sim/DayStackTest's frames (arrow, circle, no find in an empty sky or held still,
 #                                    found in the hand), Snap, the cards and badge, the Sun shut, leaving, Back

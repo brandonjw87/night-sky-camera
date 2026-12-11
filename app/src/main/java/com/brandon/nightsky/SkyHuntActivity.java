@@ -22,6 +22,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.DayHunt;
@@ -70,6 +72,8 @@ public final class SkyHuntActivity extends Activity {
     LinearLayout col;
     /** A caught card's story, over the page. */
     FrameLayout detail;
+    /** (3.11 robot fix) Back while something's over the page: it closes. */
+    private OnBackInvokedCallback detailBack;
     /** For the robots: each card's cell and its words, by id; the missions' rows. */
     final Map<String, LinearLayout> cells = new HashMap<String, LinearLayout>();
     final Map<String, TextView> cellWords = new HashMap<String, TextView>();
@@ -451,15 +455,16 @@ public final class SkyHuntActivity extends Activity {
         return Math.min(FACE_MAX, (getResources().getDisplayMetrics().widthPixels - dp(44)) / PER_ROW);
     }
 
-    /** Which silhouette a card still out there shows: its set's (one for the whole set), or a Moon phase's own. */
+    /** Which silhouette a card still out there shows: its set's in its rarity (one for each), or a Moon phase's own. */
     static String silhouetteKey(SkyHunt.Card c) {
-        return c.set == SkyHunt.Set.PHASES ? "sil:" + c.id : "set:" + c.set.name();
+        // (3.11 robot fix) a silhouette wears its card's rarity gem and edge: one per set drew every card still out there in the first one's rarity
+        return c.set == SkyHunt.Set.PHASES ? "sil:" + c.id : "set:" + c.set.name() + ":" + Foils.tier(c).name();
     }
 
     /**
-     * On the worker: every caught card's face (its snapshot read from its file) and the silhouettes (one for each set,
-     * each Moon phase its own), so a long collection doesn't hold up the page. Short of memory, the rest are drawn as
-     * the page is made.
+     * On the worker: every caught card's face (its snapshot read from its file) and the silhouettes (one for each set
+     * and rarity, each Moon phase its own), so a long collection doesn't hold up the page. Short of memory, the rest
+     * are drawn as the page is made.
      */
     static Map<String, Bitmap> faces(Context ctx, SkyHunt.Deck d, SkyHunt h, int face, boolean south) {
         Map<String, Bitmap> fs = new HashMap<String, Bitmap>();
@@ -639,11 +644,32 @@ public final class SkyHuntActivity extends Activity {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         detail.addView(box, lp);
         root.addView(detail, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        backCloses(true); // (3.11 robot fix)
     }
 
     void closeDetail() {
         if (detail != null) root.removeView(detail);
         detail = null;
+        backCloses(false); // (3.11 robot fix)
+    }
+
+    /**
+     * (3.11 robot fix) Back closes what's over the page (a caught card's story, a panel): from Android 13 on the callbacks
+     * take Back and onBackPressed isn't called, so Back went past it and left the Hunt tab.
+     */
+    void backCloses(boolean on) {
+        if (on && detailBack == null) {
+            detailBack = new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    closeDetail();
+                }
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, detailBack);
+        } else if (!on && detailBack != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(detailBack);
+            detailBack = null;
+        }
     }
 
     @Override
