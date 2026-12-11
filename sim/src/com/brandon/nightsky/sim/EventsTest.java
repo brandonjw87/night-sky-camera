@@ -223,6 +223,12 @@ public final class EventsTest {
                 String.format(Locale.US, "%+.1f, %+.1f min", p1, p4));
         Events.Event ev = find(all, Events.ECLIPSE, "the Moon", e.greatestMs, DAY);
         // here: moonrise 5:40 PM with it under way, greatest at 6:12 PM with the Moon 5.5° up (ENE)
+        if (ev != null) {
+            long r = Events.remindAt(ev, LAT, LON, ET, est(2027, 2, 1, 12, 0));
+            // sunset 5:38 PM that day (the note): the reminder at 3:38 PM
+            check("Remind me: two hours before that evening's sunset, 3:38 PM", Math.abs(r - est(2027, 2, 20, 15, 38)) <= 3 * MIN, when(r));
+            check("Remind me after that: at once (a minute on)", Events.remindAt(ev, LAT, LON, ET, est(2027, 2, 20, 16, 0)) == est(2027, 2, 20, 16, 1), "");
+        }
         check("listed for here, shown at 6:12 PM, the Moon low in the east-northeast", ev != null && Math.abs(ev.atMs - est(2027, 2, 20, 18, 12)) <= 5 * MIN
                         && ev.title.contains("outer shadow") && ev.line.contains("north"),
                 ev == null ? "none" : when(ev.atMs) + ": " + ev.title + " · " + ev.line);

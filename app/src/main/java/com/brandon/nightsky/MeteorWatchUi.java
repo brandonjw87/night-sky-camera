@@ -87,7 +87,7 @@ final class MeteorWatchUi implements View.OnTouchListener {
     /** The screen's brightness while watching with red on: dim, so your eyes stay used to the dark. */
     static final float DIM = 0.06f;
     /** Red mode's own brightness (as the Sky Window sets it), for when the watch ends with red still on. */
-    static final float RED = 0.15f;
+    static final float RED = NightRed.BRIGHTNESS; // 3.12 Red after dark: a tenth (was 0.15)
     /** A meteor's words stay this long (ms); the tally is looked at again this often (ms). */
     static final long RESULT_MS = 8000, TICK_MS = 15_000L;
     /** A fireball's press is held at least this long (ms), this near the meteor just swiped (dp): a thumb resting on the glass isn't one. */

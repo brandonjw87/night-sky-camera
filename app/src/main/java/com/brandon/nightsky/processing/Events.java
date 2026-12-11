@@ -113,6 +113,18 @@ public final class Events {
         return out;
     }
 
+    /**
+     * When Remind me's reminder goes off: two hours before sunset on the event's night, as the meteor shower's does (at
+     * once if that's gone by, and never after the moment to look).
+     */
+    public static long remindAt(Event e, double latDeg, double lonDeg, TimeZone z, long nowMs) {
+        if (z == null) z = TimeZone.getDefault();
+        long noon = NightGuide.noonOf(e.night, z);
+        long sunset = Tonight.crossing(noon, DAY / 2, -0.833, latDeg * Astro.DEG, lonDeg * Astro.DEG, false, true);
+        long at = sunset > 0 ? sunset - 2 * HOUR : NightGuide.at(e.night, 15, 0, z);
+        return Math.max(nowMs + MIN, Math.min(at, e.atMs - 30 * MIN));
+    }
+
     // ------------------------------------------------------------------------------------------------
     // the planets: oppositions, stations, elongations
 
