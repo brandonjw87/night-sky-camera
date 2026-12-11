@@ -770,10 +770,14 @@ public final class PlaneActivity extends Activity implements HaloCamera.Listener
         String cap1 = t != null ? cap(t.name) + " · " + t.about : "A plane";
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTextSize(b.getWidth() / 32f);
+        String cap2 = "Plane Spotter · " + when;
+        // (3.11) a long plane's words ran off the picture: both lines smaller until each fits
+        CanvasPainter.fit(tp, cap1, b.getWidth() * 0.95f);
+        CanvasPainter.fit(tp, cap2, b.getWidth() * 0.95f);
         tp.setColor(Color.WHITE);
         tp.setShadowLayer(b.getWidth() / 200f, 0, 0, Color.BLACK);
         c.drawText(cap1, b.getWidth() / 40f, b.getHeight() - b.getWidth() / 14f, tp);
-        c.drawText("Plane Spotter · " + when, b.getWidth() / 40f, b.getHeight() - b.getWidth() / 32f, tp);
+        c.drawText(cap2, b.getWidth() / 40f, b.getHeight() - b.getWidth() / 32f, tp);
         final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         final String name = t != null ? t.name.replaceAll("[^A-Za-z0-9]+", "") : "plane";
         final String[] cards = found && t != null && t.cards != null ? t.cards : new String[0];

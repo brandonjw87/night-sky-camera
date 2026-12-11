@@ -871,9 +871,12 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
         t.setFakeBoldText(true);
         t.setShadowLayer(3 * d, 0, 0, Color.BLACK);
         t.setTextSize(15 * d);
+        CanvasPainter.fit(t, caption, fr.w - 20 * d); // (3.11) a long result could run off the picture
         c.drawText(caption, 10 * d, fr.h - 30 * d, t);
         t.setTextSize(11 * d);
-        c.drawText("Night Sky Rainbow Lab · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date(fr.ms)), 10 * d, fr.h - 12 * d, t);
+        String foot = "Night Sky Rainbow Lab · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date(fr.ms));
+        CanvasPainter.fit(t, foot, fr.w - 20 * d);
+        c.drawText(foot, 10 * d, fr.h - 12 * d, t);
         return bm;
     }
 

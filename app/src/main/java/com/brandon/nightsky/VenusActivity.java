@@ -642,6 +642,7 @@ public final class VenusActivity extends Activity implements MoonCamera.Listener
                 : "Venus in the daytime sky · " + when;
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
         t.setTextSize(b.getWidth() / 30f);
+        CanvasPainter.fit(t, cap, b.getWidth() * 0.95f); // (3.11) it ran off the picture, losing the magnitude
         t.setColor(Color.WHITE);
         t.setShadowLayer(b.getWidth() / 200f, 0, 0, Color.BLACK);
         c.drawText(cap, b.getWidth() / 40f, b.getHeight() - b.getWidth() / 30f, t);
