@@ -1548,5 +1548,9 @@ time, the almanac's sunset, the skyline's height, the GIF), and then the Earth's
 3.11 adds `robo/run.sh Transit` (the Plane Transit Hunter: planes due across the Moon, the walk, the countdown, the
 burst and the catch), `Rainbow` (the Rainbow Lab, Both saw it included), `Spin` (the Sun's spin from a fortnight of
 simulated Sunshots, its movie, and no camera opened), `Tours` (star-hop tours from the Sky tab, with a finished tour's
-banner kept up) and `Family` (Family Hunt's hunters, weeks and goals). [robo/README.md](robo/README.md) lists every
-scenario.
+banner kept up), `Family` (Family Hunt's hunters, weeks and goals), `DemonStar` (the Demon Star over simulated eclipse
+nights: the light curve and its faintest moment, Betelgeuse's diary, the Blaze Star, the result's card, and "Plan
+Algol's eclipse" on 19 December's evening), `Foil` (rare-sky foils caught in the Sky Window, "Both saw it" on a foil,
+and every card's rarity gem in the album) and `Daylight` (planets by day: Jupiter found with the 5x in a simulated
+blue sky, nothing found in an empty one with hot pixels, a plane or a bird, and the Sun shutting the camera).
+[robo/README.md](robo/README.md) lists every scenario.
