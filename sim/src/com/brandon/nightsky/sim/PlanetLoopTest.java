@@ -13,7 +13,10 @@ import com.brandon.nightsky.processing.SensorSpec;
 import com.brandon.nightsky.processing.SessionLibrary;
 import com.brandon.nightsky.processing.SessionSky;
 import com.brandon.nightsky.processing.SessionStore;
+import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkySolver;
+import com.brandon.nightsky.processing.StarList;
+import com.brandon.nightsky.processing.Tonight;
 
 import java.io.File;
 import java.util.Calendar;
@@ -50,6 +53,9 @@ public final class PlanetLoopTest {
         dates();
         distance();
         photos(cat, work);
+        window(cat);
+        cards(cat);
+        tonight();
         chart(cat, work);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
@@ -283,6 +289,123 @@ public final class PlanetLoopTest {
         int n = d.add(w, NY);
         check("one point a night: the Sky Window's doesn't replace the night's photo", n == -1 && d.points.size() == 1
                 && PlanetLoop.PHOTO.equals(d.points.get(0).source), "add gave " + n);
+    }
+
+    /**
+     * The Sky Window's half: ten frames' star lists round Leo through a lock's solution (the stars where the catalogue
+     * puts them, jittered as a lock's are, Mars as bright as it is and clipped like a bright star), the median of them.
+     */
+    static void window(BrightStars cat) {
+        System.out.println("-- Mars in the Sky Window's frames (a star lock's star lists)");
+        long t = utc(2027, 2, 20, 4, 30);
+        PlanetLoop.Day mars = PlanetLoop.at(PlanetLoop.MARS, PlanetLoop.jdTt(t));
+        double[] rd = Astro.raDec(mars.dir);
+        CameraModel cm = CameraModel.nominal(1020, 768, 720);
+        SkySolver.Solution sol = FiguresTest.solution(cm, rd[0] / Astro.DEG + 1.5, rd[1] / Astro.DEG - 2, 10);
+        double zp = 15; // a magnitude-0 star gives 10^6 of light
+        sol.zeroPoint = zp;
+        Random rnd = new Random(12);
+        List<PlanetLoop.Found> frames = new java.util.ArrayList<PlanetLoop.Found>(), empty = new java.util.ArrayList<PlanetLoop.Found>();
+        int regulus = -1;
+        for (int i = 0; i < cat.n && regulus < 0; i++) if ("Regulus".equals(cat.name[i])) regulus = i;
+        for (int k = 0; k < PlanetLoop.WINDOW_TRIES; k++) {
+            StarList with = new StarList(400), without = new StarList(400);
+            for (int i : cat.within(mars.dir, 12 * Astro.DEG, 7)) {
+                double[] q = sol.pixel(cat.vec(i));
+                if (q == null || q[0] < 0 || q[1] < 0 || q[0] > cm.width || q[1] > cm.height) continue;
+                float fx = (float) (q[0] + rnd.nextGaussian() * 0.3), fy = (float) (q[1] + rnd.nextGaussian() * 0.3);
+                float fl = (float) Math.min(Math.pow(10, 0.4 * (zp - cat.vmag[i])), 3e5);
+                with.add(fx, fy, fl, 1.5f, 1f, fl >= 3e5);
+                without.add(fx, fy, fl, 1.5f, 1f, fl >= 3e5);
+            }
+            double[] q = sol.pixel(mars.dir);
+            with.add((float) (q[0] + rnd.nextGaussian() * 0.3), (float) (q[1] + rnd.nextGaussian() * 0.3), 3e5f, 2.5f, 1f, true);
+            long tk = t + k * 1500L;
+            frames.add(PlanetLoop.measure(with, sol, mars.dir, mars.mag, cat, tk));
+            empty.add(PlanetLoop.measure(without, sol, mars.dir, mars.mag, cat, tk));
+        }
+        PlanetLoop.Found m = PlanetLoop.median(frames);
+        double off = m == null ? Double.NaN : Astro.sep(Astro.vec(m.raDeg * Astro.DEG, m.decDeg * Astro.DEG), mars.dir) / Astro.DEG;
+        check("the median of ten frames: Mars within 0.02° of where it is", m != null && off <= 0.02,
+                m == null ? "too few frames found it" : String.format(Locale.US, "%.4f° off, sigma %.4f°, scale %.3f°/px", off, m.sigmaDeg, m.scaleDeg));
+        PlanetLoop.Found none = PlanetLoop.median(empty);
+        String why = empty.get(0).why;
+        check("ten frames with no Mars: no point, \"" + PlanetLoop.NO_MARS + "\" (Regulus, 4° off, never taken)", none == null
+                && PlanetLoop.NO_MARS.equals(why), none != null ? String.format(Locale.US, "took RA %.3f Dec %.3f", none.raDeg, none.decDeg) : why);
+        SkySolver.Solution noZp = FiguresTest.solution(cm, rd[0] / Astro.DEG + 1.5, rd[1] / Astro.DEG - 2, 10);
+        PlanetLoop.Found unsure = PlanetLoop.measure(new StarList(4), noZp, mars.dir, mars.mag, cat, t);
+        check("a lock whose stars don't say how bright Mars should look: \"" + PlanetLoop.FEW_STARS + "\"", !unsure.found
+                && PlanetLoop.FEW_STARS.equals(unsure.why), unsure.why);
+    }
+
+    /** The Sky Hunt's "Planets going backwards" cards, earned as the loop grows. */
+    static void cards(BrightStars cat) {
+        System.out.println("-- the Sky Hunt's cards");
+        PlanetLoop.Loop L = PlanetLoop.season(PlanetLoop.MARS, PlanetLoop.jdTt(utc(2027, 1, 1, 0, 0)));
+        PlanetLoop.Diary d = new PlanetLoop.Diary();
+        java.util.List<String> e0 = PlanetLoop.cardsEarned(d, L, null);
+        long[] at = {utc(2026, 12, 30, 4, 0), utc(2027, 1, 20, 4, 0), utc(2027, 2, 8, 4, 0), utc(2027, 2, 12, 4, 0), utc(2027, 2, 19, 4, 0),
+                utc(2027, 2, 24, 4, 0)};
+        java.util.List<java.util.List<String>> got = new java.util.ArrayList<java.util.List<String>>();
+        for (long ms : at) {
+            PlanetLoop.Point p = new PlanetLoop.Point();
+            PlanetLoop.Day day = PlanetLoop.at(PlanetLoop.MARS, PlanetLoop.jdTt(ms));
+            p.utcMs = ms;
+            p.raDeg = day.raDeg;
+            p.decDeg = day.decDeg;
+            p.sigmaDeg = 0.01;
+            d.add(p, NY);
+            got.add(PlanetLoop.cardsEarned(d, L, PlanetLoop.distance(d.points, L)));
+        }
+        check("no points, no cards; the first point: \"Mars measured\"", e0.isEmpty() && got.get(0).equals(java.util.Arrays.asList("loop:first")),
+                e0 + " then " + got.get(0));
+        check("one before it stopped and one going backwards: not yet; two going backwards: \"Mars going backwards\"",
+                !got.get(1).contains("loop:back") && got.get(2).contains("loop:back"), got.get(1) + " then " + got.get(2));
+        check("six nights over 56 days: \"Your Mars loop\"; four within 12 days of opposition: \"How far is Mars?\"",
+                !got.get(4).contains("loop:loop") && got.get(5).contains("loop:loop") && !got.get(4).contains("loop:distance")
+                        && got.get(5).contains("loop:distance"), got.get(4) + " then " + got.get(5));
+        SkyHunt.Deck deck = SkyHunt.deck(com.brandon.nightsky.processing.SkyWindow.sky(new com.brandon.nightsky.processing.SkyWindow.Catalogue(cat),
+                utc(2027, 2, 19, 23, 0), 40, -75, true), cat);
+        int n = 0, pts = 0;
+        for (SkyHunt.Card c : deck.of(SkyHunt.Set.LOOPS)) {
+            n++;
+            pts += c.points;
+        }
+        check("the deck's \"Planets going backwards\" set: four cards (630 points)", n == 4 && pts == 630, n + " cards, " + pts + " points; "
+                + deck.cards.size() + " cards in the deck");
+    }
+
+    /** The home screen's line: on 19 February Leo's highest late in the evening; not on a night already measured. */
+    static void tonight() {
+        System.out.println("-- Tonight");
+        long now = utc(2027, 2, 19, 23, 0); // 6 PM in New York
+        Tonight t = Tonight.compute(40.0, -75.0, now, NY, null, Tonight.DEFAULT_SKY_MAG);
+        PlanetLoop.Loop L = PlanetLoop.season(PlanetLoop.MARS, PlanetLoop.jdTt(now));
+        String line = PlanetLoop.tonight(t, L, now, false);
+        System.out.println("  " + line);
+        // when Mars crosses the meridian at 75°W, from the sidereal time's own formula (IAU 1982, as the Astronomical Almanac
+        // gives it): GMST at 0h UT = 6.697374558 h + 0.06570982441908 h a day since 2000 January 1.5, then 1.00273791 h an hour
+        String head = "Mars point tonight: Leo is highest at ";
+        boolean shape = line != null && line.startsWith(head) && line.endsWith(". Lay the phone down with its long side "
+                + "pointing north-south, or hold the Sky Window on Leo.");
+        double day0 = (utc(2027, 2, 20, 0, 0) / 86_400_000.0 + 2440587.5) - 2451545.0;
+        double gmst0 = ((6.697374558 + 0.06570982441908 * day0) % 24 + 24) % 24;
+        double ra = PlanetLoop.at(PlanetLoop.MARS, PlanetLoop.jdTt(utc(2027, 2, 20, 5, 15))).raDeg / 15;
+        double uth = (((ra + 5 - gmst0) % 24 + 24) % 24) / 1.00273791;
+        int transit = (int) Math.round(uth * 60) - 5 * 60; // minutes after midnight in New York (EST)
+        int minutes = Integer.MIN_VALUE;
+        if (shape) {
+            String hm = line.substring(head.length(), line.indexOf(". Lay"));
+            int h = Integer.parseInt(hm.split("[: ]")[0]) % 12, mi = Integer.parseInt(hm.split("[: ]")[1]);
+            minutes = h * 60 + mi - (hm.endsWith("PM") ? 12 * 60 : 0);
+        }
+        check(String.format(Locale.US, "19 February: \"Mars point tonight: Leo is highest at ...\", within 3 minutes of Mars crossing the meridian "
+                + "(%d:%02d AM by the sidereal time's formula; the research's 11:34 PM is about 40 minutes early)", transit / 60 == 0 ? 12 : transit / 60, transit % 60),
+                shape && Math.abs(minutes - transit) <= 3, line == null ? "no line" : line);
+        check("  and not once tonight's point is in", PlanetLoop.tonight(t, L, now, true) == null, "");
+        long june = utc(2027, 7, 15, 23, 0);
+        Tonight tj = Tonight.compute(40.0, -75.0, june, NY, null, Tonight.DEFAULT_SKY_MAG);
+        check("  nor in July, outside the loop's season", PlanetLoop.tonight(tj, PlanetLoop.season(PlanetLoop.MARS, PlanetLoop.jdTt(june)), june, false) == null, "");
     }
 
     /** Mars looked for at {@code dir} in a session's master, as the app's own measure does from a square of it. */

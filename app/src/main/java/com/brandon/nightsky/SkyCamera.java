@@ -111,6 +111,8 @@ final class SkyCamera {
         int stars = -1;
         double shakeDeg = Double.NaN;
         long lockMs;
+        /** 3.12 Mars goes backwards: the frame's stars as the lock found them (null: none looked for), for Mars measured among them. */
+        StarList starList;
 
         Frame copy() {
             Frame f = new Frame();
@@ -668,6 +670,7 @@ final class SkyCamera {
             if (detector == null) detector = StarLock.detector(spec);
             StarList stars = detector.detect(buf, 1f, 400);
             f.stars = stars != null ? stars.count : 0;
+            f.starList = stars; // 3.12 Mars goes backwards
             fix = StarLock.lock(stars, f.model, catalog, f.camToEnu, f.utcMs, latDeg, lonDeg);
             f.lockMs = SystemClock.elapsedRealtime() - t0;
             lockTries++;

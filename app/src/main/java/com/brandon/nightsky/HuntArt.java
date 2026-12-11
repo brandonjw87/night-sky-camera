@@ -64,6 +64,8 @@ final class HuntArt {
                 return "planet"; // planets and stars by day (3.11)
             case VARIABLES:
                 return "sparkle"; // the Demon Star (3.11): stars that change
+            case LOOPS:
+                return "planet"; // 3.12 Mars goes backwards
             default:
                 return "meteor";
         }

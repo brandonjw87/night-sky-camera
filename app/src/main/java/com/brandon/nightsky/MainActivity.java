@@ -2205,6 +2205,9 @@ public final class MainActivity extends Activity {
                 });
                 c.addView(pa, gap(8));
             }
+            // 3.12 Mars goes backwards: tonight's point, on a clear night with Mars well up in the dark
+            String mars = MarsWatch.tonight(this, t, now);
+            if (mars != null) c.addView(text(mars, 14, RED_DIM, false), gap(10));
         }
         String night = Plans.planningNight(now, t, TimeZone.getDefault());
         int planned = 0;
@@ -6681,6 +6684,17 @@ public final class MainActivity extends Activity {
                 }
             });
             r1.addView(ds, weight());
+        }
+        if (MarsActivity.offered(e)) {
+            // 3.12 Mars goes backwards: Mars in this session's picture, a point on its loop through Leo
+            Button mg = smallButton("Mars goes backwards", false);
+            mg.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    MarsActivity.open(MainActivity.this, e.folder());
+                }
+            });
+            r1.addView(mg, weight());
         }
         if (r1.getChildCount() > 0) c.addView(r1, gap(10));
         LinearLayout r2 = row();

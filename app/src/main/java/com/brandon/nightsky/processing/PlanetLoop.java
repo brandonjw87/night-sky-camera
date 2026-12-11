@@ -1085,6 +1085,100 @@ public final class PlanetLoop {
     }
 
     // ------------------------------------------------------------------------------------------------
+    // Sky Hunt: the "Planets going backwards" set
+
+    /** The loop's Sky Hunt cards: {id, name, about, points}. */
+    public static final String[][] CARDS = {
+            {"loop:first", "Mars measured", "your first point on Mars's loop, from a photo or the Sky Window", "60"},
+            {"loop:back", "Mars going backwards", "points on two nights while Mars slid backwards against the stars", "120"},
+            {"loop:loop", "Your Mars loop", "points on six nights or more, three weeks or more apart from first to last", "250"},
+            {"loop:distance", "How far is Mars?", "Mars's distance worked out from how fast your points slid back", "200"},
+    };
+
+    /** The cards the family's loop has earned so far ({@code r}: what its points say about the distance, or null). */
+    public static List<String> cardsEarned(Diary d, Loop L, Distance r) {
+        List<String> out = new ArrayList<String>();
+        int n = d.points.size();
+        if (n >= 1) out.add("loop:first");
+        int back = 0;
+        if (!Double.isNaN(L.backJd) && !Double.isNaN(L.forwardJd)) {
+            for (Point p : d.points) {
+                double t = jdTt(p.utcMs);
+                if (t > L.backJd && t < L.forwardJd) back++;
+            }
+        }
+        if (back >= 2) out.add("loop:back");
+        if (n >= 6 && d.points.get(n - 1).utcMs - d.points.get(0).utcMs >= 21 * 86_400_000L) out.add("loop:loop");
+        if (r != null && r.ok) out.add("loop:distance");
+        return out;
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Tonight
+
+    /** Mars this high (degrees) in the dark makes a night for a point; this high, a phone laid flat sees it. */
+    public static final double TONIGHT_ALT = 30, FLAT_ALT = 58;
+
+    /** The planet's height above the horizon (degrees) at a moment, from a place (radians). */
+    static double altitude(int k, long ms, double lat, double lon) {
+        double[] d = at(k, jdTt(ms)).dir, e = new double[3];
+        Rot.apply(Astro.j2000ToEnu(Astro.jdUtc(ms), lat, lon), d[0], d[1], d[2], e);
+        return Astro.altitude(e) / DEG;
+    }
+
+    /**
+     * The home screen's line on a clear night with Mars well up in the dark, in its loop's season: "Mars point tonight:
+     * Leo is highest at 11:34 PM. Lay the phone down with its long side pointing north-south, or hold the Sky Window on
+     * Leo." Null when it isn't (cloud, Mars low, outside the season), or when tonight's point is in already ({@code done}).
+     */
+    public static String tonight(Tonight t, Loop L, long nowMs, boolean done) {
+        if (t == null || done || L == null || Double.isNaN(L.oppositionJd)) return null;
+        if (Math.abs(jdTt(nowMs) - L.oppositionJd) > SEASON_DAYS) return null;
+        double lat = t.latDeg * DEG, lon = t.lonDeg * DEG;
+        long from = Math.max(t.fromMs, nowMs), to = t.toMs, step = 10 * 60_000L;
+        long best = 0;
+        double bestAlt = -90;
+        for (long ms = from; ms <= to; ms += step) {
+            if (Tonight.sunAlt(ms, lat, lon) > -12) continue;
+            double alt = altitude(L.planet, ms, lat, lon);
+            if (alt > bestAlt) {
+                bestAlt = alt;
+                best = ms;
+            }
+        }
+        if (best == 0 || bestAlt < TONIGHT_ALT) return null;
+        // to the minute
+        long coarse = best;
+        for (long ms = coarse - step + 60_000L; ms < coarse + step; ms += 60_000L) {
+            if (ms < from || ms > to || Tonight.sunAlt(ms, lat, lon) > -12) continue;
+            double alt = altitude(L.planet, ms, lat, lon);
+            if (alt > bestAlt) {
+                bestAlt = alt;
+                best = ms;
+            }
+        }
+        // highest in the dark at its highest, or still climbing when it gets light, or past it when it gets dark (or now)
+        boolean rising = altitude(L.planet, best + step, lat, lon) > bestAlt, setting = altitude(L.planet, best - step, lat, lon) > bestAlt;
+        // clear then (a forecast's cloud under half), or no forecast to say
+        if (t.hasForecast) {
+            Tonight.Slot near = null;
+            for (Tonight.Slot sl : t.slots) if (near == null || Math.abs(sl.ms - best) < Math.abs(near.ms - best)) near = sl;
+            if (near != null && near.cloud == near.cloud && near.cloud >= 50) return null;
+        }
+        String where = BrightStars.constellation(Constellations.at(at(L.planet, jdTt(best)).dir));
+        if (where == null || where.isEmpty()) where = Planets.NAMES[L.planet];
+        String when = Tonight.clock(best, t.zone);
+        String line;
+        if (rising) line = String.format(Locale.US, "%s is %.0f° up at %s, before it gets light.", where, bestAlt, when);
+        else if (setting && best > from) line = String.format(Locale.US, "%s is %.0f° up at %s, as it gets dark.", where, bestAlt, when);
+        else if (setting) line = String.format(Locale.US, "%s is %.0f° up now.", where, bestAlt);
+        else line = where + " is highest at " + when + ".";
+        String how = bestAlt >= FLAT_ALT ? " Lay the phone down with its long side pointing north-south, or hold the Sky Window on " + where + "."
+                : " Hold the Sky Window on " + where + ", or point the camera at it.";
+        return "Mars point tonight: " + line + how;
+    }
+
+    // ------------------------------------------------------------------------------------------------
 
     static String readText(File f) {
         if (!f.isFile()) return null;

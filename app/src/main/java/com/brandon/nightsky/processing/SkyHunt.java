@@ -44,7 +44,9 @@ public final class SkyHunt {
         // planets and stars by day (3.11)
         DAYSTARS("Planets and stars by day"),
         // the Demon Star (3.11)
-        VARIABLES("Variable stars");
+        VARIABLES("Variable stars"),
+        // 3.12 Mars goes backwards: points on Mars's loop, measured in photos and the Sky Window
+        LOOPS("Planets going backwards");
 
         public final String title;
 
@@ -360,6 +362,12 @@ public final class SkyHunt {
         for (String[] vc : VariableStars.CARDS) {
             Card c = new Card(vc[0], vc[1], Set.VARIABLES, Integer.parseInt(vc[3]));
             c.about = vc[2];
+            d.add(c);
+        }
+        // 3.12 Mars goes backwards: the family's loop
+        for (String[] lc : PlanetLoop.CARDS) {
+            Card c = new Card(lc[0], lc[1], Set.LOOPS, Integer.parseInt(lc[3]));
+            c.about = lc[2];
             d.add(c);
         }
         return d;

@@ -93,6 +93,13 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- 3.12 Mars goes backwards: Mars's loop through Leo from the family's own photos, its chart, the distance -->
+        <activity
+            android:name=".MarsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the Sky Window (3.3): hold the phone up, the sky named on the camera's picture, locked onto the stars -->
         <activity
             android:name=".SkyWindowActivity"

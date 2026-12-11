@@ -179,6 +179,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     volatile double[] C = I3;
     StarLock.Fix fix;
     long fixMs;
+    /** 3.12 Mars goes backwards: the Paths chip and Mars measured in the window. */
+    MarsUi marsUi;
     int lockTries, lockFails;
 
     // the camera
@@ -700,6 +702,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         MeteorWatchUi.attach(this);
         // 3.11 star-hop tours: the Tours chip after Find, the tour's card over the caption, its hops on the sky (all in TourUi)
         TourUi.attach(this);
+        // 3.12 Mars goes backwards: the Paths chip after Time, the loops on the sky, Mars measured in a locked frame (all in MarsUi)
+        marsUi = MarsUi.attach(this);
 
         applyRed();
         hideBars();
@@ -1326,6 +1330,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             fixMs = System.currentTimeMillis();
             lockFails = 0;
             keepSeen(got);
+            if (marsUi != null) marsUi.onLock(got, f); // 3.12 Mars goes backwards: Mars measured while the lock is fresh
             if (first) {
                 hideTip();
                 window.performHapticFeedback(HapticFeedbackConstants.CONFIRM);

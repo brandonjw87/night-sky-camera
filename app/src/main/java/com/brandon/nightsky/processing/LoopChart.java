@@ -190,7 +190,7 @@ public final class LoopChart {
      * The path's span (TT Julian dates): from the 1st of the month {@link #PATH_BEFORE} days before opposition is in, to
      * the 1st of the month after the one {@link #PATH_AFTER} days after it is in (November to May, for 19 February).
      */
-    static double[] span(PlanetLoop.Loop mars, TimeZone z) {
+    public static double[] span(PlanetLoop.Loop mars, TimeZone z) {
         if (mars.days.isEmpty()) return new double[]{0, 0};
         if (Double.isNaN(mars.oppositionJd)) return new double[]{mars.days.get(0).jdTt, mars.days.get(mars.days.size() - 1).jdTt};
         return new double[]{firstOfMonth(mars.oppositionJd - PATH_BEFORE, z, 0), firstOfMonth(mars.oppositionJd + PATH_AFTER, z, 1)};
@@ -207,6 +207,33 @@ public final class LoopChart {
         cal.set(Calendar.MILLISECOND, 0);
         cal.add(Calendar.MONTH, add);
         return PlanetLoop.jdTt(cal.getTimeInMillis());
+    }
+
+    /** A planet's path for the Sky Window's Paths: where it is each day of the loop's span (J2000), and the months' first days. */
+    public static final class Track {
+        public final List<double[]> dirs = new ArrayList<double[]>();
+        public final List<Double> jds = new ArrayList<Double>();
+        /** Where each month's first day is in {@link #dirs}, and its words ("1 Jan"). */
+        public final List<Integer> ticks = new ArrayList<Integer>();
+        public final List<String> tickWords = new ArrayList<String>();
+    }
+
+    /** Planet {@code k}'s path, a point a day (midnight in the zone) over Mars's loop's span ({@link #span}). */
+    public static Track track(int k, PlanetLoop.Loop mars, TimeZone z) {
+        Track t = new Track();
+        double[] s = span(mars, z);
+        if (!(s[1] > s[0])) return t;
+        Calendar cal = Calendar.getInstance(z, Locale.US);
+        for (double jd = s[0]; jd <= s[1] + 1e-6; jd += 1) {
+            t.dirs.add(PlanetLoop.at(k, jd).dir);
+            t.jds.add(jd);
+            cal.setTimeInMillis(PlanetLoop.utcMs(jd) + 3600_000L);
+            if (cal.get(Calendar.DAY_OF_MONTH) == 1) {
+                t.ticks.add(t.dirs.size() - 1);
+                t.tickWords.add(shortDate(jd + 1 / 24.0, z));
+            }
+        }
+        return t;
     }
 
     /** A tick across the path at each 1st of the month (midnight in the zone) in its span, and the month's name. */
@@ -266,7 +293,7 @@ public final class LoopChart {
     }
 
     /** "11 Jan" (in the zone). */
-    static String shortDate(double jdTt, TimeZone z) {
+    public static String shortDate(double jdTt, TimeZone z) {
         SimpleDateFormat f = new SimpleDateFormat("d MMM", Locale.US);
         f.setTimeZone(z);
         return f.format(new Date(PlanetLoop.utcMs(jdTt)));
