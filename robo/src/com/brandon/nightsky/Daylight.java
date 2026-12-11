@@ -144,6 +144,7 @@ public class Daylight {
         dayTab(true);
         jupiter();
         dayTab(false);
+        ShadowLooper.idleMainLooper();
         say(String.format(Locale.US, "==== %d problems, %d checks (%.0f s)", failed, checks, (System.currentTimeMillis() - started) / 1000.0));
         say(failed == 0 ? "ALL PASS" : "FAILED");
         if (failed > 0) throw new AssertionError(failed + " problems");
@@ -456,26 +457,33 @@ public class Daylight {
         sky.things.add(jupiter);
         say(String.format(Locale.US, "  Jupiter drawn at %.1f,%.1f of the crop (c %.2f against a pixel of sky, %.2f px blur), creeping %.3f px a frame with the sky", p0[0], p0[1],
                 c, jupiter.sigma, Math.hypot(jupiter.du, jupiter.dv)));
+        // laid on a wall just where the hand had it (Sky5x.still() alone would let the hand's offset settle back to the
+        // middle, and that settling is a move)
         sky.still();
+        sky.keep = 1;
         said.clear();
-        boolean foundB = run(a, aim, 90, said, "held still");
+        boolean foundB = run(a, aim, 120, said, "held still");
         String still = "Move the phone a tiny bit now and then: held perfectly still, the camera can't tell a planet from a speck on its sensor.";
         check("Jupiter in the picture but the phone perfectly still: no find (a speck on the sensor would look the same)", !foundB && !a.found
                 && a.live != null && a.live.day != null && a.live.day.still, why(a));
         check("and it says: \"" + still + "\"", a.status.getText().toString().equals(still), a.status.getText().toString());
 
         // ---- in the hand again: found where it was drawn, in about the time promised
+        sky.keep = 0.95;
         sky.shake = 15;
         sky.turn = 0.0003;
         said.clear();
-        final int looks0 = a.live != null && a.live.day != null ? a.live.day.looks : 0;
+        DayPointer.Look l0 = a.live != null ? a.live.day : null;
+        // the look under way when the hand takes the phone again is mostly still frames: the time counts from the next
+        final int lead = l0 == null ? 0 : l0.lookLen - l0.inLook, chunk = l0 == null ? 30 : l0.lookLen;
         final boolean[] shot = {false};
         int n = 0;
-        int f0 = a.live != null && a.live.day != null ? a.live.day.frames : 0;
         for (; n < 300 && !a.found; n++) {
             if (!frame(a, aim)) break;
             DayPointer.Look l = a.live != null ? a.live.day : null;
-            if (!shot[0] && !a.found && l != null && l.looks >= looks0 + 1 && l.inLook >= l.lookLen / 2 && ((View) Moon.field(a, "closeUp")).getVisibility() == View.VISIBLE) {
+            if (!shot[0] && !a.found && n > lead + chunk && l != null && l.inLook >= l.lookLen / 2
+                    && a.status.getText().toString().startsWith("Jupiter should be in the dashed circle")
+                    && ((View) Moon.field(a, "closeUp")).getVisibility() == View.VISIBLE) {
                 shot[0] = true;
                 say("  stacking: " + a.status.getText() + " · " + a.details.getText());
                 Window.screenOf(a, "3_jupiter_stacking");
@@ -487,13 +495,25 @@ public class Daylight {
         String status = a.status.getText().toString();
         say(String.format(Locale.US, "  found after %d frames in the hand: %s · %s", n, status, why(a)));
         check("found, held in the hand", a.found && l != null && l.found, why(a));
-        check("within the promised hold (" + dayHold + ") and a look to spare: 120 frames at 30 a second", n <= 120, n + " frames");
+        // sim/DayStackTest's own measure: the promised frames (three looks) and a look more, here counted from the first
+        // look wholly in the hand, and a frame or three for the screen to hear of it
+        int promised = 3 * chunk;
+        check("within the promised hold (" + dayHold + ") and a look to spare, from the first look wholly in the hand", n <= lead + promised + chunk + 3,
+                String.format(Locale.US, "%d frames: %d to finish the still look, then %d (promised %d, a look %d)", n, lead, n - lead, promised, chunk));
         check("\"There it is: Jupiter, in the daytime sky! Snap it.\"", status.equals("There it is: Jupiter, in the daytime sky! Snap it."), status);
         if (l != null && l.dir != null) {
             double[] truth = turnSky(enuTick, (SystemClock.elapsedRealtimeNanos() - tTick) * 1e-9);
+            // the screen knows the phone's pose by the Sun's lock (9.0°, the compass 9.1° out): Jupiter's place 0.1° round from
+            // where it was drawn. And the turn sensor drifts (sim/DayStackTest: a pixel a second), so over the stack its idea
+            // of where the start's picture is creeps; the find carries that creep, which no screen can know.
+            double[] drawn = Rot.mulVec(SkyWindowActivity.rz(COMPASS - SUN_FIX), truth);
+            double cos = dot(l.dir, drawn) / Math.sqrt(dot(l.dir, l.dir) * dot(drawn, drawn));
+            double sep = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos))));
+            double driftDeg = Math.hypot(sky.driftX, sky.driftY) * l.frames * (206264.8 / F_PX) / 3600;
             double dAlt = (Astro.altitude(l.dir) - Astro.altitude(truth)) / Astro.DEG, dAz = norm180((Astro.azimuth(truth) - Astro.azimuth(l.dir)) / Astro.DEG);
-            check("found where Jupiter was drawn: its height to 0.03°, its direction 0.1° off as the Sun's lock left the compass (to 0.04°)",
-                    Math.abs(dAlt) < 0.03 && Math.abs(dAz - (COMPASS - SUN_FIX)) < 0.04, String.format(Locale.US, "%+.3f° in height, %+.3f° in direction", dAlt, dAz));
+            check(String.format(Locale.US, "found where Jupiter was drawn, 0.1° round as the Sun's lock left the compass: to the turn sensor's drift over the "
+                            + "stack (%.3f°) and 0.03°", driftDeg), sep <= driftDeg + 0.03,
+                    String.format(Locale.US, "%.3f° off (against the truth %+.3f° in height, %+.3f° in direction)", sep, dAlt, dAz));
         } else {
             check("found where Jupiter was drawn", false, "no direction");
         }
