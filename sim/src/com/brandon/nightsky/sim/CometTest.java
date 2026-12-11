@@ -2,7 +2,10 @@ package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
+import com.brandon.nightsky.processing.CometPhoto;
 import com.brandon.nightsky.processing.Comets;
+import com.brandon.nightsky.processing.RgbImage;
+import com.brandon.nightsky.processing.StarList;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SkyHunt;
@@ -52,6 +55,7 @@ public final class CometTest {
         window(SimRunner.loadCatalog());
         tonight();
         ahead();
+        photo();
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }
@@ -259,6 +263,89 @@ public final class CometTest {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("h:mm a", Locale.US);
         f.setTimeZone(ET);
         return f.format(new java.util.Date(ms));
+    }
+
+    /**
+     * A comet in a stacked photo (CometPhoto): a sky with noise, 40 stars 2.6 pixels wide and a comet's head 7 pixels wide
+     * with a faint tail, 50 pixels to a degree; predicted 4 pixels off. Found, as wide as drawn; then a star where it should
+     * be (sharp: not a comet), an empty sky, and the comet 0.5 degrees from where it should be: none of them found.
+     */
+    static void photo() {
+        System.out.println("A comet in a photo");
+        double cx = 300, cy = 200;
+        StarList stars = new StarList(64);
+        RgbImage img = sky(stars, new java.util.Random(7), cx, cy, true, false);
+        CometPhoto.Result r = CometPhoto.measureAt(img, cx + 3, cy - 3, 50, stars);
+        check("found: a fuzzy blob where it should be", r.found && r.offDeg <= 0.2, String.format(Locale.US,
+                "%.3f deg off, %.1f px wide, stars %.1f px, %.0f sigma; %s", r.offDeg, r.fwhmPx, r.starFwhmPx, r.snr, r.why));
+        check("  its width as drawn (7 px +-1.5), the stars' (2.6 +-0.6)", Math.abs(r.fwhmPx - 7) <= 1.5 && Math.abs(r.starFwhmPx - 2.6) <= 0.6,
+                String.format(Locale.US, "%.2f, %.2f", r.fwhmPx, r.starFwhmPx));
+        check("  where it is (within a pixel of the head)", Math.hypot(r.x - cx, r.y - cy) <= 1, String.format(Locale.US, "%.2f, %.2f", r.x, r.y));
+        CometPhoto.Result back = CometPhoto.Result.fromJson(withName(r).toJson());
+        check("  kept as JSON and read back", back != null && back.found && Math.abs(back.fwhmPx - r.fwhmPx) < 1e-3 && back.comet.equals("Comet Encke"), "");
+        StarList s2 = new StarList(64);
+        RgbImage star = sky(s2, new java.util.Random(7), cx, cy, false, true);
+        CometPhoto.Result rs = CometPhoto.measureAt(star, cx + 3, cy - 3, 50, s2);
+        check("a star where it should be: sharp, not the comet", !rs.found && rs.snr >= 5 && rs.fwhmPx < 1.5 * rs.starFwhmPx,
+                String.format(Locale.US, "%.1f px wide, stars %.1f: %s", rs.fwhmPx, rs.starFwhmPx, rs.why));
+        StarList s3 = new StarList(64);
+        RgbImage none = sky(s3, new java.util.Random(7), cx, cy, false, false);
+        CometPhoto.Result rn = CometPhoto.measureAt(none, cx + 3, cy - 3, 50, s3);
+        check("an empty sky there: not found", !rn.found, String.format(Locale.US, "%.1f sigma: %s", rn.snr, rn.why));
+        CometPhoto.Result rf = CometPhoto.measureAt(img, cx + 25, cy, 50, stars);
+        check("the comet 0.5 deg from where it should be: not found", !rf.found, String.format(Locale.US, "%.2f deg: %s", rf.offDeg, rf.why));
+    }
+
+    static CometPhoto.Result withName(CometPhoto.Result r) {
+        r.comet = "Comet Encke";
+        r.id = "encke";
+        return r;
+    }
+
+    /** A stacked sky 600 x 400: background, noise, 40 stars (listed, brightest first), and a comet or a star at (cx, cy). */
+    static RgbImage sky(StarList list, java.util.Random rnd, double cx, double cy, boolean comet, boolean star) {
+        int w = 600, h = 400;
+        RgbImage img = new RgbImage(w, h);
+        float[][] ch = {img.r, img.g, img.b};
+        for (float[] c : ch) for (int i = 0; i < w * h; i++) c[i] = (float) (100 + 3 * rnd.nextGaussian());
+        double sStar = 2.6 / 2.3548, sComet = 7 / 2.3548;
+        List<double[]> st = new java.util.ArrayList<double[]>();
+        while (st.size() < 40) {
+            double x = 20 + rnd.nextDouble() * (w - 40), y = 20 + rnd.nextDouble() * (h - 40);
+            if (Math.hypot(x - cx, y - cy) < 60) continue;
+            st.add(new double[]{x, y, 300 + rnd.nextDouble() * 3000});
+        }
+        java.util.Collections.sort(st, new java.util.Comparator<double[]>() {
+            @Override
+            public int compare(double[] a, double[] b) {
+                return Double.compare(b[2], a[2]);
+            }
+        });
+        for (double[] t : st) {
+            blob(ch, w, h, t[0], t[1], sStar, sStar, t[2]);
+            list.add((float) t[0], (float) t[1], (float) t[2], 1.3f, 1f, false);
+        }
+        if (comet) {
+            blob(ch, w, h, cx, cy, sComet, sComet, 2.0 * Math.PI * sComet * sComet * 40);
+            // a faint tail, up the picture
+            blob(ch, w, h, cx, cy - 14, 2.5, 10, 2.0 * Math.PI * 25 * 8);
+        }
+        if (star) blob(ch, w, h, cx, cy, sStar, sStar, 1500);
+        return img;
+    }
+
+    /** A Gaussian of flux f (each channel), widths sx, sy. */
+    static void blob(float[][] ch, int w, int h, double x0, double y0, double sx, double sy, double f) {
+        int r = (int) Math.ceil(4 * Math.max(sx, sy));
+        double a = f / (2 * Math.PI * sx * sy);
+        for (int y = (int) y0 - r; y <= (int) y0 + r; y++) {
+            if (y < 0 || y >= h) continue;
+            for (int x = (int) x0 - r; x <= (int) x0 + r; x++) {
+                if (x < 0 || x >= w) continue;
+                double v = a * Math.exp(-0.5 * ((x - x0) * (x - x0) / (sx * sx) + (y - y0) * (y - y0) / (sy * sy)));
+                for (float[] c : ch) c[y * w + x] += (float) v;
+            }
+        }
     }
 
     /** The evenings ahead (for "Coming up"): from mid-January to the 29th, best with the Moon out of the way. */
