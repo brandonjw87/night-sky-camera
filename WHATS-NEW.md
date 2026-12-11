@@ -176,32 +176,47 @@ From the research for 3.12, for this winter's sky:
 
 All off the device: nothing in 3.11 has run on a Pixel yet.
 
-- The test gate on the release's code but the robots' fixes (b339ff7): **79 of 79** simulator tests passed, the seven
-  new ones among them: `PlaneTransitTest` (279 checks: planes placed to pass over a spot at a known moment and looked at
-  from the ground the slow way, so just inside the strip they cross and just outside they miss; a thousand planes with
-  the networks' own errors; the silhouette found in simulated bursts), `SpinTest` (55: a fortnight of simulated
-  Sunshots with five sunspot groups carried round by a known law, and NOAA's real AR 4579 in a diary written before
-  3.11), `TourTest` (72: every hop measured again from the star catalogue), `DayStackTest` (71: Jupiter found 0.7 px
-  from where it was drawn after 3 seconds, Sirius after 9 with the compass 1.5° out, Mars in a pale sky after 25, and
-  nothing in an empty sky over 1,000 frames with hot pixels, a plane, a bird or a balloon), `FoilTest` (44: the rare
-  skies on the published dates, no card a foil more than one evening in ten), `DayHuntTest` (37) and `VariableTest`
-  (40: Algol's minima within 5 minutes of Sky & Telescope's; a simulated three-hour eclipse timed within 1.8 minutes,
-  its faintest 3.39 against a true 3.35, all 8 cloudy frames left out). `SpinTest` passed again after the robots added
-  to it. The six simulated nights were not run: the photo's own steps are unchanged (the Demon Star measures after the
-  photo is made; during an eclipse a session keeps more short frames, and developing still uses 24 of them).
-- The robots (the app's real screens driven off the device, with simulated cameras, sensors and clocks) on the
-  release's code: the five new ones, `Transit` (32 checks), `Rainbow` (117), `Spin` (68), `Tours` (185) and `Family`
-  (74), then `Meteors` (114), `Shower` (29), `Day` (88), `Window` (116), `Sunset` (66), `Field` (63) and `Jupiter`
-  (42): 994 checks, all passing. The simulated night (`Night base`) and the `Monkey` (40 screens, 1,059 random taps)
-  found no problems. The `Moon` robot uses the real Moon, and tonight's is new (1% lit): it failed 4 checks (no craters
-  to name on a 1% sliver, no lit side for the space station to cross, nothing much to meter), where 3.10 failed 8 at
-  the same hour, so none of them is 3.11's.
+- The test gate (b339ff7): **79 of 79** simulator tests passed, the seven new ones among them: `PlaneTransitTest` (279
+  checks: planes placed to pass over a spot at a known moment and looked at from the ground the slow way, so just inside
+  the strip they cross and just outside they miss; a thousand planes with the networks' own errors; the silhouette found
+  in simulated bursts), `SpinTest` (55: a fortnight of simulated Sunshots with five sunspot groups carried round by a
+  known law, and NOAA's real AR 4579 in a diary written before 3.11), `TourTest` (72: every hop measured again from the
+  star catalogue), `DayStackTest` (71: Jupiter found 0.7 px from where it was drawn after 3 seconds, Sirius after 9 with
+  the compass 1.5° out, Mars in a pale sky after 25, and nothing in an empty sky over 1,000 frames with hot pixels, a
+  plane, a bird or a balloon), `FoilTest` (44: the rare skies on the published dates, no card a foil more than one
+  evening in ten), `DayHuntTest` (37) and `VariableTest` (40: Algol's minima within 5 minutes of Sky & Telescope's; a
+  simulated three-hour eclipse timed within 1.8 minutes, its faintest 3.39 against a true 3.35, all 8 cloudy frames left
+  out). `SpinTest`, `VariableTest` and `DayStackTest` changed along with the robots; those three, `FoilTest`, `HuntTest`
+  and `DayHuntTest` passed again on the release's code. The six simulated nights were not run: the photo's own steps are
+  unchanged (the Demon Star measures after the photo is made; during an eclipse a session keeps more short frames, and
+  developing still uses 24 of them).
+- The robots (the app's real screens driven off the device, with simulated cameras, sensors and clocks) on the release's
+  code (`Spin` and `Day` again after the last two fixes): the eight new ones, `DemonStar` (89 checks), `Foil` (55),
+  `Daylight` (57), `Transit` (32), `Rainbow` (117), `Spin` (68), `Tours` (186) and `Family` (74), then `Meteors` (114),
+  `Shower` (29), `Day` (88), `Window` (116), `Sunset` (66), `Field` (63) and `Jupiter` (42): 1,196 checks, all passing.
+  The simulated night (`Night base`) and the `Monkey` (41 screens, 1,150 random taps) found no problems. The `Moon`
+  robot uses the real Moon, and tonight's is a 4% crescent: it failed the same 7 checks as 3.10 at the same hour (no
+  craters to name on a sliver, no lit side for the space station to cross, nothing much to meter). The `Jupiter` robot
+  uses the real sky too: at 10:31 PM on 10 December, with Callisto passing Europa, it caught the app calling Callisto
+  "right beside Europa, lost in its light" when the simulated photo showed it clearly (30 times the noise). The moon
+  finder hasn't changed since 3.10, so that one is for 3.12; an hour later, with the moons apart, all 42 checks passed.
 - Found by the robots and fixed before release: the Sky Window crashed as it opened (the tours' hop line was built too
   early); a finished tour's banner was covered by a card caught at the same moment; saved photos' descriptions turned
-  "°" and "±" into "?". Still open: from the camera's own frames the Rainbow Lab measures a second bow about 0.27° too
-  far in (51.40° against 51.67° drawn), which `RainbowTest`'s frames can't show; and a Meteor Watch swipe in the middle
-  of a tour slows the robot's drawing to a crawl (most likely the robot's software drawing rather than the phone), so
-  that step wasn't run.
+  "°" and "±" into "?"; tapping **Plan Algol's eclipse** twice planned the same two sessions twice (now it says "Algol's
+  eclipse is in tonight's plan already", and it never plans over a session you already have at that time); the result's
+  **See the light curve** button was a bright grey bar on the red night screen; "Why it dims" said a third of Algol's
+  light was gone (it fades *to* about a third); in the album, 94 of the cards you haven't caught wore the wrong rarity
+  gem; Back from an open card (or Family Hunt's panel) left the Hunt tab instead of closing the card; and the caption on
+  a saved picture of a planet by day, and on Venus by day's, ran off the edge of the picture (captions shrink to fit
+  now, Plane Spotter's and the Rainbow Lab's too). And two that the robots' last full run caught: **the Sun's spin**
+  took a sunspot group cut short by the Sun's edge (its leading spot past where spots are looked for) for a group that
+  had changed shape, and timed it 10% slow (on 47 of 75 days tried; now 74 of 75 come out right); and **Venus by day**
+  could look for Venus forever on its first, dim exposure if Venus landed between the camera's green pixels (it now
+  brightens the sky to two-fifths of the camera's range before it looks: one look finds Venus 85% of the time instead of
+  4%; 3.10 had the same miss). Still open: from the camera's own frames the Rainbow Lab measures a second bow about
+  0.27° too far in (51.40° against 51.67° drawn), which `RainbowTest`'s frames can't show; and a Meteor Watch swipe in
+  the middle of a tour slows the robot's drawing to a crawl (most likely the robot's software drawing rather than the
+  phone), so that step wasn't run.
 
 ## Version 3.10: the Geminids, rainbows and a family hunt
 
