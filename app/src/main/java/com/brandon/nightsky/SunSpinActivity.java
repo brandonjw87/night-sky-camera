@@ -793,7 +793,7 @@ public final class SunSpinActivity extends Activity {
                     first = false;
                     lx = px;
                     ly = py;
-                    dots.add(new float[]{px, py, s.usable && !s.clipped ? 1 : 0});
+                    dots.add(new float[]{px, py, s.usable && !s.clipped && !s.cut ? 1 : 0});
                 }
                 if (first) continue;
                 line.setColor(colour);

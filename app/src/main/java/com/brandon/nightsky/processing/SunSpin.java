@@ -33,7 +33,11 @@ import java.util.TimeZone;
  * November 2026): a sighting whose area is 2.5 times or less than a third of the group's usual, whose length changes by
  * 4°, or which sits 3 sigma off the line, is flagged, and with over 30% flagged the turn is fitted on the leading spot
  * instead, which keeps going steadily; if that fails too the group doesn't count for the 2% card. A group born on the
- * disk runs fast for a day or two, so its first days are left out.</li>
+ * disk runs fast for a day or two, so its first days are left out. And a group reaching the edge where spots are looked
+ * for ({@link SunSpots#MAX_RHO}, 70° out) loses the spots past it, so its middle and its leading spot jump back (or on)
+ * by up to half its length: a sighting 60° or more out whose area or length fell against its nearest sighting nearer
+ * the middle is left out as cut by the edge, not counted as the group changing (a group that had already shrunk, as
+ * AR 4581 had, still reads as changing).</li>
  * <li><b>Galileo's proof.</b> A spot on the face of a turning ball moves across the picture as {@code sin} of its turn,
  * slowing towards the edge; one floating a height h above it would move as {@code (1 + h) sin}. Fitted to sightings
  * from the middle to 60° or more out, h comes out 0 within a few hundredths: Galileo argued that even "a twentieth part
@@ -73,6 +77,12 @@ public final class SunSpin {
     static final double AREA_JUMP = 2.5, EXTENT_JUMP = 4;
     /** Over this share flagged, the group is changing: fitted on its leading spot. */
     static final double FLAGGED_SHARE = 0.3;
+    /**
+     * A sighting whose far end (its middle and half its length, towards the nearer edge) is this near the disk's middle
+     * or nearer the edge (mu: 60° out) can have lost a spot past the 70° where spots are looked for, a group's spots
+     * being up to {@link SunSpots#GROUP_DEG} (10°) apart.
+     */
+    static final double EDGE_MU = 0.5;
     /** A group born on the disk: its first days (this long) are left out. */
     static final double YOUNG_DAYS = 1.6;
     /** The cards' bars: the turn's spread, 5% and 2% (a share), with the formal error (a share). */
@@ -134,8 +144,8 @@ public final class SunSpin {
         public double alt = Double.NaN, b0, l0;
         /** Near enough the middle, the Sun high enough: it counts. */
         public boolean usable;
-        /** Left out as 3 sigma off the line; flagged as changing; left out as a newborn group's first days. */
-        public boolean clipped, flagged, young;
+        /** Left out as 3 sigma off the line; flagged as changing; left out as a newborn group's first days; left out as cut short by the edge. */
+        public boolean clipped, flagged, young, cut;
         /** The diary's day it is from, and which group of it. */
         public int day, group;
     }
@@ -491,6 +501,7 @@ public final class SunSpin {
 
     /** The track's turn: the middle's line, its flags, the leading spot's line if it's changing; Galileo's test. */
     static void measure(Track k) {
+        edges(k);
         k.middle = fit(k, false);
         k.fit = k.middle;
         if (k.middle == null) return;
@@ -536,9 +547,39 @@ public final class SunSpin {
         k.height = height(k, k.fit);
     }
 
-    /** A sighting counts for the turn: near enough the middle, the Sun high enough, not a newborn's first day. */
+    /**
+     * The sightings cut short by the edge: 60° or more out, and its area 2.5 times smaller or its length 4° shorter than
+     * at its nearest sighting (in time) nearer the middle. The spots past the 70° where spots are looked for are lost
+     * there, so what's left is the part inside: its middle and leading spot are a trailing part's, and taken as the group
+     * they read as a group that changed shape (the robots' fortnight on 11 December 2026: the -12° group, its leader
+     * lost 68° out, timed 10% slow on a "leading spot" that was its follower). A group already small on the day before
+     * (AR 4581, its trailing spots dead) isn't cut: it changed, and its flags say so.
+     */
+    static void edges(Track k) {
+        for (Sighting s : k.seen) s.cut = false;
+        for (Sighting s : k.seen) {
+            if (!counts(s) || !nearEdge(s)) continue;
+            Sighting ref = null;
+            for (Sighting o : k.seen) {
+                if (o == s || !counts(o) || nearEdge(o)) continue;
+                if (ref == null || Math.abs(o.t - s.t) < Math.abs(ref.t - s.t)) ref = o;
+            }
+            if (ref == null) continue;
+            boolean fell = !Double.isNaN(ref.msh) && ref.msh > 0 && !Double.isNaN(s.msh) && s.msh > 0 && s.msh < ref.msh / AREA_JUMP
+                    || !Double.isNaN(ref.extent) && !Double.isNaN(s.extent) && s.extent < ref.extent - EXTENT_JUMP;
+            if (fell) s.cut = true;
+        }
+    }
+
+    /** Its far end (half its length on from its middle, towards the nearer edge) 60° or more out. */
+    static boolean nearEdge(Sighting s) {
+        double half = Double.isNaN(s.extent) ? 0 : s.extent / 2;
+        return muOf(s.lat, s.cmd + (s.cmd < 0 ? -half : half), s.b0) < EDGE_MU;
+    }
+
+    /** A sighting counts for the turn: near enough the middle, the Sun high enough, not a newborn's first day, not cut by the edge. */
     static boolean counts(Sighting s) {
-        return s.usable && !s.young;
+        return s.usable && !s.young && !s.cut;
     }
 
     /** A sighting's longitude error (degrees): the group's own changes and the geometry's, worse towards the edge. */

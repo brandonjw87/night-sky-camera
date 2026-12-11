@@ -391,9 +391,21 @@ public class Spin {
         int nl = 0;
         StringBuilder why = new StringBuilder();
         for (String line : others.split("\n")) {
-            Matcher o = Pattern.compile("^(AR \\d{4}), (?:(\\d+)° (north|south)|on the equator): a turn in ([0-9.]+) days as we see it, ([0-9.]+)% off the textbook"
+            Matcher o = Pattern.compile("^(AR \\d{4}|Group [A-Z]), (?:(\\d+)° (north|south)|on the equator): a turn in ([0-9.]+) days as we see it, ([0-9.]+)% off the textbook"
                     + "( \\(it changed shape as it went\\))?\\.$").matcher(line);
+            // a group seen once (a new one at the edge on the last day): its latitude, and no turn yet
+            Matcher once = Pattern.compile("^(AR \\d{4}|Group [A-Z]), (?:(\\d+)° (north|south)|on the equator): seen on (?:one day|\\d+ days); catch it again a few days "
+                    + "later to time it\\.$").matcher(line);
             if (!o.find()) {
+                if (once.find()) {
+                    nl++;
+                    String g = once.group(1);
+                    double latW = once.group(2) == null ? 0 : Double.parseDouble(once.group(2));
+                    boolean ok = Math.abs(latW - Math.abs(rb.meanLat(g))) <= 1.5 && (once.group(3) == null || once.group(3).equals("north") == rb.lat(g) > 0);
+                    if (!ok) why.append(String.format(Locale.US, "%s: drawn %s; ", line, rb.groupName(g)));
+                    lines &= ok;
+                    continue;
+                }
                 lines = false;
                 why.append("unread: ").append(line).append("; ");
                 continue;

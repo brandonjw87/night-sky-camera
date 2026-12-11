@@ -682,7 +682,7 @@ public final class SpinTest {
         double sw = 0, st = 0, sy = 0;
         List<double[]> pts = new ArrayList<double[]>();
         for (SunSpin.Sighting s : k.seen) {
-            if (!s.usable || s.young || (!leader && s.clipped) || (leader && Double.isNaN(s.leadLon))) continue;
+            if (!s.usable || s.young || s.cut || (!leader && s.clipped) || (leader && Double.isNaN(s.leadLon))) continue;
             double t = (s.ms - T0) / DAY;
             double L = leader ? spot(G, 0, t, su)[1] : middle(G, t, su)[1];
             double g = 0.25 / Math.max(0.2, s.mu), w = 1 / (0.49 + g * g);
