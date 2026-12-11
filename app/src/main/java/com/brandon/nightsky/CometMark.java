@@ -36,8 +36,8 @@ final class CometMark {
             if (v.project(t, p)) {
                 float dx = (float) p[0] - x, dy = (float) p[1] - y, l = (float) Math.hypot(dx, dy);
                 if (l > 0.5f) {
-                    // a tail too short to see (zoomed out) is drawn at least 18 dp long
-                    float k = Math.max(l, 18 * dp) / l;
+                    // a tail too short to see (zoomed out) is drawn at least 28 dp long
+                    float k = Math.max(l, 28 * dp) / l;
                     float tx = x + dx * k, ty = y + dy * k, nx = -dy / l, ny = dx / l, w = 0.3f * l * k;
                     fan.reset();
                     fan.moveTo(x + nx * r * 0.9f, y + ny * r * 0.9f);
@@ -45,7 +45,8 @@ final class CometMark {
                     fan.quadTo(tx + dx / l * w * 0.4f, ty + dy / l * w * 0.4f, tx - nx * w, ty - ny * w);
                     fan.lineTo(x - nx * r * 0.9f, y - ny * r * 0.9f);
                     fan.close();
-                    tail.setShader(new LinearGradient(x, y, tx, ty, (alpha * 3 / 5) << 24 | rgb, rgb, Shader.TileMode.CLAMP));
+                    // bright by the head, fading along it (but not to nothing: the whole tail shows)
+                    tail.setShader(new LinearGradient(x, y, tx, ty, (alpha * 4 / 5) << 24 | rgb, (alpha / 6) << 24 | rgb, Shader.TileMode.CLAMP));
                     c.drawPath(fan, tail);
                 }
             }
