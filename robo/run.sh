@@ -40,6 +40,10 @@
 #                                    banners; swipe: a Geminid swiped mid-tour too (slow: each red frame long after the touch)
 #   robo/run.sh Family               Family Hunt (3.10): the hunters on the Hunt tab, the Sky tab's whose-turn chip and "Both
 #                                    saw it?", This week, the goal met, the week turning, Sky Team, the 3.9 album kept
+#   robo/run.sh DemonStar            the Demon Star (3.11) over sim/VariableTest's nights: nothing yet, Algol's eclipse through the
+#                                    plan's two sessions (the curve, the night's line against its fit and the truth, the photos,
+#                                    Next), Betelgeuse's diary and its table shared, the Blaze Star quiet and erupting, the cards,
+#                                    the result's card, the sessions page, "Plan Algol's eclipse" on 19 December's evening
 #   robo/run.sh Foil                 Rare Sky foils and rarity gems (3.11): a plain Geminid evening, their peak's rainbow ring
 #                                    and foil banner and sound, "Both saw it" on a foil, Algol's foil and the badges, the Hunt
 #                                    tab's gems, edges, "✦" counts and a foil card's tilting rainbow
