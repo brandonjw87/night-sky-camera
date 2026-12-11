@@ -451,15 +451,16 @@ public final class SkyHuntActivity extends Activity {
         return Math.min(FACE_MAX, (getResources().getDisplayMetrics().widthPixels - dp(44)) / PER_ROW);
     }
 
-    /** Which silhouette a card still out there shows: its set's (one for the whole set), or a Moon phase's own. */
+    /** Which silhouette a card still out there shows: its set's in its rarity (one for each), or a Moon phase's own. */
     static String silhouetteKey(SkyHunt.Card c) {
-        return c.set == SkyHunt.Set.PHASES ? "sil:" + c.id : "set:" + c.set.name();
+        // (3.11 robot fix) a silhouette wears its card's rarity gem and edge: one per set drew every card still out there in the first one's rarity
+        return c.set == SkyHunt.Set.PHASES ? "sil:" + c.id : "set:" + c.set.name() + ":" + Foils.tier(c).name();
     }
 
     /**
-     * On the worker: every caught card's face (its snapshot read from its file) and the silhouettes (one for each set,
-     * each Moon phase its own), so a long collection doesn't hold up the page. Short of memory, the rest are drawn as
-     * the page is made.
+     * On the worker: every caught card's face (its snapshot read from its file) and the silhouettes (one for each set
+     * and rarity, each Moon phase its own), so a long collection doesn't hold up the page. Short of memory, the rest
+     * are drawn as the page is made.
      */
     static Map<String, Bitmap> faces(Context ctx, SkyHunt.Deck d, SkyHunt h, int face, boolean south) {
         Map<String, Bitmap> fs = new HashMap<String, Bitmap>();
