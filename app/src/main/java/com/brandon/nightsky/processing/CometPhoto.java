@@ -91,21 +91,12 @@ public final class CometPhoto {
      */
     public static Result look(RgbImage img, SkySolver.Solution sol, double jdUtc, StarList stars) {
         if (img == null || sol == null || Double.isNaN(jdUtc)) return null;
-        double sx = sol.model != null && sol.model.width > 0 ? (double) img.width / sol.model.width : 1;
-        double sy = sol.model != null && sol.model.height > 0 ? (double) img.height / sol.model.height : 1;
         Result best = null;
         for (Comets.Comet c : Comets.all()) {
             Comets.Seen s = Comets.seen(c, Astro.jdTt(jdUtc));
             if (s.mag > 9 || (best != null && s.mag >= best.mag)) continue;
-            double[] p = sol.pixel(s.dir);
-            if (p == null) continue;
-            double px = p[0] * sx, py = p[1] * sy;
-            if (px < 0 || py < 0 || px >= img.width || py >= img.height) continue;
-            // the scale here: a point 0.2 degrees away
-            double[] q = sol.pixel(nudge(s.dir, WITHIN_DEG * Astro.DEG));
-            if (q == null) continue;
-            double pxPerDeg = Math.hypot(q[0] * sx - px, q[1] * sy - py) / WITHIN_DEG;
-            Result r = measureAt(img, px, py, pxPerDeg, scaled(stars, sx, sy));
+            Result r = lookAt(img, sol, s.dir, stars);
+            if (r == null) continue;
             r.comet = c.name;
             r.id = c.id;
             r.mag = s.mag;
@@ -113,6 +104,26 @@ public final class CometPhoto {
             best = r;
         }
         return best;
+    }
+
+    /** The measurement where a J2000 direction falls in the photo; null when it's not in it. */
+    public static Result lookAt(RgbImage img, SkySolver.Solution sol, double[] dir, StarList stars) {
+        double sx = sol.model != null && sol.model.width > 0 ? (double) img.width / sol.model.width : 1;
+        double sy = sol.model != null && sol.model.height > 0 ? (double) img.height / sol.model.height : 1;
+        double[] p = sol.pixel(dir);
+        if (p == null) return null;
+        double px = p[0] * sx, py = p[1] * sy;
+        if (px < 0 || py < 0 || px >= img.width || py >= img.height) return null;
+        // the scale here: a point 0.2 degrees away
+        double[] q = sol.pixel(nudge(dir, WITHIN_DEG * Astro.DEG));
+        if (q == null) return null;
+        double pxPerDeg = Math.hypot(q[0] * sx - px, q[1] * sy - py) / WITHIN_DEG;
+        return measureAt(img, px, py, pxPerDeg, scaled(stars, sx, sy));
+    }
+
+    /** A direction moved {@code deg} degrees away (for tests and the like). */
+    public static double[] nudgeFor(double[] d, double deg) {
+        return nudge(d, deg * Astro.DEG);
     }
 
     /** A direction moved {@code rad} away, square to it. */

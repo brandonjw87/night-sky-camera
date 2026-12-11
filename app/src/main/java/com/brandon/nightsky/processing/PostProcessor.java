@@ -2130,13 +2130,16 @@ public final class PostProcessor {
         SkySolver.Solution s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model,
                 sky.catalog, pr);
         if (s == null && aimAxis != null) {
-            // 3.12 Comet: not where it was aimed: the whole sky searched
-            s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, null);
+            // 3.12 Comet: not where it was aimed: round the zenith (lying face up after all), then the whole sky
+            pr.axis = null;
+            pr.maxTilt = 20 * Astro.DEG;
+            if (pr.located()) s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, pr);
+            if (s == null) s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, null);
         }
         long ms = System.currentTimeMillis() - t0;
         if (s == null) {
             decide(out, String.format(Locale.US, "sky: couldn't match the stars to the catalogue (%d stars, %s), so the "
-                    + "photo isn't labelled", refDetections.count, aimAxis != null ? "searched around where it was aimed, then everywhere"
+                    + "photo isn't labelled", refDetections.count, aimAxis != null ? "searched around where it was aimed, the zenith, then everywhere"
                     : pr.located() ? "searched around the zenith" : "no place or time"));
             return;
         }
