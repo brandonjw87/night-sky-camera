@@ -360,7 +360,6 @@ public class Daylight {
         // the sky the 5x sees (sim/DayStackTest), and round its middle a plain sky of the same blue
         sky = new DayStackTest.Sky5x(17, DayGuide.NE_REF, CW, CH);
         plainRound();
-        ((View) a.texture.getParent()).setBackground(new BitmapDrawable(a.getResources(), preview()));
 
         // ---- pointed 25° left of Jupiter: the arrow
         double[] jupEnu = s0.enu;
@@ -381,7 +380,7 @@ public class Daylight {
         check("the yellow arrow at the picture's edge, pointing Jupiter's way (to 12°)", arrowAt != null && Math.abs(norm180(got - want)) < 12
                         && Math.hypot(arrowAt[0] - a.guide.getWidth() / 2.0, arrowAt[1] - a.guide.getHeight() / 2.0) > a.guide.getWidth() * 0.3,
                 String.format(Locale.US, "drawn %.0f°, Jupiter %.0f° (screen angles)", got, want));
-        Window.screenOf(a, "2_jupiter_arrow");
+        shot(a, "2_jupiter_arrow", true);
 
         // ---- turned to the dashed circle (a little off its middle: a hand's aim)
         final double[] aim = Window.hold(jAz + (COMPASS - SUN_FIX) + 0.12, jAlt - 0.08, 3);
@@ -486,7 +485,7 @@ public class Daylight {
                     && ((View) Moon.field(a, "closeUp")).getVisibility() == View.VISIBLE) {
                 shot[0] = true;
                 say("  stacking: " + a.status.getText() + " · " + a.details.getText());
-                Window.screenOf(a, "3_jupiter_stacking");
+                shot(a, "3_jupiter_stacking", true);
             }
             if (n % 30 == 29) log(a, "in the hand");
         }
@@ -559,8 +558,8 @@ public class Daylight {
         File snapF = Hunt.snapFile(app, Hunt.snapName("day:jupiter"));
         Bitmap sb = snapF.exists() ? BitmapFactory.decodeFile(snapF.getPath()) : null;
         check("the card's snapshot kept, " + Hunt.SNAP + " px wide", sb != null && sb.getWidth() == Hunt.SNAP, snapF.getName());
-        Window.screenOf(a, "4_jupiter_found");
-        Day.whole(a, "4_jupiter_found_whole");
+        shot(a, "4_jupiter_found", true);
+        wholeShot(a, "4_jupiter_found_whole");
 
         // ---- Snap: a JPEG in Pictures/NightSky, its words, no place in it
         int rows0 = FakeMediaStore.rows.size(), toasts0 = Field.toasts().size();
@@ -584,6 +583,22 @@ public class Daylight {
                 float m = side / 12f;
                 double[] in = patchContrast(pic, (int) (pic.getWidth() - side - m), (int) m, side);
                 check("the picture's close-up (top right): the point bright in its middle", in[0] > in[1] + 60, String.format(Locale.US, "middle %.0f, round it %.0f", in[0], in[1]));
+                // the caption along its foot (what, when, how far from the Sun, how bright, the frames): white words, the
+                // picture under them black on the robot phone; all of them inside the picture
+                int pw = pic.getWidth(), ph = pic.getHeight(), baseY = Math.round(ph - pw / 30f), left = pw, right = -1;
+                int[] row = new int[pw];
+                for (int y = Math.max(0, Math.round(baseY - pw / 34f * 1.2f)); y < Math.min(ph, Math.round(baseY + pw / 34f * 0.4f)); y++) {
+                    pic.getPixels(row, 0, pw, 0, y, pw, 1);
+                    for (int x = 0; x < pw; x++) {
+                        int col = row[x];
+                        if (((col >> 16) & 255) > 170 && ((col >> 8) & 255) > 170 && (col & 255) > 170) {
+                            left = Math.min(left, x);
+                            right = Math.max(right, x);
+                        }
+                    }
+                }
+                check("its caption whole: the words end inside the picture's right edge", right > pw / 4 && right < pw - pw / 80,
+                        String.format(Locale.US, "white words from x %d to %d of %d", left, right, pw));
                 Moon.save(pic, "5_jupiter_snapped");
             }
         } else {
@@ -613,7 +628,7 @@ public class Daylight {
                 a.status.getText().toString());
         Bitmap gs = guide(a);
         check("the picture red, \"Too near the Sun!\"", redShare(gs) > 0.8, String.format(Locale.US, "%.0f%% red", 100 * redShare(gs)));
-        Window.screenOf(a, "6_jupiter_sun_near");
+        shot(a, "6_jupiter_sun_near", false);
         double[] at23 = Window.hold(sun[1] + 23.5, sun[0] + 2, 0);
         double sep23 = Math.toDegrees(Math.acos(dot(axis(at23), enu(sun[1], sun[0]))));
         holdAt(at23, 3);
@@ -786,37 +801,118 @@ public class Daylight {
         }
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // the screenshots as the phone shows them
+
     /**
-     * The 5x's live picture as the phone shows it behind the screen's arrow and circle (on the robot phone the picture's
-     * surface draws nothing): sim/DayStackTest's sky, its sensor colours, 4 x 4 pixels a dot, upright.
+     * A screenshot as the phone shows its screen: in the picture's box the 5x's live picture (on the robot phone the
+     * picture's surface draws a hole), the screen over it. {@code live} false: the camera off, black under the screen.
      */
-    Bitmap preview() {
-        sky.next();
-        short[] f = sky.frame;
-        int pw = CW / 4, ph = CH / 4;
-        Bitmap b = Bitmap.createBitmap(ph, pw, Bitmap.Config.ARGB_8888);
-        double norm = 0.75 / sky.level, r2c = sky.cx * sky.cx + sky.cy * sky.cy;
-        for (int by = 0; by < ph; by++) {
-            for (int bx = 0; bx < pw; bx++) {
-                double[] s = new double[3];
-                int[] n = new int[3];
-                for (int y = by * 4; y < by * 4 + 4; y++) {
-                    for (int x = bx * 4; x < bx * 4 + 4; x++) {
+    void shot(DayTargetActivity a, String name, boolean live) throws Exception {
+        Window.screenOf(a, null);
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        View v = a.findViewById(android.R.id.content);
+        Bitmap screen = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888);
+        screen.eraseColor(0xFF000000);
+        v.draw(new Canvas(screen));
+        Moon.save(under(screen, a, v, live), name);
+    }
+
+    /** The whole scrolling screen in one tall picture (as Day.whole draws it), the live picture in its box. */
+    void wholeShot(DayTargetActivity a, String name) throws Exception {
+        android.widget.ScrollView sv = Moon.findScroll(a.findViewById(android.R.id.content));
+        if (sv == null) return;
+        View child = sv.getChildAt(0);
+        int w = a.getResources().getDisplayMetrics().widthPixels;
+        child.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = Math.max(1, Math.min(12000, child.getMeasuredHeight()));
+        child.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFFFFF6E8);
+        child.draw(new Canvas(b));
+        Moon.save(under(b, a, child, true), name);
+        Day.layout(a);
+    }
+
+    /** {@code screen} (drawn from {@code root}) over the live picture in the picture's box. */
+    Bitmap under(Bitmap screen, DayTargetActivity a, View root, boolean live) {
+        View box = (View) a.texture.getParent();
+        int x = 0, y = 0;
+        for (View p = box; p != root; ) {
+            View q = (View) p.getParent();
+            x += p.getLeft() - q.getScrollX();
+            y += p.getTop() - q.getScrollY();
+            p = q;
+        }
+        Bitmap out = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
+        out.eraseColor(0xFF000000);
+        Canvas c = new Canvas(out);
+        if (live) c.drawBitmap(livePicture(a, box.getWidth(), box.getHeight()), x, y, null);
+        c.drawBitmap(screen, 0, 0, null);
+        return out;
+    }
+
+    /**
+     * The 5x's live picture in a box {@code bw} x {@code bh} as the screen shows it (the frame's long side its height,
+     * as the screen's arrow and circle take it): in the stack's crop sim/DayStackTest's latest frame, round it the same
+     * sky (its gradient and grain) that the robot made up for the camera to meter on; the lens's shading and the hot
+     * pixels taken out as a phone's camera does; 4 x 4 pixels a dot, the sensor's own colours.
+     */
+    Bitmap livePicture(DayTargetActivity a, int bw, int bh) {
+        double fs = (bh / 2.0) / Math.tan(Math.toRadians(a.fovLong() / 2));
+        // the screen's plane to the sensor's, both square to the lens: straight lines, from three points
+        double[] o = toCrop(fs, bw, bh, 0, 0), ox = toCrop(fs, bw, bh, 1, 0), oy = toCrop(fs, bw, bh, 0, 1);
+        double ax = ox[0] - o[0], ay = ox[1] - o[1], bx = oy[0] - o[0], by = oy[1] - o[1];
+        double cs = Math.cos(sky.th), sn = Math.sin(sky.th);
+        double ex = Math.cos(sky.gradDir) * cs - Math.sin(sky.gradDir) * sn, ey = Math.cos(sky.gradDir) * sn + Math.sin(sky.gradDir) * cs;
+        double gk = sky.grad / (CW / 2.0), r2c = sky.cx * sky.cx + sky.cy * sky.cy, norm = 0.62 / sky.level;
+        double grain = Math.sqrt(sky.level / sky.gain + sky.read * sky.read);
+        java.util.Map<Integer, Integer> hot = new java.util.HashMap<Integer, Integer>();
+        for (int[] hp : sky.hot) hot.put(hp[1] * CW + hp[0], hp[2]);
+        Random r = new Random(5);
+        int[] px = new int[bw * bh];
+        double[] s = new double[3];
+        int[] n = new int[3];
+        for (int sy = 0; sy < bh; sy++) {
+            for (int sx = 0; sx < bw; sx++) {
+                double fx = o[0] + (sx + 0.5) * ax + (sy + 0.5) * bx, fy = o[1] + (sx + 0.5) * ay + (sy + 0.5) * by;
+                int x0 = ((int) Math.floor(fx) - 2) & ~1, y0 = ((int) Math.floor(fy) - 2) & ~1;
+                s[0] = s[1] = s[2] = 0;
+                n[0] = n[1] = n[2] = 0;
+                for (int y = y0; y < y0 + 4; y++) {
+                    for (int x = x0; x < x0 + 4; x++) {
                         int ch = ((x & 1) == 0 && (y & 1) == 0) ? 0 : ((x & 1) == 1 && (y & 1) == 1) ? 2 : 1;
-                        s[ch] += f[y * CW + x] - 64;
+                        double v;
+                        if (x >= 0 && x < CW && y >= 0 && y < CH) {
+                            int at = y * CW + x;
+                            Integer hp = hot.get(at);
+                            double r2 = (x - sky.cx) * (x - sky.cx) + (y - sky.cy) * (y - sky.cy);
+                            v = (sky.frame[at] - (hp == null ? 0 : hp) - 64) / (1 - 0.35 * r2 / r2c);
+                        } else {
+                            double f = ch == 0 ? 0.55 : ch == 2 ? 1.25 : 1;
+                            v = f * sky.level * (1 + gk * ((x - sky.cx - sky.tx) * ex + (y - sky.cy - sky.ty) * ey)) + grain * r.nextGaussian();
+                        }
+                        s[ch] += v;
                         n[ch]++;
                     }
                 }
-                double cx = bx * 4 + 1.5 - sky.cx, cy = by * 4 + 1.5 - sky.cy;
-                double shade = 1 / (1 - 0.7 * 0.35 * (cx * cx + cy * cy) / r2c);
-                int rr = Math.min(255, (int) Math.round(255 * Math.pow(Math.max(0, s[0] / n[0] * norm * shade), 0.9)));
-                int gg = Math.min(255, (int) Math.round(255 * Math.pow(Math.max(0, s[1] / n[1] * norm * shade), 0.9)));
-                int bb = Math.min(255, (int) Math.round(255 * Math.pow(Math.max(0, s[2] / n[2] * norm * shade), 0.9)));
-                // the sensor's rows run down the phone: turned a quarter clockwise to stand upright
-                b.setPixel(ph - 1 - by, bx, 0xFF000000 | (rr << 16) | (gg << 8) | bb);
+                px[sy * bw + sx] = 0xFF000000 | (to255(s[0] / n[0] * norm) << 16) | (to255(s[1] / n[1] * norm) << 8) | to255(s[2] / n[2] * norm);
             }
         }
+        Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        b.setPixels(px, 0, bw, 0, 0, bw, bh);
         return b;
+    }
+
+    static int to255(double v) {
+        return (int) Math.min(255, Math.round(255 * Math.pow(Math.max(0, v), 0.9)));
+    }
+
+    /** A point of the picture's box on the screen (px from its top left) to the stack's crop (RAW px), by the phone's own axes. */
+    static double[] toCrop(double fs, int bw, int bh, double sx, double sy) {
+        double[] d = {sx - bw / 2.0, -(sy - bh / 2.0), -fs};
+        double l = Math.sqrt(dot(d, d));
+        return pixel(Rot.identity(), new double[]{d[0] / l, d[1] / l, d[2] / l});
     }
 
     // ------------------------------------------------------------------------------------------------
