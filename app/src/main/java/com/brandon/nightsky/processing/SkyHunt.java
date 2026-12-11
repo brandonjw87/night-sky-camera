@@ -44,7 +44,9 @@ public final class SkyHunt {
         // planets and stars by day (3.11)
         DAYSTARS("Planets and stars by day"),
         // the Demon Star (3.11)
-        VARIABLES("Variable stars");
+        VARIABLES("Variable stars"),
+        // 3.12 Comet: found in the Sky Window while one's here, and photographed with the Comet preset
+        COMETS("Comets");
 
         public final String title;
 
@@ -195,6 +197,8 @@ public final class SkyHunt {
                 return null;
             case PLANE:
                 return it.cards != null && it.cards.length > 0 ? it.cards[0] : null;
+            case COMET:
+                return Comets.cardIdOf(it.name); // 3.12 Comet
             default:
                 return null;
         }
@@ -362,6 +366,7 @@ public final class SkyHunt {
             c.about = vc[2];
             d.add(c);
         }
+        Comets.addCards(d); // 3.12 Comet: each comet the app knows, seen and photographed
         return d;
     }
 

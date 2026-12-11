@@ -141,6 +141,33 @@ public final class Comets {
     }
 
     // ------------------------------------------------------------------------------------------------
+    // Sky Hunt cards
+
+    /** Points: found in the Sky Window (a few weeks every few years), and photographed (a fuzzy blob where it should be). */
+    public static final int SEEN_POINTS = 100, PHOTO_POINTS = 200;
+
+    /** The Sky Hunt card a comet in the window is caught as ("comet:encke"), or null. */
+    public static String cardIdOf(String name) {
+        Comet c = find(name);
+        return c == null ? null : c.cardId();
+    }
+
+    /** Each comet's two cards: seen (aimed at in the Sky Window) and photographed (measured in a Comet preset session). */
+    static void addCards(SkyHunt.Deck d) {
+        for (Comet c : installed) {
+            String until = c.gone.isEmpty() ? "" : " (until " + dayWords(c.gone) + " " + c.gone.substring(0, 4) + ")";
+            SkyHunt.Card seen = new SkyHunt.Card(c.cardId(), c.name, SkyHunt.Set.COMETS, SEEN_POINTS);
+            seen.about = "a comet, found in the Sky Window while it's here" + until;
+            seen.find = c.name;
+            d.add(seen);
+            SkyHunt.Card photo = new SkyHunt.Card(c.photoCardId(), c.name + ", photographed", SkyHunt.Set.COMETS, PHOTO_POINTS);
+            photo.about = "your own photo of it: its fuzzy head found where it should be, with the Comet preset";
+            photo.find = c.name;
+            d.add(photo);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // the orbit
 
     /** Kepler's equation for an ellipse, E - e sin E = M, by Newton's method (from E = π for a long ellipse) to 1e-12. */

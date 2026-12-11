@@ -81,6 +81,7 @@ public final class HuntTest {
             // (3.11) the plane transits': caught by the Plane Transit Hunter and the Moonshot
             if (c.set == SkyHunt.Set.TRANSITS) continue;
             if (c.set == SkyHunt.Set.VARIABLES) continue; // the Demon Star (3.11): measured in a session's frames
+            if (c.set == SkyHunt.Set.COMETS) continue; // 3.12 Comet: drawn only for the weeks one's here
             boolean found = false;
             for (SkyWindow.Item it : s.items) found |= c.id.equals(SkyHunt.idOf(it));
             if (!found) {

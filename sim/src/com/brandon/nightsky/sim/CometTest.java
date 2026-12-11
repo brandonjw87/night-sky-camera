@@ -5,6 +5,7 @@ import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.Comets;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.Rot;
+import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 
 import java.io.File;
@@ -209,6 +210,14 @@ public final class CometTest {
         double[] aa = Comets.altAz(Comets.find("encke"), t, LAT, LON);
         check("placed where Comets puts it", Math.abs(it.altDeg - aa[0]) < 0.01 && Math.abs(it.azDeg - aa[1]) < 0.01,
                 String.format(Locale.US, "%.2f/%.2f", it.altDeg, it.azDeg));
+        // Sky Hunt: two cards, the seen one caught by aiming at it
+        SkyHunt.Deck d = SkyHunt.deck(sky, stars);
+        List<SkyHunt.Card> cs = d.of(SkyHunt.Set.COMETS);
+        check("Sky Hunt: Comet Encke seen (100) and photographed (200)", cs.size() == 2 && d.get("comet:encke") != null
+                && d.get("comet:encke").points == 100 && d.get("comet:encke:photo") != null && d.get("comet:encke:photo").points == 200, cs.size() + " cards");
+        SkyHunt.Aim aim = new SkyHunt().aim(d, sky, null, it.enu, it.dir);
+        check("aimed at it in the window: caught as Comet Encke", aim != null && aim.card.id.equals("comet:encke") && aim.fresh,
+                aim == null ? "nothing" : aim.card.id);
         SkyWindow.Sky gone = SkyWindow.sky(cat, utc(2, 5, 23, 20), LAT, LON, true);
         check("5 Feb: not drawn, not in Find", gone.find("Comet Encke") == null, "");
         SkyWindow.Sky early = SkyWindow.sky(cat, utc(1, 9, 23, 0), LAT, LON, true);

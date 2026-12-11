@@ -40,7 +40,8 @@ public final class DayHuntTest {
     static final Set<SkyHunt.Set> WINDOW = EnumSet.of(SkyHunt.Set.SOLAR, SkyHunt.Set.PHASES, SkyHunt.Set.STARS, SkyHunt.Set.CONSTELLATIONS,
             SkyHunt.Set.TOURS, SkyHunt.Set.DEEP, SkyHunt.Set.HOLES, SkyHunt.Set.HIDDEN, SkyHunt.Set.CRAFT, SkyHunt.Set.SATS, SkyHunt.Set.SHOWERS,
             SkyHunt.Set.METEORS,
-            SkyHunt.Set.VARIABLES); // the Demon Star (3.11): measured in a night session's frames, so the night side's
+            SkyHunt.Set.VARIABLES, // the Demon Star (3.11): measured in a night session's frames, so the night side's
+            SkyHunt.Set.COMETS); // 3.12 Comet: found in the Sky Window, photographed at night
 
     static void check(String what, boolean ok, String detail) {
         System.out.println("  " + (ok ? "PASS" : "FAIL") + ": " + what + (detail.isEmpty() ? "" : " (" + detail + ")"));
