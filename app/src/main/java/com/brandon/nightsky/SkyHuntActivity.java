@@ -22,6 +22,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.DayHunt;
@@ -70,6 +72,8 @@ public final class SkyHuntActivity extends Activity {
     LinearLayout col;
     /** A caught card's story, over the page. */
     FrameLayout detail;
+    /** (3.11 robot fix) Back while something's over the page: it closes. */
+    private OnBackInvokedCallback detailBack;
     /** For the robots: each card's cell and its words, by id; the missions' rows. */
     final Map<String, LinearLayout> cells = new HashMap<String, LinearLayout>();
     final Map<String, TextView> cellWords = new HashMap<String, TextView>();
@@ -640,11 +644,32 @@ public final class SkyHuntActivity extends Activity {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         detail.addView(box, lp);
         root.addView(detail, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        backCloses(true); // (3.11 robot fix)
     }
 
     void closeDetail() {
         if (detail != null) root.removeView(detail);
         detail = null;
+        backCloses(false); // (3.11 robot fix)
+    }
+
+    /**
+     * (3.11 robot fix) Back closes what's over the page (a caught card's story, a panel): from Android 13 on the callbacks
+     * take Back and onBackPressed isn't called, so Back went past it and left the Hunt tab.
+     */
+    void backCloses(boolean on) {
+        if (on && detailBack == null) {
+            detailBack = new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    closeDetail();
+                }
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, detailBack);
+        } else if (!on && detailBack != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(detailBack);
+            detailBack = null;
+        }
     }
 
     @Override
