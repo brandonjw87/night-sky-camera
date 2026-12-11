@@ -14,6 +14,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.brandon.nightsky.processing.Comets;
+import com.brandon.nightsky.processing.Preset;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SkyWindow;
 
@@ -159,6 +160,17 @@ public class Comet {
         int lit = tail(shot1, p, it);
         check("its tail drawn up the screen, away from the Sun (set below the comet, in the west-south-west)", lit >= 40 && tailUp, lit + " tail pixels");
 
+        // off the middle, so nothing's over it: its name beside it; then red at night
+        hold(it.azDeg + 6, it.altDeg + 4);
+        screen("1b_comet_named");
+        a.bRed.performClick();
+        hand.idle(100);
+        hold(it.azDeg + 6, it.altDeg + 4);
+        screen("1c_comet_in_red");
+        a.bRed.performClick();
+        hand.idle(100);
+        hold(it.azDeg, it.altDeg);
+
         // Find
         a.bFind.performClick();
         hand.idle(150);
@@ -199,6 +211,15 @@ public class Comet {
             }
         }, 10_000);
         hand.screen("4_its_card");
+        // its button: the Photos tab, the Comet preset chosen
+        Prefs prefs = new Prefs(app);
+        check("  (the Backyard preset in place before)", !Preset.COMET.equals(prefs.preset()), prefs.preset());
+        a.cardShoot.performClick();
+        Intent ph = Shadows.shadowOf(a).getNextStartedActivity();
+        String phc = ph == null || ph.getComponent() == null ? "" : ph.getComponent().getClassName();
+        check("the card's button: the Photos tab, with the Comet preset chosen", phc.equals(Tabs.screen(Tabs.PHOTOS).getName())
+                && Preset.COMET.equals(prefs.preset()), phc + ", preset " + prefs.preset());
+        Presets.pick(prefs, Presets.find(prefs, Preset.BACKYARD), false);
         close();
 
         // the Tonight card
@@ -213,6 +234,15 @@ public class Comet {
                 "Comet Encke tonight: 14° up in the west-south-west at 6:14 PM, about magnitude 5.") && tonight.contains(": binoculars.")
                 && tonight.contains("Gone by 1 February.") && !tonight.contains("Moon"), tonight);
         DemonStar.shot(main, Math.max(0, DemonStar.top(main, "Comet Encke tonight: ") - DemonStar.dp(main, 360)), "5_tonight");
+        android.widget.Button use = Moon.button((android.view.ViewGroup) DemonStar.content(main), CometShot.USE);
+        check("the Tonight card: \"Use the Comet preset\"", use != null && use.isShown(), "");
+        if (use != null) {
+            use.performClick();
+            DemonStar.waitIdle(300);
+            check("  tapped: the Comet preset chosen, the button gone", Preset.COMET.equals(new Prefs(app).preset())
+                    && Moon.button((android.view.ViewGroup) DemonStar.content(main), CometShot.USE) == null, new Prefs(app).preset());
+            Presets.pick(new Prefs(app), Presets.find(new Prefs(app), Preset.BACKYARD), false);
+        }
         if (tl != null) {
             tl.performClick();
             Intent next = Shadows.shadowOf(main).getNextStartedActivity();
