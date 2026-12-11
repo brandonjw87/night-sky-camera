@@ -124,8 +124,14 @@ final class MoonCamera {
     static final int SUN_SEARCH_FRAMES = 6;
     /** A Sun this much burnt white above the shortest exposure may have lost its filter: straight back to the shortest. */
     static final double SUN_BURNT = 0.5;
-    /** Venus by day: the sky's level the exposure looks for before Venus is found (share of the range), and its band. */
-    static final double VENUS_SKY = 0.22, VENUS_SKY_LO = 0.08, VENUS_SKY_HI = 0.5;
+    /**
+     * Venus by day: the sky's level the exposure looks for before Venus is found (share of the range), and its band.
+     * (3.11: was 0.22 in 0.08 to 0.5, which left the first exposure's sky at about an eighth of the range, where a dot
+     * a few pixels' worth of sky bright stands only 6 to 8 times the noise over its patch, and one landing between the
+     * green pixels was never found: 4% of looks found it there against 85% at two-fifths, the Day robot's sky drawn
+     * the same way; the sky's brightest corner is then about half the range, Venus's peak on it under two-thirds.)
+     */
+    static final double VENUS_SKY = 0.4, VENUS_SKY_LO = 0.28, VENUS_SKY_HI = 0.6;
 
     /** What the camera sees now. */
     static final class Live {
@@ -928,7 +934,7 @@ final class MoonCamera {
             dayFrame(raw, rowStride, w, h, tNs, res0, now);
             return;
         }
-        // Venus by day (3.7): until it is found, the exposure puts the sky at a fifth of the range so it can show
+        // Venus by day (3.7): until it is found, the exposure puts the sky at two-fifths of the range so it can show
         if (target == VENUS && (spot == null || lost >= 5) && frameNo % 2 == 0 && shotAsAsked(res0)) {
             double sky = SunSafety.look(raw, rowStride, w, h, spec)[0];
             if (sky > VENUS_SKY_HI || sky < VENUS_SKY_LO) {
