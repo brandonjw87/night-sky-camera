@@ -2185,6 +2185,7 @@ public final class MainActivity extends Activity {
                 });
                 c.addView(mp, gap(8));
             }
+            cometSection(c, place, now); // 3.12 Comet
             planetsSection(c, t);
             stationSection(c);
             if (ahead != null) showerSection(c, ahead);
@@ -2231,6 +2232,36 @@ public final class MainActivity extends Activity {
     private double siteSky(Locator.Place place) {
         Site site = place != null ? Sites.at(Sites.load(prefs), place) : null;
         return site != null ? site.skyMedian() : Double.NaN;
+    }
+
+    /** 3.12 Comet: a comet worth going out for tonight, where and when, what to see it with; a tap finds it in the Sky tab. */
+    private void cometSection(LinearLayout c, Locator.Place place, long now) {
+        for (final com.brandon.nightsky.processing.Comets.Night n : com.brandon.nightsky.processing.Comets.tonight(now, place.latDeg,
+                place.lonDeg, TimeZone.getDefault())) {
+            TextView cl = text(n.line + " \u203a", 14, RED_DIM, false);
+            cl.setContentDescription(n.line + " Tap to find it in the Sky tab.");
+            cl.setPadding(0, dp(2), 0, dp(2));
+            cl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(Tabs.intent(MainActivity.this, Tabs.SKY).putExtra(SkyWindowActivity.EXTRA_FIND, n.comet.name)
+                            .putExtra(SkyWindowActivity.EXTRA_FROM, "tonight"));
+                }
+            });
+            c.addView(cl, gap(3));
+            if (!n.moonHides && CometShot.offer(prefs)) {
+                Button cp = button(CometShot.USE, false);
+                cp.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        CometShot.pick(prefs);
+                        sitePicked = "";
+                        rebuildHome();
+                    }
+                });
+                c.addView(cp, gap(8));
+            }
+        }
     }
 
     /** The Tonight card's planets (3.6): where each is tonight; a tap finds it in the Sky tab. */
