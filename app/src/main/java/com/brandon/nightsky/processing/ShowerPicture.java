@@ -40,7 +40,8 @@ import java.util.TimeZone;
  * A night runs from noon to noon (the evening's date, as the sessions page counts nights); its meteors come from each
  * session's list ({@link PostProcessor#METEORS_CSV}, written by {@link MeteorLog#csv}), each once. The picture is drawn
  * as a plan (where everything goes, {@link #plan}), the sky with its stars ({@link #sky}) and the lines and words over it
- * ({@link #paint}, through a {@link Painter}: the app's Canvas, the tests' AWT); {@link #replay} makes the night's
+ * ({@link #paint}, through a {@link Painter}: the app's Canvas, the tests' AWT) on a {@link SkyChart} (shared with the Mars
+ * loop since 3.12); {@link #replay} makes the night's
  * meteors appear one by one, in the order they flew, as an animated GIF.
  */
 public final class ShowerPicture {
@@ -73,7 +74,6 @@ public final class ShowerPicture {
     public static final double MATCH_DEG = 5;
     /** The colours: the shower's meteors, the others, the words. */
     public static final int GOLD = 0xFFFFD54F, GREY = 0xFFB0BEC5, WHITE = 0xFFFFFFFF, DIM = 0xFF90A4AE;
-    static final int SKY_TOP = 0xFF0B1426, SKY_BOTTOM = 0xFF03060D, BAND = 0xFF05070C;
 
     // ------------------------------------------------------------------------------------------------
     // The night's meteors
@@ -600,20 +600,12 @@ public final class ShowerPicture {
         public double sx = Double.NaN, sy = Double.NaN, tx = Double.NaN, ty = Double.NaN;
     }
 
-    /** A star named on the picture. */
-    static final class Name {
-        double x, y, r;
-        String name;
-    }
+    /** The picture: its chart (its size and projection), the lines and the words. */
+    public static final class Picture extends SkyChart {
+        Picture() {
+            reachDeg = REACH_DEG;
+        }
 
-    /** The picture: its size, its projection, the lines and the words. */
-    public static final class Picture {
-        /** Its size (px) and the sky's height (the words' band below it). */
-        public int w, h, skyH;
-        /** The projection's centre (J2000 unit vector) and its east and north. */
-        public double[] centre, east, north;
-        /** Pixels per unit of the tangent plane (the tan of the angle from the centre), and where the centre falls (px). */
-        public double scale, cx, cy;
         /** The meteors as drawn, in the order they flew, and how many lay wholly beyond the picture's reach. */
         public final List<Line> lines = new ArrayList<Line>();
         public int offPicture;
@@ -631,20 +623,7 @@ public final class ShowerPicture {
         public String huntCard;
         /** Where the lines are traced back to (px; NaN: no tracing), and the measured radiant on the picture (NaN: none). */
         public double traceX = Double.NaN, traceY = Double.NaN, fitX = Double.NaN, fitY = Double.NaN;
-        final List<Name> names = new ArrayList<Name>();
         TimeZone zone;
-
-        /** Where a J2000 direction falls on the picture (px), or null beyond its reach. */
-        public double[] at(double[] v) {
-            double z = dot(v, centre);
-            if (z < Math.cos(REACH_DEG * DEG) - 1e-12) return null;
-            return new double[]{cx - scale * dot(v, east) / z, cy - scale * dot(v, north) / z};
-        }
-
-        /** Whether a point is on the sky part of the picture. */
-        boolean onSky(double x, double y, double margin) {
-            return x >= -margin && y >= -margin && x <= w + margin && y <= skyH + margin;
-        }
     }
 
     /**
@@ -699,10 +678,7 @@ public final class ShowerPicture {
             }
             if (!normalize(c)) c = new double[]{0, 0, 1};
         }
-        p.centre = c;
-        double ra = Math.atan2(c[1], c[0]), dec = Math.asin(Math.max(-1, Math.min(1, c[2])));
-        p.east = new double[]{-Math.sin(ra), Math.cos(ra), 0};
-        p.north = new double[]{-Math.sin(dec) * Math.cos(ra), -Math.sin(dec) * Math.sin(ra), Math.cos(dec)};
+        p.aim(c);
         // the meteors on the tangent plane (X east, Y north), cut at the reach; the frame round them and the radiants
         double h0 = Math.tan(MIN_HALF_DEG * DEG);
         double[] box = {-h0, h0, -h0, h0};
@@ -715,12 +691,12 @@ public final class ShowerPicture {
                 p.offPicture++;
                 continue;
             }
-            double[] pa = plane(cutArc[0], p), pb = plane(cutArc[1], p);
+            double[] pa = p.plane(cutArc[0]), pb = p.plane(cutArc[1]);
             ends.add(new double[]{pa[0], pa[1], pb[0], pb[1], Astro.sep(cutArc[0], a) > 1e-9 || Astro.sep(cutArc[1], b) > 1e-9 ? 1 : 0});
-            grow(box, pa);
-            grow(box, pb);
+            SkyChart.grow(box, pa);
+            SkyChart.grow(box, pb);
         }
-        if (fit.clear && Astro.sep(fit.radiant, c) < REACH_DEG * DEG) grow(box, plane(fit.radiant, p));
+        if (fit.clear && Astro.sep(fit.radiant, c) < REACH_DEG * DEG) SkyChart.grow(box, p.plane(fit.radiant));
         double mx = Math.max(0.06 * (box[1] - box[0]), Math.tan(3 * DEG)), my = Math.max(0.06 * (box[3] - box[2]), Math.tan(3 * DEG));
         box[0] -= mx;
         box[1] += mx;
@@ -737,15 +713,8 @@ public final class ShowerPicture {
             box[0] -= add;
             box[1] += add;
         }
-        p.w = width;
-        p.scale = width / (box[1] - box[0]);
-        // a strip over the top for the title, with no meteor under it
-        int top = strip(width);
-        p.skyH = (int) Math.round(p.scale * (box[3] - box[2])) + top;
-        p.h = p.skyH + band(width);
-        // east on the left: the box's east edge (largest X) at x = 0, its north edge just under the title's strip
-        p.cx = p.scale * box[1];
-        p.cy = p.scale * box[3] + top;
+        // a strip over the top for the title, with no meteor under it; east on the left
+        p.frame(box, width, strip(width), band(width));
         // the lines
         Fit fi = fit;
         for (int i = 0; i < ms.size(); i++) {
@@ -777,23 +746,7 @@ public final class ShowerPicture {
             for (Line l : p.lines) if (l.pointsBack) trace(l, tp[0], tp[1]);
         }
         // the brightest named stars, and the Twins
-        if (stars != null) {
-            for (int i = 0; i < stars.n && p.names.size() < 16; i++) {
-                if (stars.name[i].isEmpty() || !(stars.vmag[i] <= 1.6 || "Castor".equals(stars.name[i]) || "Pollux".equals(stars.name[i]))) continue;
-                // once each (the catalogue has Castor's two stars)
-                boolean named = false;
-                for (Name o : p.names) named |= o.name.equals(stars.name[i]);
-                if (named) continue;
-                double[] q = p.at(stars.vec(i));
-                if (q == null || !p.onSky(q[0], q[1], -20)) continue;
-                Name nm = new Name();
-                nm.x = q[0];
-                nm.y = q[1];
-                nm.r = starRadius(stars.vmag[i], width);
-                nm.name = stars.name[i];
-                p.names.add(nm);
-            }
-        }
+        p.nameStars(stars, 1.6, 16, "Castor", "Pollux");
         words(p);
         return p;
     }
@@ -811,49 +764,9 @@ public final class ShowerPicture {
         l.ty = l.y0 + u * dy;
     }
 
-    /** The tangent plane's (X east, Y north) of a direction (in front of the centre). */
-    private static double[] plane(double[] v, Picture p) {
-        double z = dot(v, p.centre);
-        return new double[]{dot(v, p.east) / z, dot(v, p.north) / z};
-    }
-
-    private static void grow(double[] box, double[] q) {
-        box[0] = Math.min(box[0], q[0]);
-        box[1] = Math.max(box[1], q[0]);
-        box[2] = Math.min(box[2], q[1]);
-        box[3] = Math.max(box[3], q[1]);
-    }
-
-    /**
-     * The part of the great-circle arc from a to b within {@code reach} of c (its ends), or null if none of it is: along
-     * the arc the cosine of the distance from c goes as R cos(t - phi), so it's within reach for |t - phi| up to
-     * acos(cos(reach) / R).
-     */
+    /** The part of the great-circle arc from a to b within {@code reach} of c ({@link SkyChart#clip}). */
     public static double[][] clip(double[] a, double[] b, double[] c, double reach) {
-        double len = Astro.sep(a, b);
-        double ab = dot(a, b);
-        double[] u = {b[0] - ab * a[0], b[1] - ab * a[1], b[2] - ab * a[2]};
-        if (!normalize(u)) return dot(a, c) >= Math.cos(reach) ? new double[][]{a, b} : null;
-        double ac = dot(a, c), uc = dot(u, c), R = Math.hypot(ac, uc), cr = Math.cos(reach);
-        if (R < cr) return null;
-        double phi = Math.atan2(uc, ac), half = Math.acos(Math.min(1, cr / R));
-        double t0 = Math.max(0, phi - half), t1 = Math.min(len, phi + half);
-        // the window may wrap round the circle: its other turn
-        if (t0 > t1) {
-            t0 = Math.max(0, phi - half - 2 * Math.PI);
-            t1 = Math.min(len, phi + half - 2 * Math.PI);
-            if (t0 > t1) {
-                t0 = Math.max(0, phi - half + 2 * Math.PI);
-                t1 = Math.min(len, phi + half + 2 * Math.PI);
-            }
-        }
-        if (t0 > t1) return null;
-        return new double[][]{along(a, u, t0), along(a, u, t1)};
-    }
-
-    private static double[] along(double[] a, double[] u, double t) {
-        double ct = Math.cos(t), st = Math.sin(t);
-        return new double[]{a[0] * ct + u[0] * st, a[1] * ct + u[1] * st, a[2] * ct + u[2] * st};
+        return SkyChart.clip(a, b, c, reach);
     }
 
     /** The middle of the night's meteors (UTC Julian date; NaN without a time). */
@@ -995,57 +908,9 @@ public final class ShowerPicture {
     // ------------------------------------------------------------------------------------------------
     // Drawing
 
-    /** A star's size on the picture (px) from its magnitude. */
-    static double starRadius(double mag, int w) {
-        double m = Math.max(-1.5, Math.min(6.5, mag));
-        return (0.55 + 0.38 * (6.5 - m)) * w / 2000.0;
-    }
-
     /** The picture's sky (ARGB, w x h): a night-blue chart with the catalogue's stars where they are, the words' band below. */
     public static int[] sky(Picture p, BrightStars stars) {
-        int w = p.w, h = p.h, sh = p.skyH;
-        int[] out = new int[w * h];
-        for (int y = 0; y < h; y++) {
-            int c = y >= sh ? BAND : mix(SKY_TOP, SKY_BOTTOM, sh > 1 ? y / (double) (sh - 1) : 0);
-            Arrays.fill(out, y * w, (y + 1) * w, c);
-        }
-        double s = w / 2000.0;
-        if (stars != null) {
-            double far = Math.cos((REACH_DEG + 2) * DEG);
-            for (int i = 0; i < stars.n; i++) {
-                double mag = stars.vmag[i];
-                if (mag > 6.5) continue;
-                double[] v = stars.vec(i);
-                if (dot(v, p.centre) < far) continue;
-                double[] q = p.at(v);
-                if (q == null || !p.onSky(q[0], q[1], 12 * s)) continue;
-                int c = SkyWindow.starColour(stars.bv[i], stars.kelvin[i]);
-                double cr = ((c >> 16) & 255) / 255.0, cg = ((c >> 8) & 255) / 255.0, cb = (c & 255) / 255.0;
-                double rad = starRadius(mag, w), peak = Math.min(1.0, 0.42 + 0.13 * (6.5 - Math.max(-1.5, mag)));
-                splat(out, w, sh, q[0], q[1], Math.max(0.55, rad * 0.6), peak * 1.6, cr, cg, cb);
-                // a soft glow round the bright ones
-                if (mag < 2.5) splat(out, w, sh, q[0], q[1], rad * 2.2, 0.16 * (2.5 - mag + 0.5), cr, cg, cb);
-            }
-        }
-        return out;
-    }
-
-    /** A Gaussian dot of light (sigma {@code sd} px, peak {@code a}) added at (x, y) to the sky's top {@code h} rows. */
-    private static void splat(int[] px, int w, int h, double x, double y, double sd, double a, double cr, double cg, double cb) {
-        int reach = (int) Math.ceil(3 * sd + 1);
-        int x0 = Math.max(0, (int) Math.floor(x - reach)), x1 = Math.min(w - 1, (int) Math.ceil(x + reach));
-        int y0 = Math.max(0, (int) Math.floor(y - reach)), y1 = Math.min(h - 1, (int) Math.ceil(y + reach));
-        double k = -1 / (2 * sd * sd);
-        for (int yy = y0; yy <= y1; yy++) {
-            double dy = yy + 0.5 - y;
-            for (int xx = x0; xx <= x1; xx++) {
-                double dx = xx + 0.5 - x, v = 255 * a * Math.exp((dx * dx + dy * dy) * k);
-                if (v < 0.5) continue;
-                int i = yy * w + xx, c = px[i];
-                px[i] = 0xFF000000 | clamp(((c >> 16) & 255) + (int) Math.round(v * cr)) << 16
-                        | clamp(((c >> 8) & 255) + (int) Math.round(v * cg)) << 8 | clamp((c & 255) + (int) Math.round(v * cb));
-            }
-        }
+        return SkyChart.sky(p, stars);
     }
 
     /** What {@link #paint} drew: the meteors (and how many of the shower's), the lines traced back, the radiants marked. */
@@ -1065,10 +930,10 @@ public final class ShowerPicture {
         Drawn d = new Drawn();
         float s = p.w / 2000f;
         List<Figures.Figure> shown = new ArrayList<Figures.Figure>();
-        List<float[]> figs = figureLines(p, s, shown);
-        Labels words = labels(g, p, s, shown, clock != null);
-        for (float[] f : figs) g.line(f[0], f[1], f[2], f[3], 2f * s, 0x6687A9C8);
-        for (Label l : words.names) g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
+        List<float[]> figs = SkyChart.figureLines(p, s, shown, null);
+        Marks words = labels(g, p, s, shown, clock != null);
+        for (float[] f : figs) g.line(f[0], f[1], f[2], f[3], 2f * s, SkyChart.FIGURE);
+        for (SkyChart.Label l : words.names) l.draw(g);
         int n = Math.min(upTo, p.lines.size());
         boolean all = n == p.lines.size();
         // traced back: under the meteors, faint and dashed
@@ -1076,8 +941,8 @@ public final class ShowerPicture {
             for (int i = 0; i < n; i++) {
                 Line l = p.lines.get(i);
                 if (Double.isNaN(l.tx)) continue;
-                double[] e = inside(l.sx, l.sy, l.tx, l.ty, p.w, p.skyH);
-                if (e != null) dashed(g, e[0], e[1], e[2], e[3], 2.2f * s, (l.member ? GOLD : GREY) & 0x00FFFFFF | 0x80000000, 16 * s, 10 * s);
+                double[] e = SkyChart.inside(l.sx, l.sy, l.tx, l.ty, p.w, p.skyH);
+                if (e != null) SkyChart.dashed(g, e[0], e[1], e[2], e[3], 2.2f * s, (l.member ? GOLD : GREY) & 0x00FFFFFF | 0x80000000, 16 * s, 10 * s);
                 d.traced++;
             }
         }
@@ -1090,8 +955,7 @@ public final class ShowerPicture {
         // the radiant: the shower's ring, and where the lines meet (once they're all drawn)
         if (words.ring != null) {
             g.ring(words.ringX, words.ringY, RING * s, 3.5f * s, 0xE0FFD54F);
-            Label l = words.ring;
-            g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
+            words.ring.draw(g);
             d.listedMark = true;
         }
         if ((all || trace) && words.cross != null) {
@@ -1100,8 +964,7 @@ public final class ShowerPicture {
             g.line(x, y - a, x, y + a, 3f * s, WHITE);
             float rr = sigmaRing(p);
             if (rr > a * 1.2f) g.ring(x, y, rr, 1.5f * s, 0x90FFFFFF);
-            Label l = words.cross;
-            g.text(l.text, l.x, l.y, l.size, l.bold, l.argb);
+            words.cross.draw(g);
             d.fitMark = true;
         }
         // the title, the clock, and the words under the sky
@@ -1113,9 +976,9 @@ public final class ShowerPicture {
             g.text(clock, p.w - pad - g.width(clock, cs, true), pad + 52 * s, cs, true, WHITE);
         }
         float y = p.skyH + 62 * s, max = p.w - 2 * pad;
-        fit(g, p.caption, pad, y, 46 * s, true, WHITE, max);
-        fit(g, p.verdict, pad, y + 58 * s, 32 * s, false, p.fit.clear ? GOLD : 0xFFE0E0E0, max);
-        fit(g, p.legend, pad, y + 106 * s, 25 * s, false, DIM, max);
+        SkyChart.fit(g, p.caption, pad, y, 46 * s, true, WHITE, max);
+        SkyChart.fit(g, p.verdict, pad, y + 58 * s, 32 * s, false, p.fit.clear ? GOLD : 0xFFE0E0E0, max);
+        SkyChart.fit(g, p.legend, pad, y + 106 * s, 25 * s, false, DIM, max);
         return d;
     }
 
@@ -1129,81 +992,22 @@ public final class ShowerPicture {
         return e == null ? 0 : (float) Math.hypot(e[0] - p.fitX, e[1] - p.fitY);
     }
 
-    /** Words over the sky: their baseline's left end, size and colour. */
-    private static final class Label {
-        final String text;
-        final float x, y, size;
-        final boolean bold;
-        final int argb;
-
-        Label(String text, float x, float y, float size, boolean bold, int argb) {
-            this.text = text;
-            this.x = x;
-            this.y = y;
-            this.size = size;
-            this.bold = bold;
-            this.argb = argb;
-        }
-    }
-
     /**
-     * Where the words over the sky go, each in the first of its places that's free: the radiants' names first (always
-     * shown), then the bright stars', then the constellations' (left out where there's no room). The same in every
-     * frame of the replay, as the cross's place is kept even before it's drawn.
+     * The picture's words over the sky ({@link SkyChart.Labels}), the radiants' names first (always shown), then the
+     * bright stars', then the constellations': the same in every frame of the replay, as the cross's place is kept even
+     * before it's drawn.
      */
-    private static final class Labels {
-        final List<float[]> taken = new ArrayList<float[]>();
-        final List<Label> names = new ArrayList<Label>();
-        Label ring, cross;
+    private static final class Marks extends SkyChart.Labels {
+        SkyChart.Label ring, cross;
         float ringX, ringY, crossX, crossY;
-        private final Painter g;
-        private final Picture p;
 
-        Labels(Painter g, Picture p) {
-            this.g = g;
-            this.p = p;
-        }
-
-        boolean free(float[] b) {
-            if (b[0] < 0 || b[1] < 0 || b[2] > p.w || b[3] > p.skyH) return false;
-            for (float[] t : taken) if (b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) return false;
-            return true;
-        }
-
-        /** Words beside box {@code m}: right, left, below, above, then the corners; the first free place, else (when {@code anyway}) the first. */
-        Label beside(String text, float size, boolean bold, int argb, float[] m, float s, boolean anyway) {
-            float tw = g.width(text, size, bold), cx = (m[0] + m[2]) / 2, cy = (m[1] + m[3]) / 2, gap = 8 * s;
-            float[] xy = {
-                    m[2] + gap, cy + 0.35f * size,
-                    m[0] - gap - tw, cy + 0.35f * size,
-                    cx - tw / 2, m[3] + gap + 0.8f * size,
-                    cx - tw / 2, m[1] - gap - 0.25f * size,
-                    m[2] + gap, m[3] + 0.8f * size,
-                    m[0] - gap - tw, m[3] + 0.8f * size,
-                    m[2] + gap, m[1] - 0.25f * size,
-                    m[0] - gap - tw, m[1] - 0.25f * size};
-            return first(text, size, bold, argb, tw, xy, anyway);
-        }
-
-        Label first(String text, float size, boolean bold, int argb, float tw, float[] xy, boolean anyway) {
-            for (int k = 0; k + 1 < xy.length; k += 2) {
-                float[] b = box(xy[k], xy[k + 1], tw, size);
-                if (!free(b)) continue;
-                taken.add(b);
-                return new Label(text, xy[k], xy[k + 1], size, bold, argb);
-            }
-            if (!anyway) return null;
-            taken.add(box(xy[0], xy[1], tw, size));
-            return new Label(text, xy[0], xy[1], size, bold, argb);
-        }
-
-        static float[] box(float x, float y, float tw, float size) {
-            return new float[]{x - 2, y - 0.8f * size, x + tw + 2, y + 0.25f * size};
+        Marks(Painter g, Picture p) {
+            super(g, p);
         }
     }
 
-    private static Labels labels(Painter g, Picture p, float s, List<Figures.Figure> shown, boolean clock) {
-        Labels L = new Labels(g, p);
+    private static Marks labels(Painter g, Picture p, float s, List<Figures.Figure> shown, boolean clock) {
+        Marks L = new Marks(g, p);
         float pad = 34 * s;
         // the title's corner, and the clock's
         float tw = g.width(p.title.toUpperCase(Locale.US), 62 * s, true);
@@ -1211,10 +1015,7 @@ public final class ShowerPicture {
         L.taken.add(new float[]{0, 0, pad + tw + 16 * s, pad + 120 * s});
         if (clock) L.taken.add(new float[]{p.w - pad - g.width("12:59 AM", 50 * s, true) - 16 * s, 0, p.w, pad + 72 * s});
         // the named stars' dots, so no words cover them
-        for (Name nm : p.names) {
-            float r = (float) nm.r + 3 * s;
-            L.taken.add(new float[]{(float) nm.x - r, (float) nm.y - r, (float) nm.x + r, (float) nm.y + r});
-        }
+        L.starDots(s);
         // the radiants' marks, and their names beside them (beside both, when one is inside the other)
         float[] rm = null, cm = null;
         if (p.listed != null) {
@@ -1242,29 +1043,9 @@ public final class ShowerPicture {
         if (rm != null) L.ring = L.beside(p.shower.member + " radiant", 28 * s, true, GOLD, rm, s, true);
         if (cm != null) L.cross = L.beside("your meteors' radiant", 26 * s, false, WHITE, cm, s, true);
         // the bright stars' names, then the constellations'
-        for (Name nm : p.names) {
-            float size = 24 * s, r = (float) nm.r + 6 * s;
-            float[] m = {(float) nm.x - r + 4 * s, (float) nm.y - r, (float) nm.x + r - 4 * s, (float) nm.y + r};
-            Label l = L.beside(nm.name, size, false, 0xB0E3F2FD, m, 0.5f * s, false);
-            if (l != null) L.names.add(l);
-        }
-        for (Figures.Figure f : shown) {
-            double[] q = p.at(f.label);
-            if (q == null) continue;
-            String name = BrightStars.constellation(f.abbr).toUpperCase(Locale.US);
-            float size = 22 * s, w = g.width(name, size, false), x = (float) q[0] - w / 2, y = (float) q[1];
-            Label l = L.first(name, size, false, 0x9987A9C8, w, new float[]{x, y, x, y - 1.3f * size, x, y + 1.3f * size}, false);
-            if (l != null) L.names.add(l);
-        }
+        L.starNames(s);
+        L.figureNames(s, shown);
         return L;
-    }
-
-    /** Words at (x, y), shrunk to fit {@code max} px. */
-    private static void fit(Painter g, String t, float x, float y, float size, boolean bold, int argb, float max) {
-        if (t.isEmpty()) return;
-        float sz = size;
-        while (sz > 10 && g.width(t, sz, bold) > max) sz -= 1;
-        g.text(t, x, y, sz, bold, argb);
     }
 
     /** A meteor: a soft glow and a core, brightening towards where it ended when that's known (as meteors do). */
@@ -1283,68 +1064,6 @@ public final class ShowerPicture {
             g.line(x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0, x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1, (1.4f + 2.6f * f) * s * (flash ? 1.5f : 1),
                     c & 0x00FFFFFF | alpha << 24);
         }
-    }
-
-    /** A dashed line from (x0, y0) to (x1, y1). */
-    private static void dashed(Painter g, double x0, double y0, double x1, double y1, float stroke, int argb, float on, float off) {
-        double len = Math.hypot(x1 - x0, y1 - y0);
-        if (len < 1) return;
-        double ux = (x1 - x0) / len, uy = (y1 - y0) / len;
-        for (double t = 0; t < len; t += on + off) {
-            double e = Math.min(len, t + on);
-            g.line((float) (x0 + ux * t), (float) (y0 + uy * t), (float) (x0 + ux * e), (float) (y0 + uy * e), stroke, argb);
-        }
-    }
-
-    /**
-     * The constellations' figures on the picture: each line between two of its stars (a great circle: straight here),
-     * cut at the picture's reach and at the sky's edges, with a short gap at each star so the stars stand clear of the
-     * lines; the figures with a line on the sky go into {@code shown}.
-     */
-    private static List<float[]> figureLines(Picture p, float s, List<Figures.Figure> shown) {
-        List<float[]> out = new ArrayList<float[]>();
-        double reach = REACH_DEG * DEG;
-        for (Figures.Figure f : Figures.all()) {
-            boolean any = false;
-            for (double[][] run : f.runs) {
-                for (int k = 0; k + 1 < run.length; k++) {
-                    double[][] seg = clip(run[k], run[k + 1], p.centre, reach);
-                    if (seg == null) continue;
-                    double[] a = p.at(seg[0]), b = p.at(seg[1]);
-                    if (a == null || b == null) continue;
-                    double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), gap = 9 * s;
-                    if (len <= 2 * gap) continue;
-                    double ux = dx / len, uy = dy / len;
-                    double[] e = inside(a[0] + ux * gap, a[1] + uy * gap, b[0] - ux * gap, b[1] - uy * gap, p.w, p.skyH);
-                    if (e == null) continue;
-                    out.add(new float[]{(float) e[0], (float) e[1], (float) e[2], (float) e[3]});
-                    any = true;
-                }
-            }
-            if (any) shown.add(f);
-        }
-        return out;
-    }
-
-    /** The part of the line (x0, y0)-(x1, y1) inside the rectangle 0..w, 0..h (Liang and Barsky's cut), or null if none of it is. */
-    static double[] inside(double x0, double y0, double x1, double y1, double w, double h) {
-        double dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1;
-        double[] pp = {-dx, dx, -dy, dy}, qq = {x0, w - x0, y0, h - y0};
-        for (int i = 0; i < 4; i++) {
-            if (pp[i] == 0) {
-                if (qq[i] < 0) return null;
-                continue;
-            }
-            double t = qq[i] / pp[i];
-            if (pp[i] < 0) {
-                if (t > t1) return null;
-                if (t > t0) t0 = t;
-            } else {
-                if (t < t0) return null;
-                if (t < t1) t1 = t;
-            }
-        }
-        return new double[]{x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy};
     }
 
     /** A direction {@code ang} from v (any way). */
@@ -1412,17 +1131,6 @@ public final class ShowerPicture {
     }
 
     // ------------------------------------------------------------------------------------------------
-
-    private static int mix(int a, int b, double t) {
-        int r = (int) Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-        int g = (int) Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-        int bl = (int) Math.round((a & 255) * (1 - t) + (b & 255) * t);
-        return 0xFF000000 | r << 16 | g << 8 | bl;
-    }
-
-    private static int clamp(int v) {
-        return v < 0 ? 0 : v > 255 ? 255 : v;
-    }
 
     static double dot(double[] a, double[] b) {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
