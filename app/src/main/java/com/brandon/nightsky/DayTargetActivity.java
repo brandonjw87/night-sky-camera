@@ -834,6 +834,11 @@ public final class DayTargetActivity extends Activity implements MoonCamera.List
                 s.mag, d != null && d.frames > 0 ? String.format(Locale.US, " · %d frames added", d.frames) : "") : target.name + " in the daytime sky · " + when;
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
         t.setTextSize(b.getWidth() / 34f);
+        // (3.11 robot fix) the caption ran off the picture's right edge (about 1.4 times its width), losing the
+        // magnitude and the frames: smaller until it fits between the margins (measured again at each size: the
+        // letters' widths don't shrink quite in step)
+        float room = b.getWidth() * 0.95f;
+        for (int k = 0; k < 8 && t.measureText(cap) > room; k++) t.setTextSize(t.getTextSize() * room / t.measureText(cap) * 0.99f);
         t.setColor(Color.WHITE);
         t.setShadowLayer(b.getWidth() / 200f, 0, 0, Color.BLACK);
         c.drawText(cap, b.getWidth() / 40f, b.getHeight() - b.getWidth() / 30f, t);
