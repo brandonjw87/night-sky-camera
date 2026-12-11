@@ -359,6 +359,9 @@ public class Daylight {
 
         // the sky the 5x sees (sim/DayStackTest), and round its middle a plain sky of the same blue
         sky = new DayStackTest.Sky5x(17, DayGuide.NE_REF, CW, CH);
+        // a clear sky far from the Sun: brighter toward one side by about 1.7% a degree (sim/DayStackTest's 0.25 across
+        // half its crop is its hard case; across this crop and the frame round it that's half again as bright one side)
+        sky.grad = 0.08;
         plainRound();
 
         // ---- pointed 25° left of Jupiter: the arrow
@@ -856,7 +859,8 @@ public class Daylight {
      * The 5x's live picture in a box {@code bw} x {@code bh} as the screen shows it (the frame's long side its height,
      * as the screen's arrow and circle take it): in the stack's crop sim/DayStackTest's latest frame, round it the same
      * sky (its gradient and grain) that the robot made up for the camera to meter on; the lens's shading and the hot
-     * pixels taken out as a phone's camera does; 4 x 4 pixels a dot, the sensor's own colours.
+     * pixels taken out as a phone's camera does; 4 x 4 pixels a dot, the sensor's colours balanced a little toward
+     * daylight's (its green less).
      */
     Bitmap livePicture(DayTargetActivity a, int bw, int bh) {
         double fs = (bh / 2.0) / Math.tan(Math.toRadians(a.fovLong() / 2));
@@ -865,7 +869,7 @@ public class Daylight {
         double ax = ox[0] - o[0], ay = ox[1] - o[1], bx = oy[0] - o[0], by = oy[1] - o[1];
         double cs = Math.cos(sky.th), sn = Math.sin(sky.th);
         double ex = Math.cos(sky.gradDir) * cs - Math.sin(sky.gradDir) * sn, ey = Math.cos(sky.gradDir) * sn + Math.sin(sky.gradDir) * cs;
-        double gk = sky.grad / (CW / 2.0), r2c = sky.cx * sky.cx + sky.cy * sky.cy, norm = 0.62 / sky.level;
+        double gk = sky.grad / (CW / 2.0), r2c = sky.cx * sky.cx + sky.cy * sky.cy, norm = 0.55 / sky.level;
         double grain = Math.sqrt(sky.level / sky.gain + sky.read * sky.read);
         java.util.Map<Integer, Integer> hot = new java.util.HashMap<Integer, Integer>();
         for (int[] hp : sky.hot) hot.put(hp[1] * CW + hp[0], hp[2]);
@@ -896,7 +900,7 @@ public class Daylight {
                         n[ch]++;
                     }
                 }
-                px[sy * bw + sx] = 0xFF000000 | (to255(s[0] / n[0] * norm) << 16) | (to255(s[1] / n[1] * norm) << 8) | to255(s[2] / n[2] * norm);
+                px[sy * bw + sx] = 0xFF000000 | (to255(s[0] / n[0] * norm) << 16) | (to255(0.85 * s[1] / n[1] * norm) << 8) | to255(s[2] / n[2] * norm);
             }
         }
         Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
