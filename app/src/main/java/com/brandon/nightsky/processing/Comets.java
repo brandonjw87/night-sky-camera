@@ -364,6 +364,7 @@ public final class Comets {
             it.km = s.distAu * Astro.AU_KM;
             it.colour = COLOUR;
             it.shoot = "comet";
+            it.tailDeg = s.tailDeg;
             it.constellation = Constellations.at(s.dir);
             it.about = String.format(Locale.US, "a comet, about magnitude %.1f: %s", s.mag, eyes(s.mag));
             it.story = (c.story.isEmpty() ? "" : c.story + " ") + String.format(Locale.US,

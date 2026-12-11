@@ -254,10 +254,12 @@ public final class SkyWindow {
         public int colour = 0xFFFFFFFF;
         /** Which planet ({@link Planets#NAMES}), satellite (NORAD number), or -1. */
         public int planet = -1, norad = -1;
-        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window; "" otherwise. */
+        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window ("comet": the Comet preset, 3.12); "" otherwise. */
         public String shoot = "";
         /** The constellation it's in (IAU abbreviation; "" if not worked out). */
         public String constellation = "";
+        /** 3.12 Comet: a comet's tail, how long to draw it (degrees; 0 for anything else). */
+        public double tailDeg;
 
         public Item(String name, Kind kind) {
             this.name = name;
