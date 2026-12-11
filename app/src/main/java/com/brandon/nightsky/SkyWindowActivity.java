@@ -702,7 +702,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         MeteorWatchUi.attach(this);
         // 3.11 star-hop tours: the Tours chip after Find, the tour's card over the caption, its hops on the sky (all in TourUi)
         TourUi.attach(this);
-        // 3.12 Mars goes backwards: the Paths chip after Time, the loops on the sky, Mars measured in a locked frame (all in MarsUi)
+        // 3.12 Mars goes backwards: the Paths chip (its own row over the chips), the loops on the sky, Mars measured in a locked frame (all in MarsUi)
         marsUi = MarsUi.attach(this);
 
         applyRed();
@@ -1500,6 +1500,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             double h = compassError();
             if (!Double.isNaN(h)) CompassFix.set(h, fix != null && fix.sun ? "the Sun" : "the stars");
             startActivity(new Intent(this, PlaneActivity.class).putExtra(PlaneActivity.EXTRA_HEX, t.hex));
+        } else if ("comet".equals(t.shoot)) {
+            CometShot.open(this, t.name); // 3.12 Comet: the Photos tab, its Comet preset chosen
         }
     }
 
@@ -1620,7 +1622,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         double az = enu != null ? (Math.toDegrees(Math.atan2(enu[0], enu[1])) + 360) % 360 : it.azDeg;
         cardTitle.setText(cap(it.name));
         String kind = it.kind == SkyWindow.Kind.MOON || it.kind == SkyWindow.Kind.SUN ? "" : cap(it.kind.word) + " · ";
-        String where = SkyPointer.where(alt, az) + (alt < -2 ? ": you're looking through the Earth" : "");
+        String where = (it.kind == SkyWindow.Kind.COMET ? com.brandon.nightsky.processing.Comets.where(alt, az) : SkyPointer.where(alt, az)) // 3.12 Comet: 16 points
+                + (alt < -2 ? ": you're looking through the Earth" : "");
         cardLine.setText(kind + where);
         cardAbout.setText(it.about.isEmpty() ? "" : cap(it.about) + ".");
         cardAbout.setVisibility(it.about.isEmpty() ? View.GONE : View.VISIBLE);
@@ -1635,6 +1638,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         cardFind.setVisibility(View.VISIBLE);
         cardShoot.setVisibility(!it.shoot.isEmpty() && alt > 0 ? View.VISIBLE : View.GONE);
         cardShoot.setText("venus".equals(it.shoot) || "plane".equals(it.shoot) ? "Spot it with the 5x" : "Shoot it with the 5x");
+        if ("comet".equals(it.shoot)) cardShoot.setText(CometShot.BUTTON); // 3.12 Comet
         cardBox.setVisibility(View.VISIBLE);
         window.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         if (!it.moving()) {
@@ -2330,7 +2334,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         inViewList.addView(sum, gap(12));
         if (iv.belowShare >= 0.5) infoRow("Most of the screen is below the horizon: what's there is on the other side of the Earth.");
         if (!iv.worlds.isEmpty()) {
-            heading("The Moon and the planets");
+            heading(iv.comets() > 0 ? "The Moon, the planets and comets" : "The Moon and the planets"); // 3.12 Comet
             for (SkyWindow.Item it : iv.worlds) itemRow(it, iv);
         }
         if (!iv.sats.isEmpty()) {
@@ -2405,7 +2409,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
     private void itemRow(final SkyWindow.Item it, InView iv) {
         final double[] e = iv.enu.get(it);
-        String where = e != null ? whereWords(e) : it.where();
+        String where = e != null ? (it.kind == SkyWindow.Kind.COMET ? CometMark.whereWords(e) : whereWords(e)) : it.where(); // 3.12 Comet
         String line;
         if (it.kind == SkyWindow.Kind.SAT && !Double.isNaN(it.heightKm)) {
             line = WorldFacts.km(it.heightKm) + " up, " + WorldFacts.km(it.km) + " from you · " + where;
@@ -3223,6 +3227,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 case PLANET:
                 case SAT:
                 case PLANE:
+                case COMET: // 3.12 Comet
                     return 1;
                 case PROBE:
                 case POINT:
@@ -3274,6 +3279,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 case DWARF:
                     c.drawCircle(x, y, dp(2.5f), fill);
                     return dp(2.5f);
+                case COMET: // 3.12 Comet: a head and a tail away from the Sun
+                    return CometMark.draw(c, it, x, y, v, e, sunEnu, col, dp(100) / 100f);
                 case STAR:
                     return dp(3);
                 case DEEP: {
@@ -3469,7 +3476,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             if (want != (bShoot.getVisibility() == View.VISIBLE)) {
                 bShoot.setVisibility(want ? View.VISIBLE : View.GONE);
                 if (want) bShoot.setText("moon".equals(t.shoot) ? "Shoot the Moon with the 5x" : "venus".equals(t.shoot) ? "Spot Venus with the 5x"
-                        : "plane".equals(t.shoot) ? "Spot the plane with the 5x" : "Shoot Jupiter's moons with the 5x");
+                        : "plane".equals(t.shoot) ? "Spot the plane with the 5x" : "comet".equals(t.shoot) ? CometShot.BUTTON // 3.12 Comet
+                        : "Shoot Jupiter's moons with the 5x");
             }
         }
 

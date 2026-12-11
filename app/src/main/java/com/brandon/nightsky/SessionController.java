@@ -2226,6 +2226,8 @@ final class SessionController {
             if (realtimeClock) setClock(System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos());
             plan = ExposurePlan.make(spec.model.fx, place != null ? place.latDeg : ExposurePlan.DEFAULT_LATITUDE, s.durationSec, advMax,
                     prefs.verifiedExposureNs(cameraId), prefs.clampDeliveredNs(cameraId), isoStart, isoMin, spec.white);
+            // 3.12 Comet: aimed low, where the sky crosses the frame fastest: frames of 4 s at most
+            if (CometShot.aimed(s)) plan.limitTo(CometShot.FRAME_NS, s.durationSec, spec.white, CometShot.FRAME_WHY);
             renewAfter = prefs.renewAfter(cameraId);
             renewReopen = "reopen".equals(prefs.renewHow(cameraId));
             CameraFacts facts = CameraFacts.parse(prefs.cameraFacts(cameraId));
@@ -2285,6 +2287,7 @@ final class SessionController {
             motion = new MotionMonitor(ctx);
             // a rehearsal lies screen-up, its camera against the table: taken as turned over, as on a night
             motion.setScreenUp(s.rehearsal);
+            motion.setAimed(CometShot.aimed(s)); // 3.12 Comet: propped and aimed, any way up
             motion.start();
             if (s.rehearsal) preloadCatalogue();
             sounds = new Sounds(ctx, s.sounds);
@@ -2789,6 +2792,10 @@ final class SessionController {
         if (settings.rehearsal) {
             publish("Lay the phone screen-up on a table", "Its camera against the table, in the dark: a clear night's sky is drawn "
                     + "into its frames. Once it's still it focuses, checks the sky, then starts by itself.", -1);
+            return;
+        }
+        if (CometShot.aimed(settings)) {
+            publish(CometShot.PLACE_TITLE, CometShot.PLACE_TEXT, -1); // 3.12 Comet
             return;
         }
         if (settings.scheduled) {
@@ -5334,6 +5341,8 @@ final class SessionController {
         SessionSky sk = SessionSky.fromProperties(props);
         sk.catalog = SkyCatalog.get(ctx);
         pp.sky = sk;
+        pp.aimAxis = CometShot.aimAxis(props, sk); // 3.12 Comet: aimed at a comet, its stars looked for there
+        pp.aimed = CometShot.aimed(props); // 3.12 Comet: propped and aimed (a practice night, no comet): searched everywhere too
         if (!trails) {
             if (isRehearsal(props)) {
                 pp.satellitesMissing = "a rehearsal's sky is drawn without satellites";
@@ -5713,6 +5722,8 @@ final class SessionController {
                 }
             });
         }
+        // 3.12 Comet: a comet in the picture looked for, its Sky Hunt card caught when it's there (never costs the photo)
+        if (!m.trails && m.merge == null && !isRehearsal(m.props)) CometWatch.measure(ctx, st, o);
         // the photo is saved: the frames stay for editing and merging while the budget allows (an edit leaves them be)
         if (!m.edit && (m.merge == null || home != st)) keepOrDeleteFrames(st, home);
         // another look can be made from the frames only while they're kept

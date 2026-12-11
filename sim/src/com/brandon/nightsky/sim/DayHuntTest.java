@@ -41,6 +41,7 @@ public final class DayHuntTest {
             SkyHunt.Set.TOURS, SkyHunt.Set.DEEP, SkyHunt.Set.HOLES, SkyHunt.Set.HIDDEN, SkyHunt.Set.CRAFT, SkyHunt.Set.SATS, SkyHunt.Set.SHOWERS,
             SkyHunt.Set.METEORS,
             SkyHunt.Set.VARIABLES, // the Demon Star (3.11): measured in a night session's frames, so the night side's
+            SkyHunt.Set.COMETS, // 3.12 Comet: found in the Sky Window, photographed at night
             SkyHunt.Set.LOOPS); // 3.12 Mars goes backwards: the loop's points, measured at night
 
     static void check(String what, boolean ok, String detail) {

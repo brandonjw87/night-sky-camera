@@ -1090,6 +1090,14 @@ Deep Field's); the background model follows [GraXpert](https://github.com/Steffe
 surface through the sky's own samples, and the halo fix the purple fringe that [Siril](https://siril.org/)'s tools
 take out. No code was taken from any of them.
 
+Comet Encke (3.12) is placed from its orbit: JPL's orbital elements for 2P/Encke (the solution of 2025 May 5; NASA's,
+public domain), with its perihelion of 2027 February 10.2 from the British Astronomical Association's comet predictions
+for 2027 (J. Shanklin), and a brightness law fitted to the BAA-based magnitudes in
+[hemel.waarnemen.com](https://hemel.waarnemen.com/kometen/2027-02__2P-Encke.html)'s table
+(`app/src/main/assets/comets.json` holds these numbers). The orbits are worked as J. Meeus's *Astronomical Algorithms*
+(2nd ed., 1998) shows: Kepler's equation (chapter 30), the parabola (chapter 34) and Landgraf's method for nearly
+parabolic orbits (chapter 35).
+
 Earth's Address (2.6) redraws the pulsar map of the Pioneer plaques and the Voyager Golden Records (F. Drake and C.
 Sagan, 1972) from Wm. Robert Johnston's reading of it ([The pulsar map](https://johnstonsarchive.net/astro/pulsarmap.html):
 its binary periods, its lines' angles and lengths), with each pulsar's period, slowdown and distance from the

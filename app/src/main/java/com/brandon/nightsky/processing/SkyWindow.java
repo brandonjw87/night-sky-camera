@@ -215,7 +215,9 @@ public final class SkyWindow {
     public enum Kind {
         MOON("the Moon"), SUN("the Sun"), PLANET("planet"), DWARF("dwarf planet"), STAR("star"), DEEP("deep sky"),
         BLACK_HOLE("black hole"), XRAY("unseen"), PROBE("spacecraft"), POINT("point in space"), SAT("satellite"),
-        SHOWER("meteor shower"), PLANE("plane");
+        SHOWER("meteor shower"), PLANE("plane"),
+        /** 3.12 Comet: a comet worth looking for ({@link Comets}). */
+        COMET("comet");
 
         public final String word;
 
@@ -252,10 +254,12 @@ public final class SkyWindow {
         public int colour = 0xFFFFFFFF;
         /** Which planet ({@link Planets#NAMES}), satellite (NORAD number), or -1. */
         public int planet = -1, norad = -1;
-        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window; "" otherwise. */
+        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window ("comet": the Comet preset, 3.12); "" otherwise. */
         public String shoot = "";
         /** The constellation it's in (IAU abbreviation; "" if not worked out). */
         public String constellation = "";
+        /** 3.12 Comet: a comet's tail, how long to draw it (degrees; 0 for anything else). */
+        public double tailDeg;
 
         public Item(String name, Kind kind) {
             this.name = name;
@@ -287,6 +291,7 @@ public final class SkyWindow {
 
         /** Where it is now, in words: "38° up in the south-east". */
         public String where() {
+            if (kind == Kind.COMET) return Comets.where(altDeg, azDeg); // 3.12 Comet: 16 points ("west-south-west")
             return SkyPointer.where(altDeg, azDeg);
         }
 
@@ -449,6 +454,7 @@ public final class SkyWindow {
             it.colour = SHOWER_COLOUR;
             s.items.add(it);
         }
+        s.items.addAll(Comets.items(utcMs, latDeg, lonDeg)); // 3.12 Comet: the comets worth looking for now
         for (Item t : s.items) place(s, t);
         return s;
     }
@@ -992,6 +998,7 @@ public final class SkyWindow {
         else {
             double[] d = it.dir;
             if (it.kind == Kind.PLANET && it.planet >= 0) d = Planets.seen(it.planet, Astro.jdTt(Astro.jdUtc(utcMs))).dir;
+            if (it.kind == Kind.COMET) d = Comets.dirOf(it.name, utcMs, d); // 3.12 Comet: it moves night to night
             if (d == null) return Double.NaN;
             e = new double[3];
             Rot.apply(Astro.j2000ToEnu(Astro.jdUtc(utcMs), lat, lon), d[0], d[1], d[2], e);
@@ -1011,6 +1018,7 @@ public final class SkyWindow {
         List<Item> out = new ArrayList<Item>();
         add(out, s, Kind.MOON, false, 1);
         add(out, s, Kind.PLANET, true, 99);
+        add(out, s, Kind.COMET, true, 99); // 3.12 Comet
         add(out, s, Kind.PROBE, false, 99);
         add(out, s, Kind.POINT, false, 99);
         add(out, s, Kind.SHOWER, false, 99);

@@ -50,6 +50,9 @@
 #   robo/run.sh Daylight             planets and stars by day (3.11): the Day tab's targets against the robot's own sky, Jupiter's
 #                                    screen on sim/DayStackTest's frames (arrow, circle, no find in an empty sky or held still,
 #                                    found in the hand), Snap, the cards and badge, the Sun shut, leaving, Back
+#   robo/run.sh Comet                Comet Encke (3.12) at dusk on 27 January 2027: the comet's head and tail in the Sky Window,
+#                                    Find with its brightness and "west-south-west", the 5x frame and the Comet preset's button,
+#                                    its card, the Tonight card's line and its tap; on 5 February neither shows
 #   robo/run.sh MarsLoop             Mars goes backwards (3.12): a session holding Mars (sim/PlanetLoopTest's) on the Photos tab,
 #                                    its loop's chart and "point 1 of your loop", kept and copied to Documents/NightSky, the
 #                                    card, Share; the Sky tab's Paths drawing Mars's loop through Leo at midnight

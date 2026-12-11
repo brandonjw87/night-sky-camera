@@ -67,6 +67,7 @@ public final class InView {
                     case SUN:
                     case PLANET:
                     case DWARF:
+                    case COMET: // 3.12 Comet
                         o.worlds.add(it);
                         break;
                     case SAT:
@@ -152,13 +153,14 @@ public final class InView {
     /** "2 planets · 1 satellite · 3 constellations · 41 stars (7 named) · 2 galaxies and clusters". */
     public String summary() {
         List<String> parts = new ArrayList<String>();
-        int planets = 0, moon = 0;
+        int planets = 0, moon = 0, comets = comets();
         for (SkyWindow.Item it : worlds) {
             if (it.kind == SkyWindow.Kind.MOON) moon++;
             else if (it.kind == SkyWindow.Kind.PLANET || it.kind == SkyWindow.Kind.DWARF) planets++;
         }
         if (moon > 0) parts.add("the Moon");
         if (planets > 0) parts.add(count(planets, "planet"));
+        if (comets > 0) parts.add(count(comets, "comet")); // 3.12 Comet
         if (!sats.isEmpty()) parts.add(count(sats.size(), "satellite"));
         if (!planes.isEmpty()) parts.add(count(planes.size(), "plane"));
         if (!constellations.isEmpty()) parts.add(count(constellations.size(), "constellation"));
@@ -169,6 +171,13 @@ public final class InView {
         StringBuilder b = new StringBuilder();
         for (String s : parts) b.append(b.length() == 0 ? "" : " · ").append(s);
         return b.toString();
+    }
+
+    /** 3.12 Comet: how many comets are listed (with the Moon and the planets). */
+    public int comets() {
+        int n = 0;
+        for (SkyWindow.Item it : worlds) if (it.kind == SkyWindow.Kind.COMET) n++;
+        return n;
     }
 
     static String count(int n, String what) {
