@@ -3590,6 +3590,7 @@ public final class MainActivity extends Activity {
         col.addView(row2, gap(6));
         if (r != null && r.meteors != null) addMeteors(col, r);
         if (r != null && DemonStarActivity.offered(this, r.session)) col.addView(DemonStarActivity.resultCard(this, r.session, RED, RED_DIM), gap(12)); // 3.11 Demon Star
+        if (r != null && CometWatch.offered(this, r.session)) col.addView(CometWatch.resultCard(this, r.session, RED, RED_DIM), gap(12)); // 3.12 Comet
         if (r != null && r.replay != null) addReplay(col, r);
         if (r != null && (!r.zooms.isEmpty() || !r.zoomWords.isEmpty())) addDeepZoom(col, r);
         if (r != null && r.songFrom != null && !r.trails) addXRay(col, r);

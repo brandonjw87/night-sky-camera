@@ -188,6 +188,8 @@ public final class PostProcessor {
     public boolean brackets = true;
     /** Place, time and the star catalogue, to find where the camera pointed; null to skip that. */
     public SessionSky sky;
+    /** 3.12 Comet: where the camera was aimed (J2000 unit vector, a comet's place), or null for a phone lying face up. */
+    public double[] aimAxis;
     /**
      * The unit to use as the reference frame if it can be, and as the noise measurement's one frame (tests set
      * it to compare runs); -1 to choose.
@@ -2119,13 +2121,23 @@ public final class PostProcessor {
             pr.lat = sky.latDeg * Astro.DEG;
             pr.lon = sky.lonDeg * Astro.DEG;
         }
+        if (aimAxis != null) {
+            // 3.12 Comet: aimed at a comet with Find, propped: looked for around it, not the zenith
+            pr.axis = aimAxis;
+            pr.maxTilt = 25 * Astro.DEG;
+        }
         long t0 = System.currentTimeMillis();
         SkySolver.Solution s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model,
                 sky.catalog, pr);
+        if (s == null && aimAxis != null) {
+            // 3.12 Comet: not where it was aimed: the whole sky searched
+            s = SkySolver.solve(confirmed != null ? confirmed : refDetections, refDetections, model, sky.catalog, null);
+        }
         long ms = System.currentTimeMillis() - t0;
         if (s == null) {
             decide(out, String.format(Locale.US, "sky: couldn't match the stars to the catalogue (%d stars, %s), so the "
-                    + "photo isn't labelled", refDetections.count, pr.located() ? "searched around the zenith" : "no place or time"));
+                    + "photo isn't labelled", refDetections.count, aimAxis != null ? "searched around where it was aimed, then everywhere"
+                    : pr.located() ? "searched around the zenith" : "no place or time"));
             return;
         }
         out.solution = s;

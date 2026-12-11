@@ -34,8 +34,11 @@ public final class SettingsTest {
 
     static void presets() {
         List<Preset> b = Preset.builtIns();
-        check(b.size() == 5 && b.get(0).id.equals(Preset.BACKYARD) && b.get(3).id.equals(Preset.QUICK) && b.get(4).id.equals(Preset.METEORS),
-                "five built-in presets, in order");
+        check(b.size() == 6 && b.get(0).id.equals(Preset.BACKYARD) && b.get(3).id.equals(Preset.QUICK) && b.get(4).id.equals(Preset.METEORS)
+                && b.get(5).id.equals(Preset.COMET), "six built-in presets, in order (3.12: Comet last)");
+        Preset cp = Preset.find(b, Preset.COMET);
+        check(cp.durationMin == 4 && !cp.trails && !cp.keptMeteors() && cp.saveDng && cp.describe().contains("aimed at the comet with Find"),
+                "Comet (3.12): 4 minutes, the usual stack, aimed with Find: " + cp.describe());
         for (Preset p : b) System.out.println("  " + p.name + ": " + p.describe());
         Preset q = Preset.find(b, Preset.QUICK);
         check(q.durationMin == 2 && !q.saveDng && q.quick, "Quick look: 2 minutes, JPEG only, quick developing");

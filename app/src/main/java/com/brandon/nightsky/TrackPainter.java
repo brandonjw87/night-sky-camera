@@ -156,7 +156,8 @@ final class TrackPainter {
             // a star named by you (2.3): in pink, with a heart
             ring.setColor(mine ? 0xE0FF8FC6 : 0xC0B8D8FF);
             c.drawCircle(x, y, r, ring);
-            text.setColor(mine ? 0xFFFF8FC6 : "planet".equals(it.kind) || "moon".equals(it.kind) ? 0xFFFFE6B8 : 0xFFC8E0FF);
+            text.setColor(mine ? 0xFFFF8FC6 : "planet".equals(it.kind) || "moon".equals(it.kind) ? 0xFFFFE6B8
+                    : "comet".equals(it.kind) ? 0xFF8CF5D2 : 0xFFC8E0FF); // 3.12 Comet: in the Sky Window's comet green
             c.drawText(mine ? "\u2665 " + it.name : it.name, x + r + 3 * unit, y + size * 0.35f, text);
         }
     }
