@@ -2,13 +2,24 @@ package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
+import com.brandon.nightsky.processing.CameraModel;
+import com.brandon.nightsky.processing.ColorCalibration;
+import com.brandon.nightsky.processing.ColorMath;
 import com.brandon.nightsky.processing.LoopChart;
+import com.brandon.nightsky.processing.Master;
 import com.brandon.nightsky.processing.PlanetLoop;
 import com.brandon.nightsky.processing.Planets;
+import com.brandon.nightsky.processing.SensorSpec;
+import com.brandon.nightsky.processing.SessionLibrary;
+import com.brandon.nightsky.processing.SessionSky;
+import com.brandon.nightsky.processing.SessionStore;
+import com.brandon.nightsky.processing.SkySolver;
 
 import java.io.File;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.Random;
 import java.util.TimeZone;
 
@@ -38,6 +49,7 @@ public final class PlanetLoopTest {
         BrightStars cat = SimRunner.loadCatalog();
         dates();
         distance();
+        photos(cat, work);
         chart(cat, work);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
@@ -166,6 +178,148 @@ public final class PlanetLoopTest {
         PlanetLoop.Distance none = PlanetLoop.distance(few.points, mars);
         String w = PlanetLoop.distanceWords(none, mars, NY);
         check("three dots aren't enough, and the words say one more will do", !none.ok && w.startsWith("How far away is Mars? 1 more point within 12 days of 19 February"), w);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Mars in a photo
+
+    /** The simulated night: 04:30 UT on 20 February 2027 (11:30 PM in New York, the night after opposition), 40 N 75 W. */
+    static final int FRAMES = 8, SCALE = 2;
+
+    static void photos(BrightStars cat, File work) throws Exception {
+        System.out.println("-- Mars in a simulated night's photo (SkySim's frames, developed as the app does)");
+        long start = utc(2027, 2, 20, 4, 30);
+        int W = 4080 / SCALE, H = 3072 / SCALE;
+        CameraModel truth = CameraModel.nominal(W, H, 2875.0 / SCALE);
+        truth.cx = W / 2.0 + 14.0 / SCALE;
+        truth.cy = H / 2.0 - 9.0 / SCALE;
+        truth.k1 = -0.045;
+        truth.k2 = 0.018;
+        truth.source = "truth";
+        double lon = -75;
+        File root = new File(work, "sessions");
+        deleteAll(root);
+        root.mkdirs();
+        int regulus = -1;
+        for (int i = 0; i < cat.n && regulus < 0; i++) if ("Regulus".equals(cat.name[i])) regulus = i;
+        double[] reg = cat.vec(regulus);
+        // Mars where the app's table has it in the session's middle, as bright as it is then (-1.1) and as red
+        SkySim probe = MergeTest.night(W, H, truth, cat, start, lon, SCALE);
+        double secs = FRAMES * (probe.frameExp + probe.gap);
+        long mid = start + Math.round(secs * 500);
+        double[] mars = PlanetLoop.at(PlanetLoop.MARS, PlanetLoop.jdTt(mid)).dir;
+        double mag = Planets.seen(PlanetLoop.MARS, PlanetLoop.jdTt(mid)).mag;
+        double kelvin = ColorCalibration.kelvin(1.36f);
+        // its twin, 1° west of Regulus (towards smaller right ascension), as bright
+        double[] rd = Astro.raDec(reg);
+        double[] twin = Astro.vec(rd[0] - 1.0 * Astro.DEG / Math.cos(rd[1]), rd[1]);
+        System.out.printf(Locale.US, "  Mars at RA %.4f°, Dec %+.4f°, magnitude %.2f, %.2f° from Regulus; its twin %.2f° from Regulus%n",
+                Astro.raDec(mars)[0] / Astro.DEG, Astro.raDec(mars)[1] / Astro.DEG, mag, Astro.sep(mars, reg) / Astro.DEG,
+                Astro.sep(twin, reg) / Astro.DEG);
+        SessionStore withMars = night(cat, truth, start, lon, root, 7, new double[][]{mars, twin}, mag, kelvin, secs);
+        SessionStore without = night(cat, truth, start, lon, root, 8, new double[][]{}, mag, kelvin, secs);
+
+        SessionLibrary.Entry e = SessionLibrary.entry(withMars);
+        long t0 = System.currentTimeMillis();
+        PlanetLoop.Found f = PlanetLoop.measure(e, cat);
+        long took = System.currentTimeMillis() - t0;
+        double off = f != null && f.found ? Astro.sep(Astro.vec(f.raDeg * Astro.DEG, f.decDeg * Astro.DEG), mars) / Astro.DEG : Double.NaN;
+        check("Mars found in the developed photo within 0.02° of where it was put", f != null && f.found && off <= 0.02,
+                f == null ? "nothing" : f.found ? String.format(Locale.US, "%.4f° off (%.1f\" ); sigma %.4f°; %d stars round it fit to %.2f px; %d ms",
+                        off, off * 3600, f.sigmaDeg, f.stars, f.rmsPx, took) : f.why);
+        check("  and its sigma says how well: under 0.02°, and the error within three of it", f != null && f.found && f.sigmaDeg < 0.02
+                && off <= 3 * f.sigmaDeg + 0.002, f == null || !f.found ? "" : String.format(Locale.US, "%.4f° off, sigma %.4f°", off, f.sigmaDeg));
+        check("  its light far over the least that counts (a magnitude-5.5 star's), and no more than Mars should have (its middle clips)",
+                f != null && f.found && f.flux > 10 * f.leastFlux && f.flux < f.expectedFlux * 4,
+                f == null || !f.found ? "" : String.format(Locale.US, "%.2f magnitudes fainter than it should be, %.2f magnitudes over the least that counts",
+                        -2.5 * Math.log10(f.flux / f.expectedFlux), 2.5 * Math.log10(f.flux / f.leastFlux)));
+        // the twin, 1° from Regulus: measured where it is, Regulus never taken
+        Master.Meta m = e.developMaster();
+        SkySolver.Solution sol = m.solution();
+        PlanetLoop.Found tw = measureAt(m, withMars, sol, twin, mag, cat);
+        double twOff = tw.found ? Astro.sep(Astro.vec(tw.raDeg * Astro.DEG, tw.decDeg * Astro.DEG), twin) / Astro.DEG : Double.NaN;
+        double twReg = tw.found ? Astro.sep(Astro.vec(tw.raDeg * Astro.DEG, tw.decDeg * Astro.DEG), reg) / Astro.DEG : Double.NaN;
+        check("Mars put 1° from Regulus: found where it was put (within 0.02°), not on Regulus", tw.found && twOff <= 0.02 && twReg > 0.9,
+                tw.found ? String.format(Locale.US, "%.4f° off, %.3f° from Regulus", twOff, twReg) : tw.why);
+        // Mars thought to be right beside Regulus with nothing there: Regulus is within the search's reach and must not be taken
+        double[] beside = Astro.vec(rd[0] + 0.2 * Astro.DEG / Math.cos(rd[1]), rd[1]);
+        PlanetLoop.Found br = measureAt(m, withMars, sol, beside, mag, cat);
+        check("Mars looked for 0.2° from Regulus with nothing there: Regulus isn't taken for it (\"" + PlanetLoop.NO_MARS + "\")",
+                !br.found && br.inView && PlanetLoop.NO_MARS.equals(br.why), br.found ? String.format(Locale.US, "took a light at RA %.4f Dec %.4f",
+                        br.raDeg, br.decDeg) : br.why);
+        // the same night with no Mars
+        PlanetLoop.Found none = PlanetLoop.measure(SessionLibrary.entry(without), cat);
+        check("the same sky with no Mars in it: \"" + PlanetLoop.NO_MARS + "\"", none != null && none.inView && !none.found
+                && PlanetLoop.NO_MARS.equals(none.why), none == null ? "can't say" : none.found ? "found something" : none.why);
+        // the scan: one point a night, the photo with no Mars remembered as looked at
+        PlanetLoop.Diary d = new PlanetLoop.Diary();
+        PlanetLoop.Loop loop = PlanetLoop.season(PlanetLoop.MARS, PlanetLoop.jdTt(start));
+        List<PlanetLoop.Point> added = PlanetLoop.scan(d, root, cat, loop, NY);
+        check("the photos scanned: one point (the night's), the other photo looked at and remembered", added.size() == 1 && d.points.size() == 1
+                && d.tried.size() == 2 && "point".equals(d.tried.get(withMars.dir.getName())) && PlanetLoop.NO_MARS.equals(d.tried.get(without.dir.getName())),
+                added.size() + " added, tried " + d.tried);
+        List<PlanetLoop.Point> again = PlanetLoop.scan(d, root, cat, loop, NY);
+        check("  scanned again: nothing new", again.isEmpty() && d.points.size() == 1, again.size() + " added");
+        // written and read back, as JSON and as a table
+        File docs = new File(work, "Documents_NightSky");
+        d.write(docs, NY);
+        PlanetLoop.Diary back = PlanetLoop.Diary.read(docs);
+        String csv = new String(java.nio.file.Files.readAllBytes(new File(docs, PlanetLoop.CSV).toPath()), "UTF-8");
+        check("the diary written to Documents/NightSky and read back the same, with its table", back.points.size() == 1
+                && Math.abs(back.points.get(0).raDeg - d.points.get(0).raDeg) < 1e-6 && back.points.get(0).night.equals("2027-02-19")
+                && back.tried.equals(d.tried) && csv.startsWith("point,night,utc,local_time,ra_deg,dec_deg,sigma_deg,source,session\n1,2027-02-19,2027-02-20T04:3"),
+                csv.split("\n").length > 1 ? csv.split("\n")[1] : csv);
+        // a window point the same night doesn't take the photo's place
+        if (d.points.isEmpty()) {
+            check("one point a night: the Sky Window's doesn't replace the night's photo", false, "no photo point to try it on");
+            return;
+        }
+        PlanetLoop.Point w = new PlanetLoop.Point();
+        w.utcMs = start + 3600_000L;
+        w.raDeg = d.points.get(0).raDeg;
+        w.decDeg = d.points.get(0).decDeg;
+        w.sigmaDeg = 0.001;
+        w.source = PlanetLoop.WINDOW;
+        int n = d.add(w, NY);
+        check("one point a night: the Sky Window's doesn't replace the night's photo", n == -1 && d.points.size() == 1
+                && PlanetLoop.PHOTO.equals(d.points.get(0).source), "add gave " + n);
+    }
+
+    /** Mars looked for at {@code dir} in a session's master, as the app's own measure does from a square of it. */
+    static PlanetLoop.Found measureAt(Master.Meta m, SessionStore s, SkySolver.Solution sol, double[] dir, double mag, BrightStars cat) {
+        double[] p = sol.pixel(dir);
+        double scale = Math.toDegrees(Astro.sep(sol.direction(p[0], p[1]), sol.direction(p[0] + 1, p[1])));
+        Master.Crop c = Master.readCrop(m.image(s.dir), (int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.ceil(PlanetLoop.FIELD_DEG / scale));
+        return PlanetLoop.measure(c, sol, dir, mag, cat);
+    }
+
+    /** A night's session over Leo, screen down with its long side north-south, with lights put in at {@code extra}, developed. */
+    static SessionStore night(BrightStars cat, CameraModel truth, long start, double lon, File root, long seed, double[][] extra, double mag,
+                              double kelvin, double secs) throws Exception {
+        SkySim sim = MergeTest.night(truth.width, truth.height, truth, cat, start, lon, SCALE);
+        // the top edge north, leaning 8° towards the south: Leo, 26° from the top of the sky, in the frame
+        sim.setAttitude(0, 8, 180);
+        for (double[] x : extra) sim.addStar(x, mag, kelvin);
+        SensorSpec spec = sim.spec(true);
+        ColorMath.compute(spec, ColorMath.DEFAULT_CCT);
+        SessionStore st = MergeTest.capture(sim, spec, root, FRAMES, seed);
+        SessionSky sky = MergeTest.sky(sim, cat, start, lon);
+        Properties p = spec.toProperties();
+        p.setProperty("mode", "deep");
+        p.setProperty("durationSec", Long.toString(Math.round(secs)));
+        p.setProperty("state", "captured");
+        p.setProperty("capture.startWallMs", Long.toString(start));
+        sky.toProperties(p);
+        st.writeSettings(p);
+        LibraryTest.develop(st, spec, sky, start, sim);
+        return st;
+    }
+
+    static void deleteAll(File f) {
+        File[] l = f.listFiles();
+        if (l != null) for (File c : l) deleteAll(c);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
     }
 
     // ------------------------------------------------------------------------------------------------

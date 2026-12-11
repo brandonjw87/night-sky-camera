@@ -34,8 +34,10 @@ import java.util.TimeZone;
  * <b>opposition</b> is where the planet is opposite the Sun in ecliptic longitude {@code λ} ({@code λ - λ☉ = 180°}), to
  * a minute; the <b>closest</b> is where its distance stops falling.
  * <p>
- * Both longitudes are apparent ones, as the almanacs give them: the Sun's ({@link Foils#sunJ2000}) carries the
- * aberration of the Earth's motion, so the planet's gets it too ({@link #apparent}), both on the J2000 ecliptic.
+ * The stations and opposition use apparent places, as the almanacs do: the Sun's ({@link Foils#sunJ2000}) carries the
+ * aberration of the Earth's motion, so the planet's gets it too ({@link #apparent}), on the J2000 ecliptic. Its place
+ * among the stars (on the chart, in a photo, which the plate solution ties to the star catalogue) is the catalogue's
+ * kind, without it.
  */
 public final class PlanetLoop {
     private PlanetLoop() {}
@@ -57,19 +59,22 @@ public final class PlanetLoop {
     public static final class Day {
         /** When (TT Julian date). */
         public double jdTt;
-        /** Its apparent direction (J2000 unit vector), right ascension and declination, ecliptic longitude and latitude (degrees). */
+        /**
+         * Its place among the catalogue's stars (J2000 unit vector, light time included), its right ascension and
+         * declination, ecliptic longitude and latitude (degrees).
+         */
         public double[] dir;
         public double raDeg, decDeg, lonDeg, latDeg;
         /** How far from the Earth and from the Sun (AU), and how bright (magnitude). */
         public double distAu, sunAu, mag;
     }
 
-    /** Planet {@code k} at a TT Julian date, as seen from the Earth (apparent direction). */
+    /** Planet {@code k} at a TT Julian date, as seen from the Earth among the stars. */
     public static Day at(int k, double jdTt) {
         Planets.Seen s = Planets.seen(k, jdTt);
         Day d = new Day();
         d.jdTt = jdTt;
-        d.dir = apparent(s.dir, jdTt);
+        d.dir = s.dir;
         double[] rd = Astro.raDec(d.dir);
         d.raDeg = rd[0] / DEG;
         d.decDeg = rd[1] / DEG;
@@ -145,7 +150,7 @@ public final class PlanetLoop {
         return wrap(lon(k, jdTt + h) - lon(k, jdTt - h)) / (2 * h);
     }
 
-    /** The planet's right ascension (degrees, J2000). */
+    /** The planet's apparent right ascension (degrees, J2000). */
     public static double ra(int k, double jdTt) {
         return Astro.raDec(apparent(Planets.seen(k, jdTt).dir, jdTt))[0] / DEG;
     }
@@ -184,8 +189,10 @@ public final class PlanetLoop {
         L.planet = k;
         L.days = track(k, jd0, jd1);
         List<Day> d = L.days;
+        double[] ra = new double[d.size()];
+        for (int i = 0; i < ra.length; i++) ra[i] = ra(k, d.get(i).jdTt);
         for (int i = 1; i + 1 < d.size(); i++) {
-            double before = wrap(d.get(i).raDeg - d.get(i - 1).raDeg), after = wrap(d.get(i + 1).raDeg - d.get(i).raDeg);
+            double before = wrap(ra[i] - ra[i - 1]), after = wrap(ra[i + 1] - ra[i]);
             if (before > 0 && after <= 0 && Double.isNaN(L.backJd)) {
                 L.backJd = station(k, d.get(i - 1).jdTt, d.get(i + 1).jdTt);
                 L.backLonDeg = lon(k, L.backJd);
@@ -290,18 +297,27 @@ public final class PlanetLoop {
     // ------------------------------------------------------------------------------------------------
     // Mars measured in a photo, or in the Sky Window
 
-    /** A photo is searched this far round where Mars should be (degrees); its stars are measured this far round (degrees). */
-    public static final double SEARCH_DEG = 0.3, FIELD_DEG = 1.5;
+    /**
+     * A photo is searched this far round where Mars should be (degrees); the stars this far round it (degrees) say how
+     * bright Mars should look and how well the picture's map fits there.
+     */
+    public static final double SEARCH_DEG = 0.3, FIELD_DEG = 4;
     /** The Sky Window's frames are searched this far round it (degrees): its lock is good to about 0.02°, its frames are small. */
     public static final double WINDOW_DEG = 1;
     /** A light this near a catalogue star (pixels) is that star, unless it's far brighter than the star is. */
     static final double STAR_PX = 2;
     /** Far brighter: this many times the star's light (2.5 magnitudes). */
     static final double OUTSHINES = 10;
-    /** Mars counts only if it's at most this many magnitudes fainter than it should be (a clipped core, haze). */
-    static final double FAINTER_MAG = 3;
-    /** Without stars to scale the light by, Mars must stand this far out of the sky's noise. */
-    static final double MIN_SNR = 30;
+    /**
+     * Mars counts only if it's at least as bright as a star of this magnitude looks in the same picture. Its middle is
+     * so bright that it fills up (clips), so Mars can look a few magnitudes fainter than it is; but the catalogue
+     * names every star down to magnitude 7, so a light that isn't one of them is fainter than that, and never passes.
+     */
+    static final double FAINTEST_MAG = 5.5;
+    /** Fewest catalogue stars round it that say how bright Mars should look: without them a faint star could pass for it. */
+    static final int MIN_STARS = 3;
+    /** The words when there aren't. */
+    public static final String FEW_STARS = "too few stars round Mars to be sure";
     /** A light stands out of the sky by this many times its noise. */
     static final double PEAK_SIGMA = 5;
     /** The words when a photo or a frame has no Mars in it. */
@@ -318,8 +334,8 @@ public final class PlanetLoop {
         /** The picture's scale there (degrees a pixel); how many catalogue stars round it were measured, and how well they fit (pixels). */
         public double scaleDeg = Double.NaN, rmsPx = Double.NaN;
         public int stars;
-        /** Its light, and the light it should have from the stars round it (NaN: no stars to say). */
-        public double flux, expectedFlux = Double.NaN;
+        /** Its light, the light it should have from the stars round it, and the least light that counts as it (NaN: no stars to say). */
+        public double flux, expectedFlux = Double.NaN, leastFlux = Double.NaN;
         /** When (UTC ms). */
         public long utcMs;
         /** Why it wasn't found ("" when it was). */
@@ -337,7 +353,8 @@ public final class PlanetLoop {
      * {@code mag} bright. The brightest light within {@link #SEARCH_DEG} of there is taken, unless it's a catalogue
      * star: a light within {@link #STAR_PX} of one is that star (so Regulus is never taken for Mars), unless it's far
      * brighter than that star should be, which only Mars passing right by it is. The stars round it say how bright
-     * Mars should look (a light much fainter isn't Mars) and how well the picture's map fits there.
+     * Mars should look (a light much fainter isn't Mars: without at least {@link #MIN_STARS} of them it isn't named) and
+     * how well the picture's map fits there.
      */
     public static Found measure(float[] lum, int w, int h, int ox, int oy, int[] good, SkySolver.Solution sol, double[] predicted, double mag,
                                 BrightStars cat) {
@@ -377,7 +394,7 @@ public final class PlanetLoop {
         int n2 = 0;
         double keepOff = (SEARCH_DEG + 0.05) / scale;
         for (double[] s : stars) {
-            if (s[2] > 6 || Math.hypot(s[0] + ox - p[0], s[1] + oy - p[1]) < keepOff) continue;
+            if (s[2] > 6.5 || Math.hypot(s[0] + ox - p[0], s[1] + oy - p[1]) < keepOff) continue;
             if (crowded(stars, s, 6)) continue;
             Blob b = blobNear(lum, w, h, s[0], s[1], 3, bg, noise);
             if (b == null) continue;
@@ -387,12 +404,17 @@ public final class PlanetLoop {
         }
         f.stars = n2;
         double zp = Double.NaN;
-        if (zps.size() >= 3) {
+        if (zps.size() >= MIN_STARS) {
             Collections.sort(zps);
             zp = zps.get(zps.size() / 2);
         }
-        if (n2 >= 3) f.rmsPx = Math.sqrt(sum2 / n2);
-        if (!Double.isNaN(zp)) f.expectedFlux = zp * Math.pow(10, -0.4 * mag);
+        if (n2 >= MIN_STARS) f.rmsPx = Math.sqrt(sum2 / n2);
+        if (Double.isNaN(zp)) {
+            f.why = FEW_STARS;
+            return f;
+        }
+        f.expectedFlux = zp * Math.pow(10, -0.4 * mag);
+        f.leastFlux = zp * Math.pow(10, -0.4 * FAINTEST_MAG);
         // the lights within the search's reach, brightest first
         List<Blob> lights = blobs(lum, w, h, p[0] - ox, p[1] - oy, rs, bg, noise, good, ox, oy);
         Blob best = null;
@@ -400,10 +422,7 @@ public final class PlanetLoop {
             if (isStar(b, stars, zp)) continue;
             if (best == null || b.flux > best.flux) best = b;
         }
-        if (best != null) {
-            boolean bright = !Double.isNaN(zp) ? best.flux >= f.expectedFlux * Math.pow(10, -0.4 * FAINTER_MAG) : best.peak >= MIN_SNR * noise;
-            if (!bright) best = null;
-        }
+        if (best != null && best.flux < f.leastFlux) best = null;
         if (best == null) {
             f.why = NO_MARS;
             return f;
@@ -477,7 +496,10 @@ public final class PlanetLoop {
 
     /**
      * The lights within {@code r} pixels of (cx, cy) in a square (its own pixels), each once: every peak above the sky by
-     * {@link #PEAK_SIGMA} of its noise, measured, and peaks that come out at the same light (a clipped core is flat) kept once.
+     * {@link #PEAK_SIGMA} of its noise, measured, and peaks that come out at the same light (a clipped core is flat) kept
+     * once, the one with the most light. A faint star's measuring can run off onto a bright light beside it (Mars, Regulus)
+     * and stop halfway; it's dropped when the pixel under where it stopped is brighter than the peak it started from,
+     * since the bright light is measured from its own peak.
      */
     static List<Blob> blobs(float[] v, int w, int h, double cx, double cy, double r, double bg, double noise, int[] good, int ox, int oy) {
         List<Blob> out = new ArrayList<Blob>();
@@ -491,10 +513,14 @@ public final class PlanetLoop {
                 if (!(c - bg >= PEAK_SIGMA * noise) || !peak(v, w, x, y)) continue;
                 Blob b = measureAt(v, w, h, x + 0.5, y + 0.5, bg, noise);
                 if (b == null) continue;
+                int bx = (int) Math.floor(b.x), by = (int) Math.floor(b.y);
+                if (bx >= 0 && by >= 0 && bx < w && by < h && v[by * w + bx] > c) continue;
                 boolean same = false;
-                for (Blob o : out) {
+                for (int k = 0; k < out.size(); k++) {
+                    Blob o = out.get(k);
                     if (Math.hypot(o.x - b.x, o.y - b.y) < 1.5) {
                         same = true;
+                        if (b.flux > o.flux) out.set(k, b);
                         break;
                     }
                 }
@@ -660,8 +686,14 @@ public final class PlanetLoop {
                 if (q != null) near.add(new double[]{q[0], q[1], cat.vmag[i]});
             }
         }
-        double zp = sol.zeroPoint > 0 ? sol.zeroPoint : Double.NaN;
-        if (!Double.isNaN(zp)) f.expectedFlux = zp * Math.pow(10, -0.4 * mag);
+        // the lock's stars say how bright a magnitude-0 star is (its zero point is a magnitude: 2.5 log10(light) + V)
+        if (Double.isNaN(sol.zeroPoint)) {
+            f.why = FEW_STARS;
+            return f;
+        }
+        double zp = Math.pow(10, 0.4 * sol.zeroPoint);
+        f.expectedFlux = zp * Math.pow(10, -0.4 * mag);
+        f.leastFlux = zp * Math.pow(10, -0.4 * FAINTEST_MAG);
         double rs = WINDOW_DEG / scale, fit = sol.rmsPx > 0 ? sol.rmsPx : 1;
         Blob best = null;
         for (int i = 0; i < stars.count; i++) {
@@ -674,7 +706,7 @@ public final class PlanetLoop {
             if (isStar(b, near, zp)) continue;
             if (best == null || b.flux > best.flux) best = b;
         }
-        if (best != null && !Double.isNaN(zp) && best.flux < f.expectedFlux * Math.pow(10, -0.4 * FAINTER_MAG)) best = null;
+        if (best != null && best.flux < f.leastFlux) best = null;
         if (best == null) {
             f.why = NO_MARS;
             return f;
@@ -799,7 +831,7 @@ public final class PlanetLoop {
             j.put("file", "mars_loop").put("v", 1).put("planet", "Mars");
             j.arr("points");
             for (Point p : points) {
-                j.obj().put("utc", p.utcMs).put("ra", p.raDeg, 7).put("dec", p.decDeg, 7).put("sigma", p.sigmaDeg, 5)
+                j.obj().put("utc", p.utcMs).put("ra", p.raDeg, 10).put("dec", p.decDeg, 10).put("sigma", p.sigmaDeg, 5)
                         .put("source", p.source).put("session", p.session).put("night", p.night).end();
             }
             j.end();
