@@ -628,14 +628,17 @@ public final class MainActivity extends Activity {
     /** The Sky Hunt card's line (3.4): what it is, and the collection so far with tonight's missions. */
     private String skyHuntLine() {
         String what = "A collecting game in the Sky Window: hold its middle on a planet, a star, a constellation or the space station "
-                + "to catch it as a card. Points, ranks and badges, and three new missions every night.";
+                + "to catch it as a card. Points, ranks and badges, and new quests every day, cloudy or clear."; // 3.12 Sky Quests
         com.brandon.nightsky.processing.SkyHunt h = Hunt.load(this);
         if (h.caught.isEmpty()) return what;
         String you = String.format(java.util.Locale.US, "%s · %d points · %d cards", com.brandon.nightsky.processing.SkyHunt.RANKS[
                 com.brandon.nightsky.processing.SkyHunt.rank(h.points)], h.points, h.caught.size());
-        String night = com.brandon.nightsky.processing.SkyHunt.nightOf(System.currentTimeMillis(), java.util.TimeZone.getDefault());
-        if (night.equals(h.night) && !h.missions.isEmpty()) {
-            you += String.format(java.util.Locale.US, " · tonight's missions: %d of %d", h.missionsDone(), h.missions.size());
+        // 3.12 Sky Quests: today's (5 AM to 5 AM)
+        java.util.List<com.brandon.nightsky.processing.SkyHunt.Mission> qs = com.brandon.nightsky.processing.Quests.today(h);
+        if (QuestBook.current(h, QuestBook.now()) && !qs.isEmpty()) {
+            int done = 0;
+            for (com.brandon.nightsky.processing.SkyHunt.Mission m : qs) if (m.done) done++;
+            you += String.format(java.util.Locale.US, " · today's quests: %d of %d", done, qs.size());
         }
         return what + "\nYou: " + you + ".";
     }

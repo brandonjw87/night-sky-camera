@@ -73,9 +73,16 @@ public final class Family {
         public int target, got;
         public boolean met;
         public long metMs;
+        /** 3.12 Sky Quests: the week's cloudy evenings so far, each a seventh off the goal ({@link #goalNow}). */
+        public int cloudy;
 
         Goal(String week) {
             this.week = week;
+        }
+
+        /** 3.12 Sky Quests: the catches it takes now: the target, a seventh off for each cloudy evening, never under 5. */
+        public int goalNow() {
+            return Quests.goal(target, cloudy);
         }
     }
 
@@ -349,6 +356,7 @@ public final class Family {
             c.words = m.words;
             c.level = m.level;
             c.points = m.points;
+            Quests.copy(m, c); // 3.12 Sky Quests: a quest's slot, cards and hours too
             ms.add(c);
         }
         to.setNight(from.night, ms);
@@ -384,6 +392,7 @@ public final class Family {
             goals.put(week, g);
         }
         g.got = catches(albums, week);
+        g.cloudy = Math.max(g.cloudy, Quests.cloudyEvenings(albums, week)); // 3.12 Sky Quests: cloudy evenings cost nothing
         return g;
     }
 
@@ -411,7 +420,7 @@ public final class Family {
         if (!isFamily()) return null;
         String night = SkyHunt.nightOf(nowMs, tz);
         Goal g = goal(weekOf(night), albums);
-        if (g.met || g.got < g.target) return null;
+        if (g.met || g.got < g.goalNow()) return null; // 3.12 Sky Quests: less for each cloudy evening
         g.met = true;
         g.metMs = nowMs;
         Met m = new Met(g);
@@ -466,7 +475,11 @@ public final class Family {
         for (Hunter h : hunters) j.obj().put("id", h.id).put("name", h.name).put("colour", String.format(Locale.US, "#%06X", h.colour & 0xFFFFFF)).end();
         j.end();
         j.arr("goals");
-        for (Goal g : goals.values()) j.obj().put("week", g.week).put("target", g.target).put("got", g.got).put("met", g.met).put("at", g.metMs).end();
+        for (Goal g : goals.values()) {
+            j.obj().put("week", g.week).put("target", g.target).put("got", g.got).put("met", g.met).put("at", g.metMs);
+            if (g.cloudy > 0) j.put("cloudy", g.cloudy); // 3.12 Sky Quests
+            j.end();
+        }
         j.end();
         return j.end().toString();
     }
@@ -510,6 +523,7 @@ public final class Family {
                 g.got = Math.max(0, e.integer("got", 0));
                 g.met = e.bool("met", false);
                 g.metMs = e.lng("at", 0);
+                g.cloudy = Math.max(0, Math.min(7, e.integer("cloudy", 0))); // 3.12 Sky Quests (none before)
                 f.goals.put(w, g);
             }
         } catch (RuntimeException ignored) {

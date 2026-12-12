@@ -75,31 +75,14 @@ final class Hunt {
         return deck;
     }
 
-    /** Tonight's missions for a place, made if tonight's aren't yet (off the main thread). True if they changed. */
+    /** Today's quests for a place, made if today's aren't yet (off the main thread). True if the album changed. */
     static boolean tonight(Context c, SkyHunt h, Locator.Place p, List<SkyWindow.Pass> passes, long nowMs) {
-        String night = SkyHunt.nightOf(nowMs, TimeZone.getDefault());
-        if (night.equals(h.night) && !h.missions.isEmpty()) return false;
-        List<SkyHunt.Mission> ms = missionsFor(c, night, p, passes);
-        if (ms == null) return false;
-        h.setNight(night, ms);
-        return true;
+        return QuestBook.ensure(c, h, p, nowMs); // 3.12 Sky Quests: today's (5 AM to 5 AM), the sky's days, the tips
     }
 
-    /** A night's missions for a place (off the main thread: the night's skies are placed); null if they can't be made. */
+    /** A day's quests for a place (off the main thread: the evening's skies are placed); null if they can't be made. */
     static List<SkyHunt.Mission> missionsFor(Context c, String night, Locator.Place p, List<SkyWindow.Pass> passes) {
-        if (p == null) return null;
-        SkyHunt.Deck d = deck(c);
-        SkyWindow.Catalogue cat = catalogue(c);
-        if (d == null || cat == null) return null;
-        long[] hrs = SkyHunt.hoursOf(night, TimeZone.getDefault());
-        List<SkyWindow.Sky> hours = new ArrayList<SkyWindow.Sky>();
-        for (long t : hrs) hours.add(SkyWindow.sky(cat, t, p.latDeg, p.lonDeg, true));
-        // only the night's passes count for a station mission
-        List<SkyWindow.Pass> tonight = new ArrayList<SkyWindow.Pass>();
-        if (passes != null) {
-            for (SkyWindow.Pass ps : passes) if (ps.peakMs >= hrs[0] && ps.peakMs <= hrs[hrs.length - 1]) tonight.add(ps);
-        }
-        return SkyHunt.missions(d, hours, tonight, night, p.latDeg, p.lonDeg);
+        return QuestBook.make(c, night, p, Hunters.active(c)); // 3.12 Sky Quests: the day's, the family's
     }
 
     /**
@@ -114,7 +97,9 @@ final class Hunt {
         if (card == null) return null;
         synchronized (Hunt.class) {
             SkyHunt h = load(c);
-            SkyHunt.Outcome o = h.caught(d, card, System.currentTimeMillis(), false, TimeZone.getDefault(), null);
+            // 3.12 Sky Quests: today's quests first, so the catch counts for them (and its stamp)
+            QuestBook.ensure(c, h, Locator.best(c, new Prefs(c)), QuestBook.now());
+            SkyHunt.Outcome o = h.caught(d, card, QuestBook.now(), false, TimeZone.getDefault(), null);
             if (snap != null) {
                 SkyHunt.Caught k = h.caught.get(card.id);
                 if (k != null && (o.fresh || k.snap.isEmpty())) {

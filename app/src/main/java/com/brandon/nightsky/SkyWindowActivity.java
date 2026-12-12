@@ -837,9 +837,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
      * collection itself is changed on the main thread).
      */
     private void huntMissions(Context ctx) {
-        final String night = SkyHunt.nightOf(System.currentTimeMillis(), TimeZone.getDefault());
+        final String night = com.brandon.nightsky.processing.Quests.dayOf(QuestBook.now(), TimeZone.getDefault()); // 3.12 Sky Quests: today's
         SkyHunt h = hunt;
-        if (h == null || night.equals(h.night) && !h.missions.isEmpty()) return;
+        if (h == null || QuestBook.current(h, QuestBook.now())) return;
         final List<SkyHunt.Mission> ms = Hunt.missionsFor(ctx, night, place, passes);
         if (ms == null) return;
         main.post(new Runnable() {
@@ -3642,7 +3642,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             SkyHunt hu = hunt;
             SkyHunt.Deck d = deck;
             if (a != null && hu != null && d != null) {
-                String what = a.mission ? "Tonight's mission! " : a.phase != null && !hu.has(a.phase) && hu.has(a.card.id) ? "New phase! "
+                String what = a.mission ? "Today's quest! " : a.phase != null && !hu.has(a.phase) && hu.has(a.card.id) ? "New phase! "
                         : a.fresh ? "New! " : "";
                 caption(what + cap(a.card.title()), String.format(Locale.US, "Hold it in the middle to catch it · +%d points%s", hu.worth(d, a, locked()),
                         a.upgrade ? " now the stars check it" : ""));
