@@ -17,6 +17,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.LineUp;
@@ -110,6 +112,25 @@ final class LineUpUi {
         button.setText(on ? "◎ Tap it" : "◎ Line up");
         TimeTravelUi.chipOn(button, on);
         if (on) toast("Tap the bright light you see: the Moon, a planet or a bright star");
+        backOn(on);
+    }
+
+    /** While it waits for a tap, Back stops waiting (and doesn't leave the window). */
+    OnBackInvokedCallback backCb;
+
+    void backOn(boolean on) {
+        if (on && backCb == null) {
+            backCb = new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    arm(false);
+                }
+            };
+            a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCb);
+        } else if (!on && backCb != null) {
+            a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
+            backCb = null;
+        }
     }
 
     /** Lining up makes sense: the real sky now, no star lock, something bright up. */

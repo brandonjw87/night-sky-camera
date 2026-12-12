@@ -475,6 +475,15 @@ public class TimeTravel {
         check("by the compass, the labels 6° off", Math.abs(before - COMPASS_ERR) < 0.6, String.format(Locale.US, "%.2f°", before));
         check("no star lock: the Line up button, at the right", a.lineUp.button.isShown() && !a.locked(), "");
         hand.screen("4a_by_the_compass");
+        // armed, a Back stops it waiting for a tap (and stays in the window)
+        a.lineUp.button.performClick();
+        android.view.ViewRootImpl vri = a.getWindow().getDecorView().getViewRootImpl();
+        android.window.OnBackInvokedCallback top = vri != null ? vri.getOnBackInvokedDispatcher().getTopCallback() : null;
+        boolean ours = top != null && top == a.lineUp.backCb;
+        if (ours) top.onBackInvoked();
+        hand.idle(100);
+        check("Back while Line up waits for a tap: it stops waiting (its callback on top)", ours && !a.lineUp.armed && a.lineUp.backCb == null
+                && !a.lineUp.catcher.isShown(), "");
         a.lineUp.button.performClick();
         check("Line up: \"Tap the bright light you see\"", a.lineUp.armed && String.valueOf(ShadowToast.getTextOfLatestToast()).startsWith("Tap the bright light you see"),
                 String.valueOf(ShadowToast.getTextOfLatestToast()));
