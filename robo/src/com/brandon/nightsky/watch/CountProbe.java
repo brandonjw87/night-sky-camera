@@ -21,6 +21,8 @@ public final class CountProbe {
     private CountProbe() {}
 
     public static final int SIDE = 456;
+    /** A hold this soon after a tap makes that tap the fireball (ms). */
+    public static final long JOIN_MS = MeteorCount.JOIN_MS;
 
     private static Object get(Object o, String name) throws Exception {
         Field f = o.getClass().getDeclaredField(name);

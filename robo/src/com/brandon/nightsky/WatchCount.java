@@ -327,7 +327,8 @@ public class WatchCount {
         // 14 meteors: taps round the face, a fireball held, the crown and a swipe for lone ones, a quick tap on Done
         for (int i = 0; i < 14; i++) {
             if (i == 5) {
-                // a fireball: held (its own meteor: the last tap was a while ago)
+                // a fireball: held (its own meteor: the last tap was more than 5 s ago; a hold sooner makes that one the fireball)
+                Night.run(CountProbe.JOIN_MS + 500);
                 CountProbe.down(wa, 0.45f, 0.55f);
                 Night.run(750);
                 CountProbe.up(wa, 0.45f, 0.55f);

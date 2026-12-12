@@ -98,6 +98,8 @@ final class MeteorCount {
     boolean action(String what, long now, WatchClient client) {
         if ("tap".equals(what)) {
             taps.add(new long[]{now, 0, 0});
+            // what it said was about the one before
+            saidUntil = 0;
             Buzz.count(ctx, "meteor");
         } else if ("hold".equals(what)) {
             long[] last = taps.isEmpty() ? null : taps.get(taps.size() - 1);
