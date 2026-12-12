@@ -258,6 +258,7 @@ public class MarsLoop {
         hand.ssm.addSensor(hand.game);
         hand.ssm.addSensor(hand.rv);
         hand.cat = SkyCatalog.get(app);
+        NightRed.afterDark(app, false); // 3.12 Red after dark: this robot's checks are on the white window
         ActivityController<SkyWindowActivity> ctrl = Robolectric.buildActivity(SkyWindowActivity.class).setup();
         final SkyWindowActivity a = ctrl.get();
         hand.a = a;

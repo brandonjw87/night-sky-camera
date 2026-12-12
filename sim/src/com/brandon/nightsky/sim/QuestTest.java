@@ -171,6 +171,59 @@ public final class QuestTest {
         }
         check("every third day of January and February: each ☾ up half an hour before its bedtime", ok == all, ok + " of " + all + " " + bad);
 
+        System.out.println("== 3.11's space station as the ☾: a pass before bedtime, about half such days");
+        int stDays = 0, stAll = 0;
+        boolean stWords = true, stHours = true, stNever = true, stSame = true, stFamily = true, stOpen = true, stBest = true;
+        String stEx = "", stOpenEx = "";
+        for (int k = 0; k < 40; k++) {
+            String day = Quests.after("2027-01-01", k);
+            List<SkyWindow.Pass> sEve = passes(day, 25544, 18, 40, 30), sLate = passes(day, 25544, 22, 30, 60), sLight = passes(day, 25544, 14, 0, 60);
+            Quests.Today sNone = make(day, null, null), sWith = make(day, null, sEve);
+            SkyHunt.Mission sEv = slotOf(sWith, Quests.EVENING);
+            stAll++;
+            if (sEv != null && "sat:25544".equals(sEv.id)) {
+                stDays++;
+                SkyWindow.Pass sP = sEve.get(0);
+                stWords &= sEv.words.equals("Catch the ISS at " + Quests.clock(sP.startMs, ET) + ", rising in the west");
+                stHours &= sEv.from == sP.startMs - 5 * 60_000L && sEv.until == sP.endMs + 5 * 60_000L && sEv.points == 100 && Quests.CARD.equals(sEv.kind);
+                stFamily &= words(make(day, null, sEve)).equals(words(sWith));
+                if (stEx.isEmpty()) {
+                    stEx = day + ": " + sEv.words + " (+" + sEv.points + ")";
+                    // open only round the pass: a catch 10 minutes before it rises does nothing for it, one as it flies does it
+                    SkyHunt sEarly = new SkyHunt(), sOn = new SkyHunt();
+                    Quests.set(sEarly, day, make(day, null, sEve));
+                    Quests.set(sOn, day, make(day, null, sEve));
+                    SkyHunt.Outcome sOe = sEarly.caught(d, d.get("sat:25544"), sP.startMs - 10 * 60_000L, false, ET, null);
+                    SkyHunt.Outcome sOo = sOn.caught(d, d.get("sat:25544"), sP.startMs + 2 * 60_000L, false, ET, null);
+                    stOpen = sOe.missions.isEmpty() && !slotOf(sEarly.missions, Quests.EVENING).done && slotOf(sOn.missions, Quests.EVENING).done
+                            && sOo.lines().contains("Quest done: " + sEv.words);
+                    stOpenEx = sOe.lines() + " / " + sOo.lines();
+                    // with Tiangong higher the same evening, Tiangong (and never Hubble)
+                    List<SkyWindow.Pass> sTwo = passes(day, 25544, 18, 40, 30);
+                    sTwo.addAll(passes(day, 48274, 19, 20, 70));
+                    sTwo.addAll(passes(day, 20580, 19, 0, 80));
+                    SkyHunt.Mission sTg = slotOf(make(day, null, sTwo), Quests.EVENING);
+                    stBest = sTg != null && "sat:48274".equals(sTg.id) && sTg.words.startsWith("Catch Tiangong at 7:20 PM");
+                    stEx += "; with Tiangong higher: " + (sTg == null ? "none" : sTg.words);
+                }
+            } else {
+                // the coin said no: the day exactly as without the pass (its coin is its own)
+                stSame &= words(sWith).equals(words(sNone));
+            }
+            // after bedtime (10:30 PM, past even Friday's) or by day: never
+            SkyHunt.Mission sEvL = slotOf(make(day, null, sLate), Quests.EVENING), sEvD = slotOf(make(day, null, sLight), Quests.EVENING);
+            stNever &= (sEvL == null || !sEvL.id.startsWith("sat:")) && (sEvD == null || !sEvD.id.startsWith("sat:"));
+            // no passes, an empty list, or only ones that don't count: the day's quests unchanged
+            stSame &= words(make(day, null, new ArrayList<SkyWindow.Pass>())).equals(words(sNone)) && words(make(day, null, sLate)).equals(words(sNone))
+                    && words(make(day, null, sLight)).equals(words(sNone)) && words(make(day, null)).equals(words(sNone));
+        }
+        check(String.format(Locale.US, "a pass at 6:40 PM is the ☾ on about half the days (%d of %d), worded with its time and where it rises, +100", stDays, stAll),
+                stDays >= 12 && stDays <= 28 && stWords && stHours && stFamily, stEx);
+        check("  open only round the pass: a catch 10 minutes before it rises does nothing for it, one as it flies does it", stOpen, stOpenEx);
+        check("  two stations up: the higher one (Tiangong), never Hubble", stBest, "");
+        check("a pass after bedtime (10:30 PM) or by day (2 PM) is never the ☾", stNever, "");
+        check("no passes, none that count, or the coin says no: the day's quests exactly as without them", stSame, "");
+
         System.out.println("== Sky Stamps and Breakthroughs");
         SkyHunt st = new SkyHunt();
         int[] days = {1, 3, 4, 8, 9, 12, 15};
@@ -320,6 +373,37 @@ public final class QuestTest {
         Quests.Today t = Quests.forDay(d, day, LAT, LON, ET, w, ev, new HashSet<String>());
         t.rise = DayGuide.day(LAT, LON, Quests.at(day, 12, 0, ET), ET).sunrise;
         return t;
+    }
+
+    /** As {@link #make(String, QuestSky.Weather)}, with the space stations' passes. */
+    static Quests.Today make(String day, QuestSky.Weather w, List<SkyWindow.Pass> passes) {
+        List<SkyWindow.Sky> ev = new ArrayList<SkyWindow.Sky>();
+        for (long t : Quests.evening(day, LAT, LON, ET)) ev.add(SkyWindow.sky(cat, t, LAT, LON, true));
+        Quests.Today t = Quests.forDay(d, day, LAT, LON, ET, w, ev, new HashSet<String>(), passes);
+        t.rise = DayGuide.day(LAT, LON, Quests.at(day, 12, 0, ET), ET).sunrise;
+        return t;
+    }
+
+    /** A 6-minute pass of satellite {@code norad} rising in the west at {@code h}:{@code m} on {@code day}, up to {@code alt}°. */
+    static List<SkyWindow.Pass> passes(String day, int norad, int h, int m, double alt) {
+        SkyWindow.Pass p = new SkyWindow.Pass();
+        p.norad = norad;
+        p.startMs = Quests.at(day, h, m, ET);
+        p.peakMs = p.startMs + 3 * 60_000L;
+        p.endMs = p.startMs + 6 * 60_000L;
+        p.startAzDeg = 265;
+        p.peakAzDeg = 340;
+        p.endAzDeg = 45;
+        p.maxAltDeg = alt;
+        p.mag = -2;
+        List<SkyWindow.Pass> out = new ArrayList<SkyWindow.Pass>();
+        out.add(p);
+        return out;
+    }
+
+    static SkyHunt.Mission slotOf(List<SkyHunt.Mission> ms, int slot) {
+        for (SkyHunt.Mission m : ms) if (m.slot == slot) return m;
+        return null;
     }
 
     /** One quest for a day (two new cards): enough for the album's quests to be the day's. */

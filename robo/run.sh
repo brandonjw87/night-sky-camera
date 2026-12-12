@@ -59,6 +59,9 @@
 #   robo/run.sh Quests               Sky Quests (3.12) on the Hunt tab at 10 AM on 16 January 2027, a made-up forecast: today's
 #                                    three and this week's, the cloud quest's Cloud Collector, Right now's Venus, the cloudy
 #                                    evening off the family goal, a quest caught (its stamp, streak, ta-da), Sam's own quests
+#   robo/run.sh TimeTravel           the Sky Window's 3.12 upgrades: Day ▶ held to 20 February (the Moon's card: the Earth's outer
+#                                    shadow, Mars 6° away), Coming up with Remind me and Show me, Line up on the Moon with the
+#                                    compass 6° off, Red after dark at 1 PM and 9 PM, White for a minute, White tonight
 #   robo/run.sh WatchCount           the meteor count on the Pixel Watch and the first night right (3.12): the camera check run by
 #                                    itself on the charger, screen-down at night (a camera that cuts to 4 s), the Tonight card's
 #                                    "Ready" line and the meteor plan's; 14 meteors counted on the paired watch (taps, a held

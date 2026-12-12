@@ -77,12 +77,12 @@ final class Hunt {
 
     /** Today's quests for a place, made if today's aren't yet (off the main thread). True if the album changed. */
     static boolean tonight(Context c, SkyHunt h, Locator.Place p, List<SkyWindow.Pass> passes, long nowMs) {
-        return QuestBook.ensure(c, h, p, nowMs); // 3.12 Sky Quests: today's (5 AM to 5 AM), the sky's days, the tips
+        return QuestBook.ensure(c, h, p, passes, nowMs); // 3.12 Sky Quests: today's (5 AM to 5 AM, a station pass can be the ☾), the sky's days, the tips
     }
 
     /** A day's quests for a place (off the main thread: the evening's skies are placed); null if they can't be made. */
     static List<SkyHunt.Mission> missionsFor(Context c, String night, Locator.Place p, List<SkyWindow.Pass> passes) {
-        return QuestBook.make(c, night, p, Hunters.active(c)); // 3.12 Sky Quests: the day's, the family's
+        return QuestBook.make(c, night, p, Hunters.active(c), passes); // 3.12 Sky Quests: the day's, the family's
     }
 
     /**
