@@ -418,6 +418,13 @@ final class WatchLink {
             else leaseUntil = 0;
         } else if ("unpair".equals(t)) {
             unpairedByWatch();
+        } else if ("tally".equals(t)) {
+            // 3.12 Watch count: the meteors counted on the watch, kept by night; the next status says how many came
+            if (via == null) {
+                leaseUntil = now + LEASE_MS;
+                relayAsked = true;
+            }
+            WatchMeteors.heard(ctx, m, now);
         } else if ("cmd".equals(t)) {
             if (via == null) {
                 leaseUntil = now + LEASE_MS;
@@ -629,10 +636,12 @@ final class WatchLink {
             j.put("lat", Math.round(place.latDeg * 10) / 10.0, 6).put("lon", Math.round(place.lonDeg * 10) / 10.0, 6);
         }
         String moonSig = moon(j, place);
+        // 3.12 Watch count: what the phone has of the watch's meteor count, and a shower's dark night
+        String eyeSig = WatchMeteors.status(ctx, j, place, capturing && Preset.METEORS.equals(prefs.preset()), System.currentTimeMillis());
         j.put("app", BuildInfo.VERSION);
         j.end();
         String sig = state + "|" + s.phase + "|" + headline + "|" + detail + "|" + frame + "/" + s.planned + "|" + s.muted + "|" + canStart + "|"
-                + prefs.preset() + "|" + setup + "|" + (pic ? s.previewVersion : -1) + "|" + Math.round(s.progress * 50) + "|" + moonSig;
+                + prefs.preset() + "|" + setup + "|" + (pic ? s.previewVersion : -1) + "|" + Math.round(s.progress * 50) + "|" + moonSig + "|" + eyeSig;
         return new String[]{j.toString(), sig};
     }
 

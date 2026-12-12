@@ -533,9 +533,16 @@ public final class EyeCount {
     /** The night's shower for the eye's "from the radiant" taps: the picture's, else the busiest worth a watch then (null: none). */
     public static MeteorShowers.Shower shower(MeteorShowers.Shower picture, long atMs, double latDeg) {
         if (picture != null) return picture;
+        return busiest(atMs, latDeg);
+    }
+
+    /** The busiest shower worth a watch at a moment from this latitude (its ZHR then), or null. */
+    public static MeteorShowers.Shower busiest(long atMs, double latDeg) {
         if (Double.isNaN(latDeg)) return null;
-        List<MeteorShowers.Shower> w = MeteorWatch.watchable(atMs, latDeg);
-        return w.isEmpty() ? null : w.get(0);
+        double lon = MeteorShowers.solarLongitude(Astro.jdUtc(atMs));
+        MeteorShowers.Shower best = null;
+        for (MeteorShowers.Shower s : MeteorWatch.watchable(atMs, latDeg)) if (best == null || s.zhr(lon) > best.zhr(lon)) best = s;
+        return best;
     }
 
     /** The faintest stars seen by eye from a photo's measured sky brightness (magnitudes per square arcsecond; NaN: none). */
