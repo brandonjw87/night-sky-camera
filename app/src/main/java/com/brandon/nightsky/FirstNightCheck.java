@@ -38,8 +38,8 @@ final class FirstNightCheck {
         void keepAwake(boolean on);
     }
 
-    /** How often it looks (ms). */
-    static final long TICK_MS = 2000;
+    /** How often it looks (ms); and once the camera's measured, now and then (the findings can be forgotten in the settings). */
+    static final long TICK_MS = 2000, IDLE_MS = 60_000;
 
     private final Activity a;
     private final Prefs prefs;
@@ -49,9 +49,9 @@ final class FirstNightCheck {
     private MotionMonitor motion;
     private CameraCheck check;
     private String cam;
-    private boolean on, awake;
-    /** What the check is doing now ("" when none runs), for the tests. */
-    volatile String state = "";
+    private boolean on, awake, idle;
+    /** What the check is doing now ("" when none runs), and why it waits, for the tests. */
+    volatile String state = "", why = "";
 
     FirstNightCheck(Activity a, Prefs prefs, Handler main, Host host) {
         this.a = a;
@@ -91,7 +91,7 @@ final class FirstNightCheck {
         public void run() {
             if (!on) return;
             step();
-            if (on) main.postDelayed(this, TICK_MS);
+            if (on) main.postDelayed(this, idle ? IDLE_MS : TICK_MS);
         }
     };
 
@@ -100,6 +100,7 @@ final class FirstNightCheck {
         if (check != null) {
             // picked up, or turned over: stop, and try another time
             if (motion != null && motion.stillNs() == 0) {
+                why = "picked up while it checked";
                 stopCheck();
                 setAwake(false);
             }
@@ -108,9 +109,10 @@ final class FirstNightCheck {
         if (cam == null) cam = FocusCalibrator.cameraOf(a);
         FirstNight.Input in = new FirstNight.Input();
         in.measured = cam == null || !prefs.cameraFacts(cam).isEmpty();
+        idle = in.measured;
         if (in.measured) {
-            // nothing more to do until the app comes back to the screen (the facts may be forgotten by then)
-            on = false;
+            // nothing to do: it looks again now and then
+            why = cam == null ? "no camera" : "measured already";
             stopMotion();
             setAwake(false);
             return;
@@ -125,7 +127,9 @@ final class FirstNightCheck {
         // the motion sensors only while the rest is right (they cost a little battery)
         in.gravityZ = -9.81;
         in.stillMs = Long.MAX_VALUE;
-        if (FirstNight.decide(in).verdict != FirstNight.Verdict.RUN) {
+        FirstNight.Decision pre = FirstNight.decide(in);
+        if (pre.verdict != FirstNight.Verdict.RUN) {
+            why = pre.why;
             stopMotion();
             setAwake(false);
             return;
@@ -137,6 +141,7 @@ final class FirstNightCheck {
         in.gravityZ = motion.known() ? (motion.faceDown() ? -9.81 : 0) : Double.NaN;
         in.stillMs = motion.stillNs() / 1_000_000L;
         FirstNight.Decision d = FirstNight.decide(in);
+        why = d.verdict == FirstNight.Verdict.RUN ? "running" : d.why;
         setAwake(d.soon);
         if (d.verdict == FirstNight.Verdict.RUN) start(now);
     }

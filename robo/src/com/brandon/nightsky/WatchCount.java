@@ -129,18 +129,28 @@ public class WatchCount {
         cam.maxExposureNs = 4_000_000_000L;
         battery(70, true);
         Night.backHome();
+        // this evening, Night Sky comes back to the screen (its look-out starts looking at once)
+        Monkey.ctrl.pause().stop();
+        Night.run(500);
+        Monkey.ctrl.restart().start().resume();
         Shots.call(Monkey.a, "showHome", new Class<?>[0]);
         Night.run(500);
         final MainActivity main = (MainActivity) Monkey.a;
         // in the hand, on its charger: nothing runs
         Night.hold(30_000);
-        check("held in the hand for 30 s: the check doesn't start", !main.firstNight().running() && cam.opens == 0, cam.opens + " camera opens");
+        check("held in the hand for 30 s: the check doesn't start", !main.firstNight().running() && cam.opens == 0,
+                cam.opens + " camera opens; it waits: " + main.firstNight().why);
         // put down screen-down
         Night.putDown();
         long putAt = SystemClock.elapsedRealtime();
         boolean started = false, awake = false;
+        String said = "";
         while (SystemClock.elapsedRealtime() < putAt + 90_000) {
             Night.step();
+            if (!main.firstNight().why.equals(said)) {
+                said = main.firstNight().why;
+                Monkey.say(String.format(Locale.US, "    %.1f s after it was put down: %s", (SystemClock.elapsedRealtime() - putAt) / 1000.0, said));
+            }
             if (main.firstNight().running()) {
                 started = true;
                 awake = main.getWindow().getDecorView().getKeepScreenOn();
@@ -217,7 +227,7 @@ public class WatchCount {
         sbt.setEnabled(false);
         Night.wristPart = "count";
         try {
-            countOn(ctx);
+            countOn(ctx, relay);
         } finally {
             if (Night.wctl != null) {
                 try {
@@ -233,7 +243,19 @@ public class WatchCount {
         }
     }
 
-    static void countOn(final Context ctx) throws Exception {
+    /** The status the phone sends the watch now (its own words, for the log). */
+    static String phoneStatus() {
+        try {
+            java.lang.reflect.Method m = WatchLink.class.getDeclaredMethod("status", SessionController.Status.class);
+            m.setAccessible(true);
+            String[] r = (String[]) m.invoke(Monkey.svc.watch(), Monkey.svc.controller().status());
+            return r[0].length() + " chars: " + r[0];
+        } catch (Exception e) {
+            return "(" + e + ")";
+        }
+    }
+
+    static void countOn(final Context ctx, com.brandon.nightsky.sim.MockNtfy relay) throws Exception {
         // paired over the internet, as the wrist scenario does
         Night.wctl = Robolectric.buildActivity(com.brandon.nightsky.watch.WatchActivity.class).setup();
         Night.wa = Night.wctl.get();
@@ -273,12 +295,15 @@ public class WatchCount {
                 return "capturing".equals(WatchProbe.state(ctx)) && Monkey.svc.controller().status().done >= 2;
             }
         }, 10 * 60_000L)) return;
-        Night.untilW("a shower's dark night in the phone's status", new Night.Check() {
+        if (!Night.untilW("a shower's dark night in the phone's status", new Night.Check() {
             @Override
             public boolean ok() {
                 return CountProbe.statusHas(ctx, "count");
             }
-        }, 30_000);
+        }, 30_000)) {
+            Monkey.say("    the phone's status now: " + phoneStatus());
+            Monkey.say("    the relay: " + relay.publishes.get() + " published, " + relay.refused.get() + " refused");
+        }
         Night.wshot("capturing");
         String shower = CountProbe.status(ctx, "count", "shower");
         check("the capturing screen on a shower's dark night takes a hold (" + shower + ")", CountProbe.ways(wa).contains("holds") && !shower.isEmpty(),
