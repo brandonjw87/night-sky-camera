@@ -93,8 +93,8 @@ public final class QuestSky {
     /** The cloud cards the day quest can ask for: {id, name, a few words}. */
     static final String[][] GENERA = {
             {"cloud:ci", "cirrus", "thin high cloud"}, {"cloud:cs", "cirrostratus", "a milky high veil"},
-            {"cloud:cc", "cirrocumulus", "tiny high ripples, the mackerel sky"}, {"cloud:ac", "altocumulus", "rows of middle-height puffs"},
-            {"cloud:as", "altostratus", "a grey middle sheet, the Sun a blur"}, {"cloud:cu", "cumulus", "puffy heaps"},
+            {"cloud:cc", "cirrocumulus", "tiny high ripples (a mackerel sky)"}, {"cloud:ac", "altocumulus", "rows of middle-height puffs"},
+            {"cloud:as", "altostratus", "a grey middle sheet (the Sun a blur)"}, {"cloud:cu", "cumulus", "puffy heaps"},
             {"cloud:sc", "stratocumulus", "grey lumps and rolls"}, {"cloud:st", "stratus", "a flat grey layer"}};
 
     /** Whether hour {@code i} has the cloud ({@link #GENERA}' k-th). */
@@ -135,6 +135,14 @@ public final class QuestSky {
                 : !o.clear.isEmpty() ? o.clear : o.plane;
         if (tier.isEmpty()) return null;
         return tier.get(r.nextInt(tier.size()));
+    }
+
+    /** Every ☀ quest a day's forecast offers, best tier or not (their ids): what {@link #dayQuest} picks from. */
+    public static List<String> offered(Weather w, String day, double lat, double lon, TimeZone tz, Set<String> everyoneHas) {
+        Offer o = offer(w, day, lat, lon, tz, everyoneHas);
+        List<String> out = new ArrayList<String>();
+        for (List<SkyHunt.Mission> l : new List[]{o.snow, o.halo, o.cloud, o.clear, o.plane}) for (SkyHunt.Mission m : l) out.add(m.id);
+        return out;
     }
 
     static Offer offer(Weather w, String day, double lat, double lon, TimeZone tz, Set<String> everyoneHas) {
@@ -237,9 +245,9 @@ public final class QuestSky {
         return o;
     }
 
-    /** "after 1 PM" (the hour), or "this morning" when it's the start of the day's light. */
+    /** "after 1 PM" (the hour), or "today" when it's there from the start of the day's light. */
     static String after(long ms, long sunrise, TimeZone tz) {
-        if (ms <= sunrise + HOUR + HALF) return "this morning";
+        if (ms <= sunrise + HOUR + HALF) return "today";
         return "after " + Quests.clock(ms, tz);
     }
 
@@ -300,7 +308,7 @@ public final class QuestSky {
         }
         if (n < 6) return null;
         SkyHunt.Mission m = card("moon", "Catch the Moon by day: in the " + DayGuide.way(az) + " " + (first <= dd.sunrise + HOUR ? "this morning"
-                : "after " + Quests.clock(first, tz)), "find", first - HALF, last + HALF);
+                : "from " + Quests.clock(first, tz)), "find", first - HALF, last + HALF);
         return m;
     }
 

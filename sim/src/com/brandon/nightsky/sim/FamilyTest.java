@@ -2,6 +2,7 @@ package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.Family;
+import com.brandon.nightsky.processing.Quests;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 
@@ -303,6 +304,56 @@ public final class FamilyTest {
                         && noFirst && gone && four.active == 1 && four.hunters.size() == 3, "");
         check("names tidied: \"  Sam   the  Great Explorer \" kept as 16 letters", "Sam the Great Ex".equals(Family.clean("  Sam   the  Great Explorer ")),
                 Family.clean("  Sam   the  Great Explorer "));
+
+        System.out.println("== 3.12 Sky Quests: each cloudy evening takes a seventh off the goal");
+        boolean never = true;
+        for (int t = Family.MIN_TARGET; t <= Family.MAX_TARGET; t++) {
+            for (int c = 0; c <= 7; c++) {
+                int gl = Quests.goal(t, c);
+                never &= gl <= t && gl >= Math.min(t, Quests.MIN_GOAL) && (c > 0 || gl == t);
+            }
+        }
+        check("the goal: a target of 21 with 3 cloudy evenings is 12, with 7 is 5; never over the target nor under 5", Quests.goal(21, 3) == 12
+                && Quests.goal(21, 7) == 5 && never, Quests.goal(21, 3) + ", " + Quests.goal(21, 7));
+        // the week of 11 January 2027: its target made 21, three cloudy evenings (and a frozen day that wasn't one) in Dad's album
+        Family f6 = family();
+        Family.Goal g6 = f6.goal("2027-01-11", Arrays.asList(load(1), load(2)));
+        g6.target = 21;
+        save(f6);
+        SkyHunt dad6 = load(1);
+        for (String night : new String[]{"2027-01-11", "2027-01-12", "2027-01-13"}) dad6.quests.sky.put(night, Quests.CLOUDY);
+        dad6.quests.sky.put("2027-01-14", Quests.FROZEN);
+        dad6.quests.sky.put("2027-01-04", Quests.CLOUDY);
+        save(dad6);
+        List<Integer> met6 = week(d, "2027-01-11", 14, earned);
+        Family.Goal w6 = family().goals.get("2027-01-11");
+        check("a target of 21 and 3 cloudy evenings: the goal down to 12, met at the 12th catch", w6 != null && w6.target == 21 && w6.cloudy == 3
+                && w6.goalNow() == 12 && w6.met && met6.equals(Arrays.asList(12)), w6 == null ? "none" : w6.cloudy + " cloudy, goal " + w6.goalNow()
+                + ", met at " + met6);
+        Family fk = Family.fromJson(family().toJson());
+        check("  kept with the goal: its cloudy evenings", fk.goals.get("2027-01-11") != null && fk.goals.get("2027-01-11").cloudy == 3
+                && fk.goals.get("2027-01-04").cloudy == 0, "");
+        Family nf = new Family();
+        nf.add("Sam");
+        SkyHunt a1 = new SkyHunt(), a2 = new SkyHunt();
+        a2.hunter = 2;
+        Family.Goal clearWeek = nf.goal("2027-01-11", Arrays.asList(a1, a2));
+        a1.quests.sky.put("2027-01-19", Quests.CLOUDY);
+        a2.quests.sky.put("2027-01-20", Quests.CLOUDY);
+        Family nf2 = new Family();
+        nf2.add("Sam");
+        Family.Goal cloudyWeek = nf2.goal("2027-01-18", Arrays.asList(a1, a2));
+        check("a family's first week: still 10 (and 7 to meet with 2 cloudy evenings: the goal, not the target)", clearWeek.target == 10
+                && clearWeek.goalNow() == 10 && cloudyWeek.target == 10 && cloudyWeek.goalNow() == 7, cloudyWeek.target + ", " + cloudyWeek.goalNow());
+        SkyHunt dadOwl = load(1);
+        dadOwl.badges.put("owl", 1796360000000L);
+        save(dadOwl);
+        switchTo(2);
+        catchNow(d, next(d, load(1), load(2)).id, evening("2027-01-16") + 3600_000L, false);
+        switchTo(1);
+        SkyHunt dadBack = load(1), samBack = load(2);
+        check("Night Owl, earned before 3.12: kept through turns and a catch, shown to its hunter (and not to Sam)", dadBack.badges.containsKey("owl")
+                && Quests.badgesFor(dadBack).contains(SkyHunt.badge("owl")) && !Quests.badgesFor(samBack).contains(SkyHunt.badge("owl")), "");
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }

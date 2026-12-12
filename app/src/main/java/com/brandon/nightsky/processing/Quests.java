@@ -470,6 +470,17 @@ public final class Quests {
         return t;
     }
 
+    /**
+     * A day's quests for a place from its forecast ({@code w}, null for none) and its evening's sky ({@code evening}, at
+     * {@link #evening}'s moments): the ☀ ({@link QuestSky#dayQuest}), the ☾, the ✦ and the week's. {@code everyoneHas}: the
+     * rarer cards every hunter has (the ☀ doesn't ask for them).
+     */
+    public static Today forDay(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, QuestSky.Weather w,
+                               List<SkyWindow.Sky> evening, java.util.Set<String> everyoneHas) {
+        SkyHunt.Mission sun = QuestSky.dayQuest(w, day, latDeg, lonDeg, tz, everyoneHas, random(day, latDeg, lonDeg, DAY));
+        return make(d, day, latDeg, lonDeg, tz, sun, evening, QuestSky.layers(w, day, latDeg, lonDeg, tz));
+    }
+
     /** The evening's moments the ☾ and the ✦ look at: every 15 minutes from the end of civil twilight to bedtime (none when it's light till then). */
     public static long[] evening(String day, double latDeg, double lonDeg, TimeZone tz) {
         long dusk = Tonight.crossing(at(day, 12, 0, tz), 12 * 3600_000L, Tonight.CIVIL_DEG, latDeg * Astro.DEG, lonDeg * Astro.DEG, false, false);
@@ -523,11 +534,11 @@ public final class Quests {
         return out;
     }
 
-    /** "high in the east by 7 PM". */
+    /** "high in the east from 7 PM" (the first quarter hour it's well up in a dark enough sky). */
     static String where(Up u, TimeZone tz) {
         String h = u.alt >= 45 ? "high" : u.alt >= 30 ? "halfway up" : "low";
         long q = 15 * 60_000L, t = (u.ms + q - 1) / q * q;
-        return h + " in the " + DayGuide.way(u.az) + " by " + clock(t, tz);
+        return h + " in the " + DayGuide.way(u.az) + " from " + clock(t, tz);
     }
 
     static String name(SkyHunt.Card c) {
@@ -605,7 +616,7 @@ public final class Quests {
                 {"phases", SET, phases.toString(), "2", "Catch the Moon in 2 phases", "moon"},
                 {"planet", SET, planets.toString(), "1", "Catch a planet, by day or by night", ""},
                 {"new5", NEW, "", "5", "Find 5 new cards", ""},
-                {"measure", SET, MEASURES, "1", "Make a Day measurement: the Earth, a rainbow, the Sun's turn...", ""}};
+                {"measure", SET, MEASURES, "1", "Make a Day measurement (the Earth, a rainbow, the Sun's turn)", ""}};
         List<String[]> pick = new ArrayList<String[]>();
         Collections.addAll(pick, all);
         Collections.shuffle(pick, random(week, latDeg, lonDeg, WEEK));
@@ -635,8 +646,8 @@ public final class Quests {
 
     /**
      * A tip from the sky: the best Rare-or-better card {@code h} hasn't caught that's 20° up in one of {@code skies} (the
-     * next seven evenings), scored by magnitude + (40 - altitude) / 10, two more within 10° of the Moon; lowest best.
-     * "" when none is.
+     * next seven evenings), scored by magnitude (6 for what only the window shows: a black hole, a spacecraft) + (40 -
+     * altitude) / 10, two more within 10° of the Moon; lowest best. "" when none is.
      */
     public static String tip(SkyHunt.Deck d, SkyHunt h, List<SkyWindow.Sky> skies, TimeZone tz) {
         SkyHunt.Card best = null;
@@ -656,7 +667,7 @@ public final class Quests {
                 }
                 double alt = Astro.altitude(e) / Astro.DEG;
                 if (alt < SkyHunt.MISSION_ALT) continue;
-                double mag = Double.isNaN(c.mag) ? 4 : c.mag, score = mag + (40 - alt) / 10;
+                double score = (Double.isNaN(c.mag) ? 6 : c.mag) + (40 - alt) / 10;
                 SkyWindow.Item moon = s.find("Moon");
                 if (moon != null && moon.enu != null && moon.altDeg > 0 && Astro.sep(e, moon.enu) / Astro.DEG < 10) score += 2;
                 if (score < bestScore) {
@@ -672,8 +683,8 @@ public final class Quests {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEEE d MMMM", Locale.US);
         f.setTimeZone(tz);
         String high = bestAlt >= 45 ? "high" : bestAlt >= 30 ? "halfway up" : "low";
-        return String.format(Locale.US, "A tip from the sky: find %s, %s in the %s at %s on %s. It's worth %d.", name(best), high, DayGuide.way(bestAz),
-                clock(bestSky.utcMs, tz), f.format(new java.util.Date(bestSky.utcMs)), best.points);
+        return String.format(Locale.US, "A tip from the sky: find %s, %s in the %s at %s on %s. A %s card, +%d!", name(best), high, DayGuide.way(bestAz),
+                clock(bestSky.utcMs, tz), f.format(new java.util.Date(bestSky.utcMs)), Foils.tier(best).word, best.points);
     }
 
     // ------------------------------------------------------------------------------------------------

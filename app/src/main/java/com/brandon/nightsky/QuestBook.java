@@ -87,10 +87,9 @@ final class QuestBook {
             t.addAll(Quests.fresh(from.missions));
         } else {
             QuestSky.Weather w = QuestSky.parse(Forecasts.json(c, p.latDeg, p.lonDeg));
-            SkyHunt.Mission sun = QuestSky.dayQuest(w, day, p.latDeg, p.lonDeg, tz, everyoneHas(albums), Quests.random(day, p.latDeg, p.lonDeg, Quests.DAY));
             List<SkyWindow.Sky> evening = new ArrayList<SkyWindow.Sky>();
             for (long ms : Quests.evening(day, p.latDeg, p.lonDeg, tz)) evening.add(SkyWindow.sky(cat, ms, p.latDeg, p.lonDeg, true));
-            t.addAll(Quests.make(d, day, p.latDeg, p.lonDeg, tz, sun, evening, QuestSky.layers(w, day, p.latDeg, p.lonDeg, tz)));
+            t.addAll(Quests.forDay(d, day, p.latDeg, p.lonDeg, tz, w, evening, everyoneHas(albums)));
         }
         DayGuide.Day dd = DayGuide.day(p.latDeg, p.lonDeg, Quests.at(day, 12, 0, tz), tz);
         t.rise = dd.sunrise;

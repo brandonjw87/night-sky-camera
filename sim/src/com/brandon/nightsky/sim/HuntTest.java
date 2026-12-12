@@ -5,6 +5,7 @@ import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.Constellations;
 import com.brandon.nightsky.processing.MeteorShowers;
 import com.brandon.nightsky.processing.MoonGeo;
+import com.brandon.nightsky.processing.Quests;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
@@ -227,13 +228,14 @@ public final class HuntTest {
         int before = h.points;
         check("ranks: Stargazer, then Sky Scout at 100", "Stargazer".equals(SkyHunt.RANKS[SkyHunt.rank(99)]) && "Sky Scout".equals(SkyHunt.RANKS[SkyHunt.rank(100)])
                 && "Galactic Legend".equals(SkyHunt.RANKS[SkyHunt.rank(99999)]) && Math.abs(SkyHunt.rankProgress(200) - 0.5) < 1e-9, before + " points now");
-        // a catch after midnight: Night Owl; one in the evening, not
+        // a catch after midnight, one in the evening: 3.12 Sky Quests made Night Owl one only those who earned it keep (QuestTest)
         SkyHunt early = new SkyHunt(), late = new SkyHunt();
         early.caught(d, d.get("con:Cas"), MoonshotTest.utc(2026, 12, 3, 2, 30), false, ET, null);
         SkyHunt.Outcome owl = late.caught(d, d.get("con:Cas"), MoonshotTest.utc(2026, 12, 3, 6, 30), false, ET, null);
         boolean gotOwl = false;
         for (SkyHunt.Badge b : owl.badges) gotOwl |= "owl".equals(b.id);
-        check("a catch at 1:30 AM: Night Owl; at 9:30 PM, not", gotOwl && !early.badges.containsKey("owl"), owl.lines().toString());
+        check("a catch at 1:30 AM: no Night Owl now (3.12: kept by those who earned it, not earned any more); at 9:30 PM, none either",
+                !gotOwl && !late.badges.containsKey("owl") && !early.badges.containsKey("owl"), owl.lines().toString());
         SkyHunt p = new SkyHunt();
         for (String id : new String[]{"planet:Mercury", "planet:Venus", "planet:Mars", "planet:Jupiter"}) p.caught(d, d.get(id), now, false, ET, null);
         SkyHunt.Outcome five = p.caught(d, d.get("planet:Saturn"), now, false, ET, null);
@@ -295,7 +297,7 @@ public final class HuntTest {
         int pts = g.points;
         SkyHunt.Outcome done1 = g.caught(d, d.get(m1.get(1).id), now + 1000, false, ET, null);
         SkyHunt.Outcome done2 = g.caught(d, d.get(m1.get(2).id), now + 2000, false, ET, null);
-        check("missions done: their points, and all three's bonus", g.missionsDone() == 3 && done2.allMissions && g.streak == 1
+        check("missions done: their points, and all three's bonus", g.missionsDone() == 3 && done2.allMissions
                 && done2.points == d.get(m1.get(2).id).points + m1.get(2).points + 100 && done1.missions.size() == 1,
                 (g.points - pts) + " points; " + done2.lines());
         // the next night: all three again, a streak of two (and the bonus grows)
@@ -303,13 +305,34 @@ public final class HuntTest {
         long next = now + 24 * 3600_000L;
         SkyHunt.Outcome last = null;
         for (SkyHunt.Mission m : m2) last = g.caught(d, d.get(m.id), next, false, ET, null);
-        check("the next night too: two in a row", last != null && last.allMissions && g.streak == 2 && last.lines().toString().contains("2 nights in a row"),
-                last == null ? "" : last.lines().toString());
+        check("the next night too: all three again, the bonus again (3.12: the streak is the clear-sky one)", last != null && last.allMissions
+                && last.points >= 100 && last.lines().toString().contains("All three of tonight's missions!"), last == null ? "" : last.lines().toString());
         // a night missed: the streak starts again
         List<SkyHunt.Mission> m4 = missions(cat, d, night4);
         g.setNight(night4, m4);
         for (SkyHunt.Mission m : m4) last = g.caught(d, d.get(m.id), now + 3 * 24 * 3600_000L, false, ET, null);
-        check("a night missed: the streak from one again, the best kept", g.streak == 1 && g.bestStreak == 2, g.streak + " (best " + g.bestStreak + ")");
+        // 3.12 Sky Quests: the clear-sky streak: clear (a catch), cloudy (none), clear (a catch) keeps it going
+        SkyHunt cs = new SkyHunt();
+        String c1 = night, c2 = SkyHuntNights.after(night, 1), c3 = SkyHuntNights.after(night, 2);
+        cs.quests.sky.put(c1, 0);
+        cs.quests.sky.put(c2, Quests.FROZEN | Quests.CLOUDY);
+        cs.quests.sky.put(c3, 0);
+        for (String qd : new String[]{c1, c3}) {
+            SkyHunt.Mission q = new SkyHunt.Mission();
+            q.id = "q:new2";
+            q.slot = Quests.ANY;
+            q.kind = Quests.NEW;
+            q.need = 2;
+            q.points = 100;
+            q.from = Quests.startOf(qd, ET);
+            q.until = Quests.endOf(qd, ET);
+            List<SkyHunt.Mission> ql = new ArrayList<SkyHunt.Mission>();
+            ql.add(q);
+            cs.setNight(qd, ql);
+            cs.caught(d, jup, Quests.at(qd, 21, 0, ET), false, ET, null);
+        }
+        check("clear, cloudy, clear: a clear-sky streak of 2 (the cloudy day neither breaks it nor adds)", cs.quests.clear == 2 && cs.quests.best == 2
+                && Quests.streakNow(cs, c3) == 2 && cs.quests.stampN == 2, cs.quests.clear + " (best " + cs.quests.best + ")");
         g.setNight(night4, missions(cat, d, night4));
         check("the same night again: what's done stays done", g.missionsDone() == 3, "");
 
