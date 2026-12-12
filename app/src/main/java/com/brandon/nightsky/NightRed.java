@@ -247,11 +247,11 @@ final class NightRed {
         });
         card.addView(afterDark, TimeTravelUi.gap(a, 8));
         card.setVisibility(View.GONE);
-        // over the bottom's row of chips (only while it's wanted, so the chips keep their room)
-        View bar = (View) a.bRed.getParent();
+        // where a thing's card goes, just after it (only while it's wanted, so the chips keep their room); rows other
+        // features keep right over the chips (Mars's Paths) stay there
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = a.dp(6);
-        a.bottomBar.addView(card, a.bottomBar.indexOfChild(bar), lp);
+        a.bottomBar.addView(card, a.bottomBar.indexOfChild(a.cardBox) + 1, lp);
     }
 
     /** The card: during White for a minute, or when asked for by a long press on Red. */
@@ -275,7 +275,10 @@ final class NightRed {
             redNow.setVisibility(minute || !a.red ? View.VISIBLE : View.GONE);
             if (afterDark.isChecked() != afterDarkOn()) afterDark.setChecked(afterDarkOn());
         }
-        if (show != (card.getVisibility() == View.VISIBLE)) card.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show != (card.getVisibility() == View.VISIBLE)) {
+            card.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) a.hideTip(); // the first look's tip goes, as for a thing's card
+        }
         backOn(show);
     }
 

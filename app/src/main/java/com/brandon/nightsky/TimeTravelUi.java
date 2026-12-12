@@ -249,6 +249,7 @@ final class TimeTravelUi {
         }
         a.closeInView();
         a.closeCard();
+        a.hideTip();
         a.findBox.setVisibility(View.GONE);
         place();
         panel.setVisibility(View.VISIBLE);
