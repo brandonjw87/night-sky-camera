@@ -143,7 +143,7 @@ public final class SkyHuntActivity extends Activity {
                 final SkyHunt.Deck d = Hunt.deck(ctx);
                 final SkyHunt h = Hunt.load(ctx);
                 Locator.Place p = Locator.best(ctx, prefs);
-                long now = System.currentTimeMillis();
+                long now = QuestBook.now(); // 3.12 Sky Quests (robot seam): the quests' clock
                 List<SkyWindow.Pass> passes = null;
                 try {
                     SatCatalog cat = Satellites.catalogNow(ctx);
@@ -336,8 +336,9 @@ public final class SkyHuntActivity extends Activity {
         rclp.leftMargin = dp(12);
         row.addView(rc, rclp);
         you.addView(row);
+        final List<SkyHunt.Badge> badgeList = com.brandon.nightsky.processing.Quests.badgesFor(hunt); // 3.12: Night Owl only for those who have it
         countText = text(String.format(Locale.US, "%d of %d cards · %d of %d badges", hunt.caught.size(), deck.cards.size(), hunt.badges.size(),
-                SkyHunt.BADGES.length), 14, GREY, false);
+                badgeList.size()), 14, GREY, false);
         you.addView(countText, gap(8));
         Button go = button("Go hunting in the Sky Window", true);
         go.setOnClickListener(new View.OnClickListener() {
@@ -349,47 +350,9 @@ public final class SkyHuntActivity extends Activity {
         you.addView(go, gap(10));
         col.addView(you, gap(12));
 
-        // tonight's missions
-        LinearLayout ms = card();
-        ms.addView(text("Tonight's missions", 18, GOLD, true));
-        if (hunt.missions.isEmpty()) {
-            ms.addView(text("Allow location in the Sky Window, and tonight's three missions show here.", 14, GREY, false), gap(4));
-        }
-        // the two tabs agree (3.11): by day, when they can be done, and no Find into a daylit Sky tab
-        final boolean later = !missionsLater.isEmpty() && !hunt.missions.isEmpty();
-        if (later) ms.addView(text(missionsLater, 14, WHITE, false), gap(4));
-        for (final SkyHunt.Mission m : hunt.missions) {
-            LinearLayout mr = new LinearLayout(this);
-            mr.setOrientation(LinearLayout.HORIZONTAL);
-            mr.setGravity(Gravity.CENTER_VERTICAL);
-            TextView mark = text(m.done ? "✓" : "○", 20, m.done ? GREEN : GREY, true);
-            mr.addView(mark, new LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.WRAP_CONTENT));
-            String lvl = m.level == 0 ? "Easy" : m.level == 1 ? "Medium" : "Hard";
-            TextView w = text(m.words + "\n" + lvl + " · +" + m.points + " points", 14, m.done ? GREY : WHITE, false);
-            mr.addView(w, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            final SkyHunt.Card c = deck.get(m.id);
-            if (!m.done && c != null && !findName(c).isEmpty() && !later) {
-                Button f = chip("Find");
-                f.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        find(c);
-                    }
-                });
-                mr.addView(f);
-            }
-            missionRows.add(mr);
-            ms.addView(mr, gap(8));
-        }
-        if (!hunt.missions.isEmpty()) {
-            int done = hunt.missionsDone();
-            String st = hunt.streak > 0 && (hunt.streakNight.equals(hunt.night) || SkyHunt.nightBefore(hunt.night).equals(hunt.streakNight))
-                    ? String.format(Locale.US, "Streak: %d night%s in a row%s", hunt.streak, hunt.streak == 1 ? "" : "s",
-                    hunt.bestStreak > hunt.streak ? " (best " + hunt.bestStreak + ")" : "")
-                    : "All three in a night starts a streak: nights in a row earn more";
-            ms.addView(text(done + " of " + hunt.missions.size() + " done tonight · " + st, 13, GOLD, false), gap(10));
-        }
-        col.addView(ms, gap(12));
+        // 3.12 Sky Quests: today's quests, the stamps and the clear-sky streak, this week's (in place of tonight's missions)
+        QuestViews.add(this, col);
+        col.addView(new View(this), gap(12));
         col.addView(text("How to play: hold the middle of the Sky Window on something in the sky for a second to catch it. New cards earn "
                 + "points, and double when the stars check the catch (after dark, once the labels lock onto the stars); a card caught "
                 + "without the lock earns the rest when caught again with it. The Moon counts again in each new phase. Nothing below the "
@@ -398,16 +361,16 @@ public final class SkyHuntActivity extends Activity {
 
         // the badges
         LinearLayout bs = card();
-        bs.addView(text(String.format(Locale.US, "Badges · %d of %d", hunt.badges.size(), SkyHunt.BADGES.length), 18, GOLD, true));
+        bs.addView(text(String.format(Locale.US, "Badges · %d of %d", hunt.badges.size(), badgeList.size()), 18, GOLD, true));
         LinearLayout brow = null;
         int bpx = (getResources().getDisplayMetrics().widthPixels - dp(60)) / BADGES_PER_ROW;
-        for (int i = 0; i < SkyHunt.BADGES.length; i++) {
+        for (int i = 0; i < badgeList.size(); i++) {
             if (i % BADGES_PER_ROW == 0) {
                 brow = new LinearLayout(this);
                 brow.setOrientation(LinearLayout.HORIZONTAL);
                 bs.addView(brow, gap(8));
             }
-            final SkyHunt.Badge g = SkyHunt.BADGES[i];
+            final SkyHunt.Badge g = badgeList.get(i);
             final boolean got = hunt.badges.containsKey(g.id);
             LinearLayout bc = new LinearLayout(this);
             bc.setOrientation(LinearLayout.VERTICAL);
@@ -426,7 +389,7 @@ public final class SkyHuntActivity extends Activity {
             });
             brow.addView(bc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        if (brow != null) for (int k = SkyHunt.BADGES.length % BADGES_PER_ROW; k > 0 && k < BADGES_PER_ROW; k++) {
+        if (brow != null) for (int k = badgeList.size() % BADGES_PER_ROW; k > 0 && k < BADGES_PER_ROW; k++) {
             brow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         }
         col.addView(bs, gap(12));
@@ -516,8 +479,9 @@ public final class SkyHuntActivity extends Activity {
         if (k != null) w = "Caught " + new SimpleDateFormat("d MMM", Locale.US).format(new Date(k.firstMs)) + (k.locked ? " ★" : "")
                 + (Foils.isFoil(k) ? " ✦" : ""); // foils (3.11)
         else w = hints.containsKey(c.id) ? hints.get(c.id) : "";
-        if (k == null && hunt.missionOpen(c.id)) w = "Tonight's mission! " + w;
-        TextView sub = text(w, 11, k != null ? GREEN : hunt.missionOpen(c.id) ? GOLD : DIM, false);
+        boolean quest = hunt.missionOpen(c.id, QuestBook.now()); // 3.12 Sky Quests: one of today's, open now
+        if (k == null && quest) w = "Today's quest! " + w;
+        TextView sub = text(w, 11, k != null ? GREEN : quest ? GOLD : DIM, false);
         sub.setMaxLines(2);
         l.addView(sub);
         l.setOnClickListener(new View.OnClickListener() {

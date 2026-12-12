@@ -320,10 +320,11 @@ final class FamilyViews {
         c.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, a.dp(1))));
         ((LinearLayout.LayoutParams) rule.getLayoutParams()).topMargin = a.dp(10);
         TextView gt = text(a, g.met ? String.format(Locale.US, "Family goal met! %d catches together ✓", g.got)
-                : String.format(Locale.US, "Family goal: %d of %d catches together", Math.min(g.got, g.target), g.target), 15, g.met ? GREEN : WHITE, true);
+                : String.format(Locale.US, "Family goal: %d of %d catches together", Math.min(g.got, g.goalNow()), g.goalNow()), 15, g.met ? GREEN : WHITE, true);
         gt.setTag(GOAL);
         c.addView(gt, gap(a, 8));
-        c.addView(bar(a, g.target > 0 ? g.got / (double) g.target : 0, g.met ? GREEN : GOLD), gap(a, 4));
+        c.addView(bar(a, g.goalNow() > 0 ? g.got / (double) g.goalNow() : 0, g.met ? GREEN : GOLD), gap(a, 4));
+        if (g.cloudy > 0 && !g.met) c.addView(QuestViews.cloudyLine(a, g), gap(a, 4)); // 3.12 Sky Quests: why it's less
         c.addView(text(a, g.met ? "100 points each, and this week's patch. Keep hunting: every point still counts for the star."
                 : "Every catch that earns points counts, whoever makes it (one you both saw counts once). Meet it by Sunday night: "
                 + "100 points each, and this week's patch.", 12, DIM, false), gap(a, 4));

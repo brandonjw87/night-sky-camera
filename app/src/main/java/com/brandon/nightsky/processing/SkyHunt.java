@@ -689,10 +689,10 @@ public final class SkyHunt {
             if (c == null) continue;
             double off = Astro.sep(axisEnu, it.enu) / Astro.DEG;
             if (off > (it.moving() ? SAT_REACH_DEG : REACH_DEG)) continue;
-            boolean mission = missionOpen(c.id), fresh = !has(c.id), upgrade = locked && !fresh && !caught.get(c.id).locked;
+            boolean mission = missionOpen(c.id, s.utcMs), fresh = !has(c.id), upgrade = locked && !fresh && !caught.get(c.id).locked; // 3.12: open now
             String phase = it.kind == SkyWindow.Kind.MOON ? moonPhase(s) : null;
             if (phase != null && d.get(phase) != null) {
-                mission |= missionOpen(phase);
+                mission |= missionOpen(phase, s.utcMs);
                 fresh |= !has(phase);
                 upgrade |= locked && has(phase) && !caught.get(phase).locked;
             }
@@ -715,7 +715,7 @@ public final class SkyHunt {
         if (best != null && best.mission || day || axisJ2000 == null || axisEnu[2] <= 0) return best;
         Card c = d.get("con:" + Constellations.at(axisJ2000));
         if (c == null) return best;
-        boolean mission = missionOpen(c.id), fresh = !has(c.id), upgrade = locked && !fresh && !caught.get(c.id).locked;
+        boolean mission = missionOpen(c.id, s.utcMs), fresh = !has(c.id), upgrade = locked && !fresh && !caught.get(c.id).locked;
         if (best != null ? !mission : !mission && !fresh && !upgrade) return best;
         Aim a = new Aim();
         a.card = c;
@@ -742,7 +742,7 @@ public final class SkyHunt {
         int n = gain(a.card, locked);
         Card ph = a.phase != null ? d.get(a.phase) : null;
         if (ph != null) n += gain(ph, locked);
-        for (Mission m : missions) if (!m.done && (m.id.equals(a.card.id) || ph != null && m.id.equals(ph.id))) n += m.points;
+        n += Quests.worth(this, a, ph); // 3.12 Sky Quests: the quests (and missions) it would finish
         n += Foils.worth(a); // foils (3.11): half the card's points again for its first foil
         return n;
     }
@@ -809,6 +809,13 @@ public final class SkyHunt {
         public int level, points;
         public boolean done;
         public long doneMs;
+        /**
+         * 3.12 Sky Quests ({@link Quests}): the quest's slot (-1: a night's mission from before 3.12), kind, cards (sets of
+         * them split by "|"), how many it needs, the tool that catches them, and its hours (0: any time).
+         */
+        public int slot = -1, need = 1;
+        public String kind = "", pool = "", tool = "";
+        public long from, until;
     }
 
     /** A badge: its id, name, what earns it, its colour and its emblem. */
@@ -846,8 +853,12 @@ public final class SkyHunt {
             new Badge(Foils.BADGE_ECLIPSE, "Eclipse Chaser", "Catch the Moon while it's in the Earth's shadow: an eclipse of the Moon.", 0xFFFF7043, "moon"),
             new Badge("locked", "Locked On", "Make 10 catches the stars checked (the labels locked onto them).", 0xFF69F0AE, "lock"),
             new Badge("owl", "Night Owl", "Catch something after midnight.", 0xFF7E57C2, "owl"),
-            new Badge("streak3", "Three in a Row", "Do all three missions three nights running.", 0xFFFF7043, "flame"),
-            new Badge("streak7", "Week of Wonders", "Do all three missions seven nights running.", 0xFFFF5722, "flame"),
+            // 3.12 Sky Quests: on the clear-sky streak (cloudy days don't count); Night Owl stays with those who have it
+            new Badge("streak3", "Three in a Row", "A clear-sky streak of 3: catch something on three clear days in a row (cloudy days don't count).",
+                    0xFFFF7043, "flame"),
+            new Badge("streak7", "Week of Wonders", "A clear-sky streak of 7: catch something on seven clear days in a row (cloudy days don't count).",
+                    0xFFFF5722, "flame"),
+            new Badge(Quests.BIRD, "Early Bird", "Catch something between 5 AM and sunrise: on the way to school.", 0xFFFFB74D, "sunset"),
             // Family Hunt (3.10): given by Family when the family goal is met a fourth week, never by a catch itself
             new Badge("team", "Sky Team", "Meet your family's goal four weeks (two hunters or more on the Hunt tab).", 0xFF7986CB, "team"),
             new Badge("daytime", "Daytime Astronomer", "Catch five cards of the daytime sky.", 0xFFFFB300, "sun"),
@@ -881,6 +892,8 @@ public final class SkyHunt {
     /** The last night all three missions were done; the night the missions are for. */
     public String streakNight = "", night = "";
     public final List<Mission> missions = new ArrayList<Mission>();
+    /** 3.12 Sky Quests: the Sky Stamps, the clear-sky streak and what the sky did. */
+    public final Quests.State quests = new Quests.State();
     /**
      * Family Hunt (3.10): whose album this is (the key it's kept under says, not its JSON), and each night's points and
      * catches, {night: {points, catches}}, the last 70 nights: the week's scores and the family goal ({@link Family}).
@@ -892,9 +905,14 @@ public final class SkyHunt {
         return caught.containsKey(id);
     }
 
-    /** One of tonight's missions, not done yet. */
+    /** One of tonight's missions (or today's quests), not done yet. */
     public boolean missionOpen(String id) {
-        for (Mission m : missions) if (!m.done && m.id.equals(id)) return true;
+        return missionOpen(id, 0);
+    }
+
+    /** 3.12 Sky Quests: one of today's quests (or tonight's missions) wants it, not done yet, open at {@code ms} (0: any time). */
+    public boolean missionOpen(String id, long ms) {
+        for (Mission m : missions) if (Quests.wants(this, m, id) && Quests.live(m, ms)) return true;
         return false;
     }
 
@@ -947,9 +965,7 @@ public final class SkyHunt {
     /** Tonight's missions (a new night's replace the last; the same night's keep what's done). */
     public void setNight(String night, List<Mission> ms) {
         if (night.equals(this.night) && !missions.isEmpty()) return;
-        this.night = night;
-        missions.clear();
-        missions.addAll(ms);
+        Quests.set(this, night, ms); // 3.12 Sky Quests: a day's quests, this week's kept with what's done of them
     }
 
     /** What a catch did. */
@@ -962,6 +978,8 @@ public final class SkyHunt {
         public final List<Mission> missions = new ArrayList<Mission>();
         public boolean allMissions;
         public int streak;
+        /** 3.12 Sky Quests: more lines (all of today's quests, the week's, the day's Sky Stamp, a Breakthrough). */
+        public final List<String> quests = new ArrayList<String>();
         /** The new rank ("" if the same), and badges earned. */
         public String rankUp = "";
         public final List<Badge> badges = new ArrayList<Badge>();
@@ -977,8 +995,8 @@ public final class SkyHunt {
             if (foil != null) l.add(Foils.line(foil)); // foils (3.11)
             if ((fresh || newPhase) && locked) l.add("Checked by the stars: points doubled");
             if (newPhase && fresh) l.add("And a phase card: " + phaseWords(phase));
-            for (Mission m : missions) l.add("Mission done: " + m.words);
-            if (allMissions) l.add(streak > 1 ? String.format(Locale.US, "All three missions! %d nights in a row", streak) : "All three of tonight's missions!");
+            for (Mission m : missions) l.add((m.slot >= 0 ? "Quest done: " : "Mission done: ") + m.words);
+            l.addAll(quests); // 3.12 Sky Quests: all of today's, the week's, the Sky Stamp, a Breakthrough
             if (!rankUp.isEmpty()) l.add("New rank: " + rankUp);
             for (Badge b : badges) l.add("Badge: " + b.name);
             return l;
@@ -1011,23 +1029,8 @@ public final class SkyHunt {
         gain += Foils.take(this, c, ph, nowMs, o); // foils (3.11): a card caught in a rare sky turns foil
         if (locked) lockedCatches++;
         String today = nightOf(nowMs, tz);
-        if (today.equals(night)) {
-            for (Mission m : missions) {
-                if (m.done || !(m.id.equals(c.id) || ph != null && m.id.equals(ph.id))) continue;
-                m.done = true;
-                m.doneMs = nowMs;
-                gain += m.points;
-                o.missions.add(m);
-            }
-            if (!o.missions.isEmpty() && missionsDone() == missions.size() && missions.size() > 0) {
-                o.allMissions = true;
-                streak = nightBefore(night).equals(streakNight) ? streak + 1 : 1;
-                streakNight = night;
-                bestStreak = Math.max(bestStreak, streak);
-                gain += 100 + 25 * Math.min(streak - 1, 10);
-            }
-        }
-        o.streak = streak;
+        gain += Quests.onCatch(this, c, ph, nowMs, tz, o); // 3.12 Sky Quests: the quests done, the day's stamp, the clear-sky streak
+        o.streak = quests.clear;
         points += gain;
         o.points = gain;
         Family.tally(this, today, gain, gain > 0 ? 1 : 0); // Family Hunt (3.10): the night's points, and a catch if it earned any
@@ -1083,9 +1086,10 @@ public final class SkyHunt {
         if ("station".equals(id)) return has("sat:" + ISS) || has("sat:" + TIANGONG);
         if (Foils.isBadge(id)) return Foils.earned(this, id); // foils (3.11)
         if ("locked".equals(id)) return lockedCatches >= 10;
-        if ("owl".equals(id)) return owl && !caught.isEmpty();
-        if ("streak3".equals(id)) return bestStreak >= 3;
-        if ("streak7".equals(id)) return bestStreak >= 7;
+        if ("owl".equals(id)) return false; // 3.12 Sky Quests: Night Owl stays with those who have it, and isn't earned any more
+        if ("streak3".equals(id)) return quests.best >= 3; // 3.12: the clear-sky streak's
+        if ("streak7".equals(id)) return quests.best >= 7;
+        if (Quests.BIRD.equals(id)) return Quests.earlyBird(this); // 3.12: a catch between 5 AM and sunrise
         if ("daytime".equals(id)) return count(d, Set.DAY) >= 5;
         if ("optics".equals(id)) return has("day:sundog") && has("day:rainbow") && (has("day:halo22") || has("day:halo46"));
         if ("planes".equals(id)) return count(d, Set.PLANES) >= 5;
@@ -1267,13 +1271,16 @@ public final class SkyHunt {
         j.end();
         j.arr("missions");
         for (Mission m : missions) {
-            j.obj().put("id", m.id).put("words", m.words).put("level", m.level).put("pts", m.points).put("done", m.done).put("at", m.doneMs).end();
+            j.obj().put("id", m.id).put("words", m.words).put("level", m.level).put("pts", m.points).put("done", m.done).put("at", m.doneMs);
+            Quests.toJson(j, m); // 3.12 Sky Quests: a quest's slot, kind, cards and hours (none for a night's mission)
+            j.end();
         }
         j.end();
         j.arr("badges");
         for (Map.Entry<String, Long> e : badges.entrySet()) j.obj().put("id", e.getKey()).put("at", e.getValue()).end();
         j.end();
         Family.nightsToJson(j, nights); // Family Hunt (3.10): version 2, each night's points and catches
+        Quests.toJson(j, this); // 3.12 Sky Quests: the stamps, the clear-sky streak, the sky (left out while there are none)
         return j.end().toString();
     }
 
@@ -1313,6 +1320,7 @@ public final class SkyHunt {
                 m.points = e.integer("pts", 50);
                 m.done = e.bool("done", false);
                 m.doneMs = e.lng("at", 0);
+                Quests.fromJson(e, m); // 3.12 Sky Quests: none in older albums
                 if (!m.id.isEmpty()) h.missions.add(m);
             }
             for (JsonTree.Obj e : o.objs("badges")) {
@@ -1320,6 +1328,7 @@ public final class SkyHunt {
                 if (badge(id) != null) h.badges.put(id, e.lng("at", 0));
             }
             Family.nightsFromJson(o, h.nights); // Family Hunt (3.10): each night's points and catches (none in version 1)
+            Quests.fromJson(o, h); // 3.12 Sky Quests: the stamps and the clear-sky streak (none before 3.12)
         } catch (RuntimeException ignored) {
             // a damaged record starts again
         }

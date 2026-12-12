@@ -432,8 +432,10 @@ public class Field {
         String said = toastAfter(t0, banner);
         check("caught for Sky Hunt: " + title, Hunt.load(app).caught.containsKey(card) && said != null, said == null ? "no banner" : said);
         if (said != null) {
-            final int sound = said.contains("New rank: ") || said.contains("All three") ? Chimes.RANK : said.contains("Badge: ") ? Chimes.BADGE
-                    : said.contains("Mission done: ") ? Chimes.MISSION : Chimes.NEW_CARD;
+            // 3.12 Sky Quests: a quest done chimes as a mission did, all of today's as a rank
+            final int sound = said.contains("New rank: ") || said.contains("All three of to") || said.contains("Both of today's quests")
+                    || said.contains("Today's quest done!") ? Chimes.RANK : said.contains("Badge: ") ? Chimes.BADGE
+                    : said.contains("Mission done: ") || said.contains("Quest done: ") ? Chimes.MISSION : Chimes.NEW_CARD;
             waitFor(new Until() {
                 @Override
                 public boolean done() throws Exception {
