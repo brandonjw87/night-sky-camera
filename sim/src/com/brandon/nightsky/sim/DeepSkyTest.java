@@ -590,6 +590,11 @@ public final class DeepSkyTest {
                 crab != null ? crab.words : "");
         check("not for a star or a planet; for a black hole", !DeepSky.placed(s.find("Sirius")) && !DeepSky.placed(s.find("Jupiter"))
                 && DeepSky.placed(s.find("Sagittarius A*")), "");
+        DeepSky.Where sgr = DeepSky.where(s.find("Sagittarius A*")), m87 = DeepSky.where(s.find("M87's black hole")), cyg = DeepSky.where(s.find("Cygnus X-1"));
+        check("the black holes: Sagittarius A* at the very middle, M87's in another galaxy, Cygnus X-1 7,200 light years off", sgr != null
+                && Math.abs(sgr.x) < 1 && Math.abs(sgr.y) < 1 && sgr.words.contains("very middle") && m87 != null && m87.outside
+                && m87.words.contains("in another galaxy") && m87.words.contains("55 million") && cyg != null && cyg.words.contains("7,200 light years"),
+                (sgr != null ? sgr.words : "") + " | " + (m87 != null ? m87.words : "") + " | " + (cyg != null ? cyg.words : ""));
     }
 
     // ------------------------------------------------------------------------------------------------

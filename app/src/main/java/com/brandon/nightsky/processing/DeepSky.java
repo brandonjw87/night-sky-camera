@@ -412,12 +412,23 @@ public final class DeepSky {
         return new double[]{l, b};
     }
 
-    /** Distances for the sketch where neither the window nor OpenNGC has one: the Crab Nebula's (about 6,500 light years). */
+    /**
+     * How far it is, for the map: the window's distance, else OpenNGC's, else a black hole's from X-Ray Vision, else the
+     * Crab Nebula's (about 6,500 light years); NaN if none.
+     */
     static double sketchDistance(SkyWindow.Item it) {
         if (!Double.isNaN(it.lightYears)) return it.lightYears;
         if (it.deep != null && !Double.isNaN(it.deep.lightYears)) return it.deep.lightYears;
+        if (it.kind == SkyWindow.Kind.BLACK_HOLE) {
+            for (XRayVision.Thing x : XRayVision.ALL) if (Astro.sep(x.dir, it.dir) < 0.2 * Astro.DEG) return x.lightYears;
+        }
         if (it.deep != null && it.deep.id.equals("NGC1952")) return 6500;
         return Double.NaN;
+    }
+
+    /** At the very middle of our galaxy (within 0.2° of it, as Sagittarius A* is). */
+    static boolean atMiddle(SkyWindow.Item it) {
+        return Astro.sep(it.dir, MIDDLE_OBJ.dir) < 0.2 * Astro.DEG;
     }
 
     /** Where a thing is in our galaxy, seen from above: for the card's <b>Where in our galaxy?</b> */
@@ -460,20 +471,25 @@ public final class DeepSky {
     public static Where where(SkyWindow.Item it) {
         if (!placed(it)) return null;
         double[] lb = lb(it.dir);
-        double ly = sketchDistance(it);
-        String name = SkyHunt.the(it.name);
+        boolean middle = it.deep == MIDDLE_OBJ || atMiddle(it);
+        double ly = middle ? R0_LY : sketchDistance(it);
+        // "the Pleiades", but not "the NGC 2451" or "the Sagittarius A*"
+        String name = it.kind == SkyWindow.Kind.BLACK_HOLE || it.name.startsWith("NGC ") || it.name.startsWith("IC ") ? it.name : SkyHunt.the(it.name);
         String the = Character.toUpperCase(name.charAt(0)) + name.substring(1);
-        boolean outside = (it.deep != null && it.deep.look == Look.GALAXY) || ly > 120000 || it.about.startsWith("a galaxy");
+        boolean galaxy = (it.deep != null && it.deep.look == Look.GALAXY) || it.about.startsWith("a galaxy");
+        boolean outside = galaxy || ly > 120000;
         String words;
         if (it.deep == MIDDLE_OBJ) {
             words = "The middle of our galaxy is 26,700 light years from us. We live about halfway out from the middle, between two of "
                     + "its spiral arms.";
+        } else if (middle) {
+            words = the + " sits at the very middle of our galaxy, 26,700 light years from us. We live about halfway out from the middle.";
         } else if (it.deep == EDGE_OBJ) {
             words = "This way is straight out from the middle, past us, through the thin outer edge of our galaxy. There are far fewer "
                     + "stars this way, so the winter Milky Way is faint.";
         } else if (outside) {
-            words = the + " is a whole other galaxy, outside ours: " + (Double.isNaN(ly) ? "millions of light years away"
-                    : SkyWindow.lightYearsWords(ly) + " away") + ", far off this map.";
+            words = the + (galaxy ? " is a whole other galaxy, outside ours: " : " is in another galaxy, outside ours: ")
+                    + (Double.isNaN(ly) ? "millions of light years away" : SkyWindow.lightYearsWords(ly) + " away") + ", far off this map.";
         } else if (Double.isNaN(ly)) {
             words = the + " is in our galaxy, somewhere along this line. Nobody knows quite how far it is.";
         } else {
@@ -483,6 +499,7 @@ public final class DeepSky {
             if (Math.abs(z) >= 3000) words += String.format(Locale.US, " It floats %s %s our galaxy's flat disc.", SkyWindow.lightYearsWords(Math.abs(z)),
                     z > 0 ? "above" : "below");
         }
-        return new Where(it.name, lb[0], lb[1], outside ? Double.NaN : ly, outside, words);
+        // the very middle drawn right at the middle of the map
+        return new Where(it.name, middle ? 0 : lb[0], middle ? 0 : lb[1], outside ? Double.NaN : ly, outside, words);
     }
 }
