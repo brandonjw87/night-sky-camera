@@ -2,10 +2,12 @@ package com.brandon.nightsky;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 
 import com.brandon.nightsky.processing.SkyHunt;
@@ -66,6 +68,8 @@ final class HuntArt {
                 return "sparkle"; // the Demon Star (3.11): stars that change
             case LOOPS:
                 return "planet"; // 3.12 Mars goes backwards
+            case COMETS:
+                return "comet"; // 3.12 Comet Encke: a head and its tail, not a meteor's streak
             default:
                 return "meteor";
         }
@@ -537,6 +541,24 @@ final class HuntArt {
                 }
                 cv.drawPath(wv, p);
             }
+        } else if ("comet".equals(shape)) {
+            // a comet (3.12): a round head low on the left and its tail fanning out up to the right, away from the
+            // Sun, bright by the head and fading into the dark, so it doesn't read as a meteor's streak
+            float hx = cx - r * 0.5f, hy = cy + r * 0.5f, hr = r * 0.27f, len = 1.6f;
+            float dx = 0.7071f, dy = -0.7071f, nx = 0.7071f, ny = 0.7071f;
+            float fx = hx + dx * r * len, fy = hy + dy * r * len, fw = r * 0.55f;
+            Path t = new Path();
+            t.moveTo(hx + nx * hr, hy + ny * hr);
+            t.quadTo(hx + dx * r * 0.8f + nx * r * 0.32f, hy + dy * r * 0.8f + ny * r * 0.32f, fx + nx * fw, fy + ny * fw);
+            t.quadTo(hx + dx * r * (len + 0.3f), hy + dy * r * (len + 0.3f), fx - nx * fw, fy - ny * fw);
+            t.quadTo(hx + dx * r * 0.8f - nx * r * 0.32f, hy + dy * r * 0.8f - ny * r * 0.32f, hx - nx * hr, hy - ny * hr);
+            t.close();
+            p.setShader(new LinearGradient(hx, hy, hx + dx * r * (len + 0.2f), hy + dy * r * (len + 0.2f), col, bg,
+                    Shader.TileMode.CLAMP));
+            cv.drawPath(t, p);
+            p.setShader(null);
+            p.setColor(col);
+            cv.drawCircle(hx, hy, hr, p);
         } else {
             // a meteor: a streak and its head
             p.setStyle(Paint.Style.STROKE);
