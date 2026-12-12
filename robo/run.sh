@@ -14,6 +14,51 @@
 #                                    bursts stacked, the moons named and saved, Galileo's notebook, the stories, the watch's Shoot
 #   robo/run.sh Window               the Sky Window (3.3) held up to a simulated sky with the compass off: the star lock from the
 #                                    camera's frames, a card, Find and the 5x's hand-off, time travel, X-ray, red, through the Earth
+#   robo/run.sh Day                  the Day tab (3.7) on a sunny morning: the hub, a Sunshot through a simulated filter (spots
+#                                    counted and numbered as NOAA does), the bare-Sun stop, a halo caught, Venus found on the 5x,
+#                                    the Sky tab's Sun lock; since 3.8 a plane found on the 5x as it flies, altocumulus and a
+#                                    deep blue sky in the Cloud Collector, the planes in the Sky tab
+#   robo/run.sh Field                the Day tab's field trips (3.9) on a snowy morning: snow crystals measured, named and caught
+#                                    in the Snowflake Catcher, the Earth measured from the Sun's height both ways up in Measure
+#                                    the Earth (a camera tilted in the phone, a low Sun), and their cards on the Day tab
+#   robo/run.sh Sunset               the Sunset Lab (3.9) with the phone moved round the world so the Sun is where each part
+#                                    needs it: shut while the Sun is high, the bare-Sun stop, the low Sun's shape measured, the
+#                                    green-flash watch and its GIF; then the Earth's shadow and the Belt of Venus caught
+#   robo/run.sh Shower               the shower picture (3.10) over a Geminid night's sessions: offered on the Photos tab, made,
+#                                    traced back, saved, shared, its replay, the Sky Hunt card; a sporadic night and a cloudy one
+#   robo/run.sh Meteors              Meteor Watch (3.10) on the Geminids' night: the chip and its panel, Orion's box, a watch
+#                                    with swipes through the window along meteors drawn on the sky, the night's card and files
+#   robo/run.sh Transit              the Plane Transit Hunter (3.11): two airliners due across the Moon from saved answers, the
+#                                    list, the chosen one's card, map and walk, the countdown, a burst with the plane in it
+#                                    found, named, its GIF and strobe saved, the cards; the Sun's rules first; the Sunshot's button
+#   robo/run.sh Rainbow              the Rainbow Lab (3.10) on sim/RainbowSim's frames: the cross and the rings, the Sun guard,
+#                                    a double bow, a fogbow (with Both saw it), a hose's stripes measured, saved and caught; Back
+#   robo/run.sh Spin                 the Sun's spin (3.11): an empty diary, one from before 3.11, a fortnight of sim/SpinTest's
+#                                    Sunshots against what was drawn, the movie (flip book and MP4), the cards, no camera
+#   robo/run.sh Tours [swipe]        star-hop tours (3.11) on the Sky Window: the chip, the list's times, Orion's signposts end
+#                                    to end (ring, buzz, words, hops), Skip, End, Find and the card aside, the cards and their
+#                                    banners; swipe: a Geminid swiped mid-tour too (slow: each red frame long after the touch)
+#   robo/run.sh Family               Family Hunt (3.10): the hunters on the Hunt tab, the Sky tab's whose-turn chip and "Both
+#                                    saw it?", This week, the goal met, the week turning, Sky Team, the 3.9 album kept
+#   robo/run.sh DemonStar            the Demon Star (3.11) over sim/VariableTest's nights: nothing yet, Algol's eclipse through the
+#                                    plan's two sessions (the curve, the night's line against its fit and the truth, the photos,
+#                                    Next), Betelgeuse's diary and its table shared, the Blaze Star quiet and erupting, the cards,
+#                                    the result's card, the sessions page, "Plan Algol's eclipse" on 19 December's evening
+#   robo/run.sh Foil                 Rare Sky foils and rarity gems (3.11): a plain Geminid evening, their peak's rainbow ring
+#                                    and foil banner and sound, "Both saw it" on a foil, Algol's foil and the badges, the Hunt
+#                                    tab's gems, edges, "✦" counts and a foil card's tilting rainbow
+#   robo/run.sh Daylight             planets and stars by day (3.11): the Day tab's targets against the robot's own sky, Jupiter's
+#                                    screen on sim/DayStackTest's frames (arrow, circle, no find in an empty sky or held still,
+#                                    found in the hand), Snap, the cards and badge, the Sun shut, leaving, Back
+#   robo/run.sh Comet                Comet Encke (3.12) at dusk on 27 January 2027: the comet's head and tail in the Sky Window,
+#                                    Find with its brightness and "west-south-west", the 5x frame and the Comet preset's button,
+#                                    its card, the Tonight card's line and its tap; on 5 February neither shows
+#   robo/run.sh MarsLoop             Mars goes backwards (3.12): a session holding Mars (sim/PlanetLoopTest's) on the Photos tab,
+#                                    its loop's chart and "point 1 of your loop", kept and copied to Documents/NightSky, the
+#                                    card, Share; the Sky tab's Paths drawing Mars's loop through Leo at midnight
+#   robo/run.sh Quests               Sky Quests (3.12) on the Hunt tab at 10 AM on 16 January 2027, a made-up forecast: today's
+#                                    three and this week's, the cloud quest's Cloud Collector, Right now's Venus, the cloudy
+#                                    evening off the family goal, a quest caught (its stamp, streak, ta-da), Sam's own quests
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
@@ -23,7 +68,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window [only]}
+TEST=${1:?usage: robo/run.sh Night|Monkey|Shots|Launches|EditFlow|Intro|Stops|Moon|Jupiter|Window|Day|Field|Sunset [only]}
 ONLY=${2:-}
 ROBO_HOME=${ROBO_HOME:-$HOME/.cache/nightsky-robo17}
 ANDROID_JAR=${ANDROID_JAR:-/opt/android-jars/android-37.jar}
@@ -55,7 +100,7 @@ EOF
 echo "== tests"
 CP="$B/test:$B/cfg:$B/app:$(ls "$ROBO_HOME"/deps/*.jar | tr '\n' ':')$ROBO_HOME/androidx-test-stubs.jar:$ROBO_HOME/sdk/android-all-$SDK_VERSION.jar"
 # the watch app (2.5) too, with the relay's stand-in: Night's wrist scenario pairs it with the phone
-javac -source 8 -target 8 -Xlint:-options -nowarn -encoding UTF-8 -cp "$CP" -d "$B/test" robo/src/com/brandon/nightsky/*.java \
+javac -source 8 -target 8 -Xlint:-options -nowarn -encoding UTF-8 -cp "$CP" -sourcepath sim/src -d "$B/test" robo/src/com/brandon/nightsky/*.java \
     sim/src/com/brandon/nightsky/sim/SkySim.java sim/src/com/brandon/nightsky/sim/MockNtfy.java sim/src/com/brandon/nightsky/sim/MoonSim.java \
     sim/src/com/brandon/nightsky/sim/JupiterSim.java \
     $(find watch/src/main/java robo/src/com/brandon/nightsky/watch -name '*.java') 2>&1 | grep -v "^Note:" || true

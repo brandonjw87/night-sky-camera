@@ -215,7 +215,9 @@ public final class SkyWindow {
     public enum Kind {
         MOON("the Moon"), SUN("the Sun"), PLANET("planet"), DWARF("dwarf planet"), STAR("star"), DEEP("deep sky"),
         BLACK_HOLE("black hole"), XRAY("unseen"), PROBE("spacecraft"), POINT("point in space"), SAT("satellite"),
-        SHOWER("meteor shower");
+        SHOWER("meteor shower"), PLANE("plane"),
+        /** 3.12 Comet: a comet worth looking for ({@link Comets}). */
+        COMET("comet");
 
         public final String word;
 
@@ -237,18 +239,27 @@ public final class SkyWindow {
         /** Where it is in the sky at the sky's moment: east, north, up, its height and compass direction (degrees). */
         public double[] enu;
         public double altDeg, azDeg;
-        /** For a satellite: where it will be a second later (east-north-up), to draw it moving between placings. */
+        /** For a satellite or a plane: where it will be a second later (east-north-up), to draw it moving between placings. */
         public double[] enuNext;
+        /** For a satellite or a plane (3.8): when it was placed (UTC ms; 0: the list's own time). */
+        public long placedMs;
+        /** A plane's (3.8): its ICAO address, and the Sky Hunt cards it is worth, best first. */
+        public String hex = "";
+        public String[] cards;
         /** Distance in light years, or in km (NaN: unknown). */
         public double lightYears = Double.NaN, km = Double.NaN;
+        /** A satellite's height above the ground (km) and speed (km/s), NaN for anything else (3.5). */
+        public double heightKm = Double.NaN, speedKmS = Double.NaN;
         /** Colour to draw it in (ARGB). */
         public int colour = 0xFFFFFFFF;
         /** Which planet ({@link Planets#NAMES}), satellite (NORAD number), or -1. */
         public int planet = -1, norad = -1;
-        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window; "" otherwise. */
+        /** "moon" or "jupiter" when the 5x telephoto can take it from the Sky Window ("comet": the Comet preset, 3.12); "" otherwise. */
         public String shoot = "";
         /** The constellation it's in (IAU abbreviation; "" if not worked out). */
         public String constellation = "";
+        /** 3.12 Comet: a comet's tail, how long to draw it (degrees; 0 for anything else). */
+        public double tailDeg;
 
         public Item(String name, Kind kind) {
             this.name = name;
@@ -259,6 +270,20 @@ public final class SkyWindow {
             return altDeg > 0;
         }
 
+        /** A satellite or a plane: placed every second, not from a fixed direction. */
+        public boolean moving() {
+            return kind == Kind.SAT || kind == Kind.PLANE;
+        }
+
+        /** The same satellite or plane as {@code o} (placed again since), or the same item. */
+        public boolean same(Item o) {
+            if (o == this) return true;
+            if (o == null || o.kind != kind) return false;
+            if (kind == Kind.SAT) return norad == o.norad;
+            if (kind == Kind.PLANE) return !hex.isEmpty() && hex.equals(o.hex);
+            return false;
+        }
+
         /** Seen with eyes or the phone's camera (a star, a planet, the Moon, a bright cluster or galaxy, a lit satellite). */
         public boolean seen() {
             return !Double.isNaN(mag) && mag < 6.5;
@@ -266,6 +291,7 @@ public final class SkyWindow {
 
         /** Where it is now, in words: "38° up in the south-east". */
         public String where() {
+            if (kind == Kind.COMET) return Comets.where(altDeg, azDeg); // 3.12 Comet: 16 points ("west-south-west")
             return SkyPointer.where(altDeg, azDeg);
         }
 
@@ -356,6 +382,8 @@ public final class SkyWindow {
     static final int[] PLANET_COLOURS = {0xFFCFC8C0, 0xFFFFF4C8, 0xFFFF8A5C, 0xFFFFE0B0, 0xFFF4D58A, 0xFF9EE6F0, 0xFF7FA8FF};
     static final int MOON_COLOUR = 0xFFFFF8E1, SUN_COLOUR = 0xFFFFD54F, DEEP_COLOUR = 0xFFB39DDB, PROBE_COLOUR = 0xFF4DD0E1,
             HOLE_COLOUR = 0xFFE040FB, XRAY_COLOUR = 0xFF80CBC4, SAT_COLOUR = 0xFFFFFFFF, SHOWER_COLOUR = 0xFFFF8A65;
+    /** The planes' amber (3.8): seen against a blue sky as well as a dark one. */
+    public static final int PLANE_COLOUR = 0xFFFFCA28;
 
     /**
      * The sky at {@code utcMs} from latitude and longitude (degrees): the Moon, the Sun, the planets, Pluto, the five
@@ -426,6 +454,7 @@ public final class SkyWindow {
             it.colour = SHOWER_COLOUR;
             s.items.add(it);
         }
+        s.items.addAll(Comets.items(utcMs, latDeg, lonDeg)); // 3.12 Comet: the comets worth looking for now
         for (Item t : s.items) place(s, t);
         return s;
     }
@@ -434,7 +463,7 @@ public final class SkyWindow {
         return member.endsWith("s") ? member : member + "s";
     }
 
-    private static void place(Sky s, Item t) {
+    static void place(Sky s, Item t) {
         if (t.enu == null && t.dir != null) t.enu = s.enu(t.dir);
         if (t.enu == null) return;
         t.altDeg = Astro.altitude(t.enu) / Astro.DEG;
@@ -471,8 +500,8 @@ public final class SkyWindow {
             case SUN:
                 it.colour = SUN_COLOUR;
                 it.km = Astro.AU_KM;
-                it.story = "Never look at it, and never point the 5x at it: it can hurt your eyes and the camera. Its light takes 8 "
-                        + "minutes 20 seconds to get here.";
+                it.story = "Never look at it, and never point the 5x at it without a solar filter: it can hurt your eyes and the camera. "
+                        + "With one taped on, the Day tab's Sunshot counts its spots. Its light takes 8 minutes 20 seconds to get here.";
                 break;
             case PLANET: {
                 for (int p = 0; p < Planets.NAMES.length; p++) if (Planets.NAMES[p].equals(t.name)) it.planet = p;
@@ -483,6 +512,11 @@ public final class SkyWindow {
                     double lightMin = ps.distAu * Astro.AU_KM / 299792.458 / 60;
                     it.story = String.format(Locale.US, "Tonight it's %s km away: its light left it %s ago.", Probes.bigNumber(it.km),
                             lightMin < 90 ? Math.round(lightMin) + " minutes" : String.format(Locale.US, "%.1f hours", lightMin / 60));
+                    if (it.planet == 1) {
+                        // 3.7: by day too
+                        it.shoot = "venus";
+                        it.story += " It's bright enough to find in the blue sky by day: Find it, then Spot it with the 5x.";
+                    }
                     if (it.planet == 3) {
                         it.shoot = "jupiter";
                         it.story += " Its four big moons, the ones Galileo found in 1610, show in the 5x telephoto: Shoot it to name them.";
@@ -646,9 +680,14 @@ public final class SkyWindow {
 
     /** The satellites lit by the Sun and up at {@code utcMs}, bright enough to see, each with where it'll be a second later. */
     public static List<Item> satellites(List<SatCatalog.Sat> sats, double latDeg, double lonDeg, long utcMs) {
+        return satellites(sats, latDeg, lonDeg, 0.1, utcMs);
+    }
+
+    /** The same from a place {@code hKm} above sea level (3.5: the GPS's height). */
+    public static List<Item> satellites(List<SatCatalog.Sat> sats, double latDeg, double lonDeg, double hKm, long utcMs) {
         List<Item> out = new ArrayList<Item>();
         if (sats == null || sats.isEmpty()) return out;
-        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, 0.1);
+        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, Double.isNaN(hKm) ? 0.1 : hKm);
         double jd = Astro.jdUtc(utcMs);
         SatSky.Moment m0 = site.moment(jd), m1 = site.moment(jd + 1 / 86400.0);
         SatSky.Look a = new SatSky.Look(), b = new SatSky.Look();
@@ -660,10 +699,13 @@ public final class SkyWindow {
             if (!SatSky.look(s.orbit, s.stdMag, m1, b)) continue;
             Item it = new Item(s.displayName(), Kind.SAT);
             it.norad = s.norad;
+            it.placedMs = utcMs;
             it.enu = a.enu.clone();
             it.enuNext = b.enu.clone();
             it.mag = a.mag;
             it.km = a.rangeKm;
+            it.heightKm = a.heightKm;
+            it.speedKmS = a.speedKmS;
             it.colour = SAT_COLOUR;
             it.altDeg = a.altDeg;
             it.azDeg = a.azDeg;
@@ -688,6 +730,109 @@ public final class SkyWindow {
         if (norad == 48274) return "Tiangong means Heavenly Palace. Three astronauts at a time live on it, 390 km up.";
         if (norad == 20580) return "Since 1990 it has photographed galaxies billions of light years away. It's the size of a school bus.";
         return "You see it because the Sun still shines on it, high up, after dark down here. It moves; stars don't.";
+    }
+
+    /** Planes farther than this aren't placed (km): past it they're specks low over the horizon. */
+    public static final double PLANE_KM = 90;
+    /** The most planes placed at once (the nearest). */
+    public static final int MAX_PLANES = 60;
+
+    /**
+     * The planes heard (3.8, the Plane Spotter) placed in the sky from a place {@code hM} metres over the ellipsoid at
+     * {@code utcMs}, each with where it'll be a second later (carried on along its track) and the Sky Hunt cards it's
+     * worth: up over the horizon, in the air, within {@link #PLANE_KM}, the nearest first. {@code routes} (by callsign)
+     * may be null.
+     */
+    public static List<Item> planes(List<Planes.Plane> heard, java.util.Map<String, Planes.Route> routes, double latDeg, double lonDeg,
+                                    double hM, long utcMs) {
+        List<Item> out = new ArrayList<Item>();
+        if (heard == null || heard.isEmpty()) return out;
+        for (Planes.Plane p : heard) {
+            if (p.onGround) continue;
+            double[] a = Planes.look(p, latDeg, lonDeg, hM, utcMs);
+            if (a == null || a[2] <= 0 || a[3] > PLANE_KM * 1000) continue;
+            double[] b = Planes.look(p, latDeg, lonDeg, hM, utcMs + 1000);
+            Planes.Route r = routes != null ? routes.get(p.callsign.toUpperCase(Locale.US)) : null;
+            Item it = new Item(p.name(), Kind.PLANE);
+            it.hex = p.hex;
+            it.placedMs = utcMs;
+            it.enu = new double[]{a[0], a[1], a[2]};
+            it.enuNext = b != null ? new double[]{b[0], b[1], b[2]} : it.enu.clone();
+            it.km = a[3] / 1000;
+            double h = p.altM();
+            it.heightKm = Double.isNaN(h) ? Double.NaN : h / 1000;
+            it.speedKmS = Double.isNaN(p.gsKt) ? Double.NaN : p.gsKt * Planes.KT / 1000;
+            it.colour = PLANE_COLOUR;
+            it.altDeg = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, a[2]))));
+            it.azDeg = (Math.toDegrees(Math.atan2(a[0], a[1])) + 360) % 360;
+            it.about = planeAbout(p, r, it.km);
+            StringBuilder sb = new StringBuilder();
+            for (String s : Planes.story(p, a, r, utcMs, TimeZone.getTimeZone("UTC"))) sb.append(sb.length() > 0 ? "\n" : "").append(s);
+            it.story = sb.toString();
+            List<String> c = Planes.cards(p, r, latDeg, lonDeg);
+            it.cards = c.toArray(new String[0]);
+            it.shoot = "plane";
+            out.add(it);
+        }
+        Collections.sort(out, new Comparator<Item>() {
+            @Override
+            public int compare(Item x, Item y) {
+                return Double.compare(x.km, y.km);
+            }
+        });
+        while (out.size() > MAX_PLANES) out.remove(out.size() - 1);
+        return out;
+    }
+
+    /** "an Airbus A321, 34,000 ft up, Atlanta to Boston". */
+    static String planeAbout(Planes.Plane p, Planes.Route r, double km) {
+        String what = p.what();
+        String a = (what.matches("^[AEIOU].*") ? "an " : "a ") + what;
+        if (what.startsWith("a ") || what.startsWith("an ")) a = what;
+        StringBuilder sb = new StringBuilder(a);
+        sb.append(", ").append(Planes.feetWords(p)).append(" up");
+        if (r != null && r.ok()) sb.append(", ").append(r.fromCode.isEmpty() ? r.from : r.fromCode).append(" to ").append(r.toCode.isEmpty() ? r.to : r.toCode);
+        sb.append(String.format(Locale.US, ", %.0f miles away", km / 1.609344));
+        return sb.toString();
+    }
+
+    /**
+     * How long until a satellite lit by the Sun flies into the Earth's shadow, seen from a place ({@code hKm} up) at
+     * {@code utcMs}: seconds (a second at a time, up to {@code maxS}); 0 if it's in the shadow already, -1 if it stays lit.
+     */
+    public static int shadowIn(SatCatalog.Sat s, double latDeg, double lonDeg, double hKm, long utcMs, int maxS) {
+        if (s == null || s.orbit == null) return -1;
+        SatSky.Site site = new SatSky.Site(latDeg * Astro.DEG, lonDeg * Astro.DEG, Double.isNaN(hKm) ? 0.1 : hKm);
+        SatSky.Look a = new SatSky.Look();
+        for (int k = 0; k <= maxS; k++) {
+            if (!SatSky.look(s.orbit, s.stdMag, site.moment(Astro.jdUtc(utcMs + k * 1000L)), a)) return -1;
+            if (!a.sunlit) return k;
+        }
+        return -1;
+    }
+
+    /**
+     * Where an item is (east-north-up) at the window's moment {@code utcMs}, for a place at latitude and longitude
+     * (radians) whose J2000 to east-north-up turn then is {@code toEnu}: the Moon and the Sun worked out, a satellite
+     * where it is at {@code nowMs} from its placing at {@code placedMs}, the rest from their J2000 directions.
+     */
+    public static double[] enuAt(Item it, long utcMs, long placedMs, long nowMs, double[] toEnu, double latRad, double lonRad) {
+        switch (it.kind) {
+            case MOON:
+                return Astro.moonEnu(utcMs, latRad, lonRad);
+            case SUN:
+                return Astro.sunEnu(utcMs, latRad, lonRad);
+            case SAT:
+            case PLANE:
+                return satAt(it, it.placedMs > 0 ? it.placedMs : placedMs, nowMs);
+            default:
+                if (it.dir != null) {
+                    double[] e = new double[3];
+                    Rot.apply(toEnu, it.dir[0], it.dir[1], it.dir[2], e);
+                    return e;
+                }
+                return it.enu;
+        }
     }
 
     /** A satellite where it is at {@code utcMs}, between its placing and a second later (and on, at the same rate). */
@@ -790,7 +935,7 @@ public final class SkyWindow {
     /** The day after {@code fromMs}: when {@code it} rises, is highest and sets, to about half a minute. */
     public static RiseSet riseSet(Item it, long fromMs, double latDeg, double lonDeg) {
         RiseSet r = new RiseSet();
-        if (it.kind == Kind.SAT) return r;
+        if (it.moving()) return r;
         final double h0 = it.kind == Kind.MOON || it.kind == Kind.SUN ? -0.83 : -0.57;
         long step = 10 * 60_000L;
         int n = 24 * 6;
@@ -853,6 +998,7 @@ public final class SkyWindow {
         else {
             double[] d = it.dir;
             if (it.kind == Kind.PLANET && it.planet >= 0) d = Planets.seen(it.planet, Astro.jdTt(Astro.jdUtc(utcMs))).dir;
+            if (it.kind == Kind.COMET) d = Comets.dirOf(it.name, utcMs, d); // 3.12 Comet: it moves night to night
             if (d == null) return Double.NaN;
             e = new double[3];
             Rot.apply(Astro.j2000ToEnu(Astro.jdUtc(utcMs), lat, lon), d[0], d[1], d[2], e);
@@ -872,6 +1018,7 @@ public final class SkyWindow {
         List<Item> out = new ArrayList<Item>();
         add(out, s, Kind.MOON, false, 1);
         add(out, s, Kind.PLANET, true, 99);
+        add(out, s, Kind.COMET, true, 99); // 3.12 Comet
         add(out, s, Kind.PROBE, false, 99);
         add(out, s, Kind.POINT, false, 99);
         add(out, s, Kind.SHOWER, false, 99);

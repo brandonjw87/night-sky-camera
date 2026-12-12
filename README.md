@@ -23,11 +23,45 @@ Jupiter from the telephoto with its four big moons, each named where it is tonig
 nights drawn beside the ones Galileo drew in January 1610. Since 3.3, the **Sky Window**: hold the phone up and
 everything in the camera's picture is named (stars, constellations, planets, the Moon, galaxies, black holes,
 spacecraft, the space station flying over), and after dark it locks onto the stars themselves so every name sits on
-its star; **Find** turns you to anything, and hands the Moon and Jupiter to the 5x.
+its star; **Find** turns you to anything, and hands the Moon and Jupiter to the 5x. Since 3.4, **Sky Hunt**: the Sky
+Window becomes a game, where holding its middle on something in the real sky catches it as a card with a snapshot of
+the moment (242 of them, from the Moon to black holes and the space station), with points (doubled when the star lock
+checks the catch), ranks, badges and three new missions every night. Since 3.5, the **Sky tab**: the app has tabs
+along the bottom (Photos, Sky, Hunt), and the Sky Window on its tab places the sky by the GPS itself (to a few metres,
+with the phone's clock checked against GPS time), circles and names every star the camera sees, lists everything in
+view, and its cards tell how big, bright and hot each star is next to the Sun, each planet's size, moons, day and year,
+and the space station's height, speed and when it will fly into the Earth's shadow. Since 3.6 the app is a guide to
+tonight: the phone and the Pixel Watch buzz five minutes before the space station flies over (**space station
+alerts**), the **Tonight** card at the top says which planets are up and when, when the station passes next and when
+the next big meteor shower is best, and on that night plans the whole night in one tap (**the meteor night**), which
+ends with a picture of the night's best meteors (**Meteor highlights**). The Sky tab has **Snap**, Sky Hunt chimes and
+plays fanfares, the Moonshot's card names tonight's best craters, and Jupiter's says what its moons do tonight. Since 3.7
+the app works by day too, on its **Day** tab: **the Sunshot** photographs sunspots on the 5x through a solar filter,
+counts them as astronomers have since 1848 and names each group with NOAA's number for it, with the Earth drawn to scale
+(and stops the camera by itself if the filter is missing); **the Halo & Rainbow Hunter** shows where every ice-crystal
+halo, sundog and rainbow would be in the sky right now and checks the picture for the real thing; **Venus in daylight**
+finds the planet in a blue sky with the 5x; and **today's Sun** gives sunrise, sunset, the golden and blue hours and the
+Sun's path across the Sky tab, which now locks onto the Sun by day as it locks onto the stars by night. Since 3.8 the
+Day tab has **the Plane Spotter** (every plane flying near you, from the open networks of volunteers' receivers: who,
+what, from where to where and how high, drawn in the Sky tab and found on the 5x, which then puts the compass right),
+**the Cloud Collector** (the ten kinds of cloud, measured from the camera's picture the way weather observers do and
+weighed with the forecast, and how blue the sky is on de Saussure's cyanometer of 1789), **contrails today** and **the
+Moon by day**. Since 3.9 it has **the Sunset Lab** (the low Sun's squashed shape and green rim measured on the 5x, a
+watch for the green flash, and the Earth's own shadow rising after sunset), **the Snowflake Catcher**, **the sunset
+colour forecast** and **Measure the Earth**, as Eratosthenes did. Since 3.10 every tab has something new: **Meteor
+Watch** on the Sky tab (swipe each meteor you see: it names its shower and works out the night's rate the way the
+International Meteor Organization's observers do), **the shower picture** on the Photos tab (a whole night's meteors on
+one sky, traced back to where they came from), **the Rainbow Lab** on the Day tab (a rainbow measured, and from it how
+much water bends light) and **Family Hunt** (two to four hunters, an album each, a race every week and a family goal).
+Since 3.11 the Day tab hunts **planes crossing the Moon and the Sun** (the Plane Transit Hunter says which plane, when,
+and where to stand, then shoots the half-second crossing by itself), measures **the Sun's spin** from your own Sunshots
+as Galileo did in 1612, and finds **planets and stars in the blue sky** on the 5x; the Sky tab has **star-hop tours**,
+with a voice that walks you from star to star; a night's photos time **the Demon Star**, Algol, as it fades in its
+eclipse; and Sky Hunt has **foils** for catches made while the sky does something rare.
 
 It needs **Android 17** or newer and is made for the Pixel 10 and newer.
 
-What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.3.
+What changed in each version: [WHATS-NEW.md](WHATS-NEW.md). This is version 3.11.
 
 ## What it does
 
@@ -208,6 +242,193 @@ Install it with Google's USB tool instead:
 
    It prints `Success` when it's done.
 
+## The Day tab (3.7 to 3.11)
+
+The fourth tab along the bottom (the Sun, between Sky and Hunt). Allow location the first time.
+
+1. **Today's Sun:** how high it is and how long your shadow is, sunrise and sunset (and which way), the day's length
+   and how much shorter or longer than yesterday, when it's highest, the golden hour (the Sun from 6° up to 4° down)
+   and the blue hour (4° to 6° down), and a chart of its path today. **See its path in the sky** opens the Sky tab
+   with the path drawn on the sky: dotted, with the hours and the golden stretches.
+2. **The Sunshot** (sunspots on the 5x). You need solar filter film: real eclipse-glasses film (ISO 12312-2) or
+   Baader AstroSolar, taped over the **whole camera bar** with no gaps. **Never look at the Sun**, and kids only with
+   a grown-up.
+   1. Read the rules and tap **My solar filter is on**. The camera opens only then.
+   2. Point the phone at the Sun by its shadow (the shadow is smallest when it points straight at it). The app finds
+      the Sun, sets the exposure and focuses: **Ready**.
+   3. **Shoot the Sun**, holding steady with both hands: 150 pictures in five seconds.
+   4. The photo: the sunspot number (ten for each group, one for each spot), each group with NOAA's number and its
+      size in Earths, the Earth to scale, and what each group is doing. **Labels / No labels** switches the two;
+      both are in the gallery. The day goes in the **sunspot diary**.
+   - If the filter is missing or torn, the camera **stops by itself** within a tenth of a second and says so. Check
+     the filter against a bright lamp: any pinhole of light means a new one.
+   - The space stations' crossings of the Sun near you are listed under the camera. **Catch it** shoots one by
+     itself (it lasts about a second, seen from a strip a few kilometres wide).
+3. **The Halo & Rainbow Hunter.** Hold the phone up toward the sky round the Sun (or with the Sun behind you for a
+   rainbow). The lines show where the 22° halo, the sundogs, the circumzenithal arc, the 46° halo, the
+   circumhorizontal arc, the parhelic circle and the rainbows would be right now; **seen!** means the picture has
+   it, and it's caught for Sky Hunt. With the Sun in the picture the lines lock onto it. **Snap** saves the picture.
+4. **Venus in daylight.** When Venus is far enough from the Sun and bright, the card says where. **Find** turns you
+   to it in the Sky tab; **Spot it with the 5x** shows an arrow and a dashed circle, finds the dot and rings it.
+   Then stand in a shadow (so the Sun is hidden) and look along the phone. The 5x shuts itself whenever the phone
+   points near the Sun.
+5. **The Sky tab by day:** sweep the phone past the Sun (don't look at it) and it locks on: **☀ Sun lock · the
+   compass was 9° off**, and every label moves to where it really is.
+6. **The Plane Spotter** (3.8). The card names the nearest plane. **See them in the sky** opens the Sky tab with
+   every plane within 90 km drawn as a yellow plane, moving as it flies; tap one for its card (the airline, the plane,
+   where it's flying from and to, how high and fast, how far, its seats and wingspan, a fact, whether it leaves a
+   contrail today). **Spot one on the 5x** (or **Spot it with the 5x** on a plane's card) shows an arrow and a dashed
+   circle where the plane is; hold the circle on the picture and the camera rings the plane ("There it is"), shows a
+   close-up, and puts the compass right by it. **Snap it** saves the picture with the plane named; **Another plane**
+   picks a different one. The 5x shuts itself near the Sun. The planes come over the internet: they're off when the
+   forecast switch in Settings is off.
+7. **The Cloud Collector** (3.8). Fill the picture with one cloud and hold still: it measures the cloud and offers its
+   three best guesses, with the reasons; tap the right one to collect it (**All ten kinds** has the rest). The
+   yardsticks on the picture are the weather observers' (arm out straight: a little finger is 1°, three fingers 5°).
+   Point it at clear sky away from the Sun for the cyanometer: 25 or more catches a deep blue sky. **Show the cloud it
+   sees** colours what it counted as cloud; **Snap** saves the picture.
+8. **Contrails today** (3.8): whether planes up high leave white trails today, and whether the trails stay and
+   spread, from the forecast's temperature and moisture 9 to 12 km up. **The Moon by day** (3.8): whether the Moon is
+   in the daytime sky now or later today, how much is lit and where; **Find it** turns you to it in the Sky tab.
+9. **The Sunset Lab** (3.9), on the 5x. **Never look at the Sun through anything: watch the screen.** Kids only with a
+   grown-up.
+   1. The Lab opens when the Sun is under 8° up (less than a fist above the skyline at arm's length); the card on the
+      Day tab says when. Find a low, far horizon.
+   2. Until the Sun is under 3°, keep the solar filter taped over the whole camera bar (the camera stops by itself if
+      the bare Sun comes through). Under 3° the filter can come off for the true colours. Tap **Got it: open the 5x**.
+   3. **Measure its shape** (60 frames, a few seconds, hold steady): how squashed the Sun is against the textbook for
+      that height, and how far its green image sits above its red one (the green rim). Do it two or three times as it
+      sinks: it gets flatter. Each one goes in **Your sunsets**.
+   4. **Watch for the green flash** from when the Sun touches the skyline, until it has gone: a GIF of the last
+      seconds, four times slower, whether its last light turned green, and how high your skyline is from when it went.
+   5. **Then turn round** (just after sunset): **The Earth's shadow** shows where the dark band of the Earth's shadow
+      and the pink Belt of Venus above it should be on the opposite horizon, and catches them when the camera sees them.
+   - **Sunset colours:** the forecast's chance that tonight's sunset (and tomorrow's sunrise) lights up the clouds, and
+     why (cloud overhead to catch the light, a clear way toward the Sun, haze). It uses the internet: off with the
+     forecast switch in Settings.
+10. **The Snowflake Catcher** (3.9). Catch falling snow on something dark (a dark glove or a black cloth, kept cold so
+    the flakes don't melt) and hold the phone 2 to 3 cm above a flake: the macro camera focuses, measures it (its size
+    in millimetres, its arms, branches, how six-fold it is) and, with where the forecast says it grew, offers the three
+    likeliest of 13 kinds of crystal. Tap the right one to collect it; **Snap** saves the picture with a millimetre
+    scale. The Day tab says when snow is coming and which crystals the cloud is growing.
+11. **Measure the Earth** (3.9), as Eratosthenes did. On a sunny day with the Sun 15° to 35° up (the Day tab says the
+    best times), hold the phone up so the Sun is in the ring, still, until 12 readings are in; then turn the phone
+    upside down and do it again (that cancels the camera sitting a little crooked in the phone). Look at the screen,
+    never at the Sun. It says how big the Earth is, how far off you are, and where on Earth the Sun is straight
+    overhead right now.
+12. **The Rainbow Lab** (3.10). With the Sun behind you, find a rainbow or make one with the garden hose, and fit it
+    between the dashed rings round the cross (the shadow of your head; an arrow points to it when it's off the
+    picture). Tap **Measure the rainbow**: it finds the bow, reads its colours and fits the textbook's rainbow to it,
+    and says how much water bends light (its refractive index), from your bow alone, with the size of your drops when
+    the faint extra stripes show. A double rainbow gives the best answer. Pointed within 60° of the Sun, the camera
+    shuts until you turn away. It needs your location and the compass; nothing goes over the internet.
+13. **The Plane Transit Hunter** (3.11). **Open the Plane Transit Hunter** (or **Planes across the Moon** on the
+    Moonshot, **Planes across the Sun** on the Sunshot). A plane crosses the Moon in about half a second, and only for
+    someone on a strip of ground a few hundred metres wide. The Hunter reads the open plane-tracking networks for your
+    area (it sends only your place rounded to a few miles) and works out on the phone, plane by plane, when each will
+    cross the Moon (or the Sun), the chance it crosses right where you stand, and which way to walk: "Delta 1234 ·
+    Airbus A321, in 56 s · 91% chance right here".
+    1. **Where to stand** draws you, the strip and the plane's arrow: "Walk 60 m south to get into the strip". **A
+       grown-up comes too, every time. Pavements and parks only: never roads.**
+    2. Keep the Moon in the picture and tap **Get ready**: it counts down, beeps from 10 to 5 and shoots a burst on the
+       5x by itself.
+    3. Seconds later: "Delta 1234 across the Moon!", a GIF four times slower than life, a strobe picture of the plane's
+       path across the disk, how early or late it crossed, and how far away the plane was from its size.
+    - **Across the Sun** shows the Sunshot's filter rules first and keeps the camera shut until **My solar filter is
+      on**. Watch only the phone: never look up at the Sun.
+    - While a plane is due within 3 minutes it's asked for every 2 seconds by its radio address alone, so its track is
+      fresh. It needs the internet (the forecast switch in Settings) and precise location.
+14. **The Sun's spin** (3.11). After two Sunshots three or more days apart, a card under the sunspot diary says how fast
+    the Sun turns, from your own spots ("AR 4579 says the Sun turns once in 26.7 days as we see it (the textbook says
+    27.03): 1.0% off. Galileo got about a month."). **Open the Sun's spin** draws your groups' tracks on your latest
+    Sun, dotted like Galileo's drawings, with **Galileo's proof** (the spots slow down and squeeze at the edge, so
+    they're on the Sun, not in front of it), **the equator's race** (the Sun's middle turns faster), the groups that
+    came back round from the far side, and **what to shoot next**. **Make the movie** turns your Sunshots into a flip
+    book and a smooth film of the Sun turning, saved in Pictures/NightSky. This screen never opens the camera.
+15. **Planets and stars by day** (3.11), under Venus's card: today's targets with their times ("Jupiter: now, 16° up in
+    the west, 110° from the Sun"). **Planets and stars on the 5x** shows an arrow and a dashed circle; hold the phone
+    still with the circle on the target for as long as it says ("about 11 seconds" for Jupiter), and it adds up 30
+    frames a second, lined up by the gyro, until the faint dot comes through the blue sky: "There it is: Jupiter, in the
+    daytime sky! Snap it." A find counts only when two separate stretches of frames agree, so a hot pixel, a plane, a
+    bird or a balloon can't fool it. Nothing within 30° of the Sun is offered, and the camera shuts within 20° of it.
+16. **Daytime Sky Hunt:** 102 cards, counted the same on the Day and Hunt tabs: 14 of the Rainbow Lab, from your own
+    rainbow (30 points) to a moonbow or a reflection rainbow (300); 12 of the Sun's sky, from the Sun (20) to a space
+    station across the Sun (300); 12 planes across the Moon and Sun, from a mystery flyer (15) to two planes in one
+    burst or a space station across the Moon (300); 11 planets and stars by day, from Jupiter with your own eyes (100)
+    to the Moon, Jupiter and Mars in one picture (300); 9 of the Sun's spin, from the movie (40) to Carrington's curve
+    (300); 11 planes, from an airliner (20) to a jumbo jet (120); the ten clouds and a deep blue sky, from cumulus (20)
+    to cumulonimbus (100); 7 of the sunset and twilight, from the last of the Sun (30) to the green flash (300); 13
+    snow crystals, from a clump (15) to a triangular crystal (200); and the Earth measured (100) and to 2% (150). On the
+    Hunt tab, a daytime card you haven't caught opens the tool that catches it. With two hunters or more, each Day
+    tool's catch asks **Both saw it?** too (3.11).
+
+## Tonight (3.6)
+
+The first card on the home screen is a guide to tonight. Allow location the first time.
+
+1. **The night:** when it's fully dark, the Moon, tonight's cloud forecast and the best window, as before.
+2. **Planets tonight**, the brightest first: when each is up in the dark, which way, and when it's highest ("Jupiter:
+   up from about 10:59 PM in the east, highest at 4:59 AM in the south"). Tap one and the Sky tab turns you to it.
+3. **Space station:** its next bright pass in the next three days ("The space station, tonight: look west at 6:12
+   PM. It climbs to 54° (high) in the south..."), and the alerts switch.
+   - **Space station alerts** are on to begin with. Five minutes before each pass worth going out for (the stations
+     with people on board, 25° up or more, as bright as the brightest stars or brighter), the phone buzzes and so
+     does the Pixel Watch: **The space station in 5 minutes!**, where to look, and a countdown. Tap it and the Sky
+     tab opens on the pass and turns you to the station as it rises.
+   - During a long exposure the alert is silent (a buzz would shake the camera). **No more alerts** on the
+     notification, or the switch here, turns them off.
+   - If the switch says **notifications are off**, tap it and allow them (or turn on **Allow notifications** on
+     the page it opens).
+4. **The next big meteor shower** in the next three weeks: its best night, how many an hour at best and when, the
+   Moon that night, and how many the camera catches.
+   - Before the night: **Remind me on Sunday afternoon** (or whichever day it is). The reminder comes two hours
+     before sunset, on the phone and the watch.
+   - On the night, or from the reminder: **Plan the meteor night**. Sessions with the **Meteors** preset, up to two
+     hours each with 20 minutes between them, from full darkness (or after a bright Moon sets) until just before
+     dawn. Each keeps its meteors whatever the settings say and waits for a clear sky. They replace tonight's planned
+     sessions that haven't started. Then **Arm the plan**, and lay the phone screen-down, plugged into a power bank.
+
+## The Sky tab (3.5)
+
+Along the bottom of the main screen, the Sky Window and Sky Hunt: four tabs since 3.7. **Photos** is the main screen
+(the long exposures, the Moonshot, Jupiter's moons), **Sky** is the Sky Window, **Day** is the daytime sky (3.7), and
+**Hunt** is Sky Hunt's collection. A tap goes
+straight there, back to the one already open if it is (so going from tab to tab never piles screens up).
+
+On the Sky tab:
+
+1. **Precise GPS.** Allow precise location (the first time, or **Use precise GPS** in **In view**) and while the tab
+   shows, the GPS gives a fix every second. The top's second line says so: **📍 GPS ±4 m · 14 satellites**. Each fix
+   also checks the phone's clock against GPS time: **clock right to 0.05 s**, or **clock 0.4 s slow, fixed**, and the
+   window keeps GPS time from then. It matters most for the space station, which moves 7.7 km a second: half a second
+   or a kilometre off puts it visibly off its spot. Without precise location it says **Rough place: tap for precise
+   GPS**, and a tap asks for it (or goes on with the rough place).
+2. **Every star the camera sees, circled.** After dark, once the window has locked onto the stars (**★ Star lock: 183
+   stars (47 circled here)** at the top), each star the camera caught in its frame gets a thin light-blue ring, and
+   the ones with names get their name. The rings stay for three minutes after the last lock (it looks again every second or two).
+3. **In view** (the first chip at the bottom, or tap the top) lists everything on the screen: where you are (to the
+   metre with the GPS, how many satellites), the phone's clock, where the middle points (how high, the bearing, RA and
+   Dec, the constellation), how wide the screen is in degrees and how sure the names are (locked onto 23 stars, each
+   within about 0.02°). Then the Moon and the planets, satellites flying over, the constellations (the one with the most
+   bright stars on the screen first), the stars brightest first (◎ for the ones the camera sees), galaxies and clusters,
+   and the hidden things. Tap any of them for its card.
+4. **Fuller cards.** A star's card says what kind of star it is and how big and bright next to the Sun ("A red
+   supergiant, about 530 times as wide as the Sun and 50,000 times as bright. If it took the Sun's place, it would
+   reach out into the asteroid belt, past Mars"), and how hot its surface is. A planet's says how wide it is next to
+   the Earth, its moons, and how long its day and year last; the Moon's, how far it is tonight; a satellite's, how
+   high it flies, how fast, how long it takes round the Earth, and when it will fly into the Earth's shadow and fade.
+   A constellation's (from In view) says what it shows and its brightest stars on the screen.
+5. **Snap** (3.6, top of the screen) saves what the screen shows, the camera's picture with everything named, to the
+   gallery, with a caption: what's in the middle, the day and time. For 8 seconds the chip becomes **Share**.
+6. **Star-hop tours** (3.11). **Tours** (after Find in the bottom row) has five, each marked **Up now** or with when:
+   **Orion's signposts**, **the Winter Hexagon**, **Cassiopeia to Andromeda**, **the North Star** (any night of the
+   year) and **Tonight's planets**. A voice walks you from star to star, measured with your hand at arm's length (a
+   fist is 10°, three fingers 5°): "Find Orion's belt: three bright stars close together in a short, straight row, in
+   the south, about five fists up." Hold the middle of the window on it for a second: the gold ring fills, the phone
+   buzzes, and a dashed gold line slides across the sky to the next stop. A star too low or in too bright a sky is
+   skipped, with why and when. Find can be borrowed mid-tour (**Back to the tour**). Finish half a tour and its card is
+   caught; three tours earn the **Star Hopper** badge.
+
 ## The Sky Window (3.3)
 
 Tap **Open the Sky Window**, the first card on the main screen (it also says which planets are up now). Allow the
@@ -234,9 +455,56 @@ camera and your rough location the first time.
    exploded stars, stars with planets, the messages we've sent), **Red** keeps your eyes used to the dark, and
    **Camera** turns the camera off for the drawn sky alone. Pinch to zoom; double-tap to come back.
 
+## Sky Hunt (3.4)
+
+A collecting game in the Sky Window. Tap **Open Sky Hunt** on the main screen (under the Sky Window's card), or the
+**Hunt** chip at the top of the Sky Window.
+
+1. **Catch something.** In the Sky Window, put something new in the middle: a planet, a bright star, a galaxy, a
+   constellation, the space station going over. A ring fills round the middle, with what it's worth above it, and
+   the bottom says **New!** and its name. Hold it there a second: the phone buzzes and a banner says what you caught
+   and what it earned (tap the banner to see the card). The card keeps a snapshot of the window at that moment.
+2. **Points:** 10 for a star or a constellation, more for the harder ones (100 for a space station). **Double when
+   the star lock checks the catch**: after dark, wait for **★ Star lock** at the top before catching. A card caught
+   without the lock earns the rest when it's caught again with it. The Moon gives its phase's card too, and counts
+   again in each new phase.
+3. **Tonight's three missions** (easy, medium, hard) are things up tonight from where you are. All three in one night
+   earns a bonus and starts a streak; each night in a row adds more.
+4. **The collection** shows your rank (nine of them, from Stargazer to Galactic Legend), tonight's missions with
+   **Find**, the 38 badges, and all 369 cards set by set. A card still out there is a silhouette that says when
+   it's up (a Moon phase's shows the Moon in that phase); tap it and the Sky Window turns you to it. Tap a caught card for its snapshot and when you caught it.
+5. **Family Hunt** (3.10). The Hunt tab asks **Add a second hunter?** once (later, **Add a hunter ›**). Up to four
+   hunters, each with a colour and an album of their own; tap a name at the top to make it their turn, hold it to
+   rename, recolour or remove them (the first hunter's album, the one from before, stays). **This week** races
+   everyone's points from Monday night to Sunday night and sets a **family goal** of catches made together (10 the
+   first week, then a little more than last week's): meeting it gives everyone +100 and a patch, and four weeks met
+   earns the **Sky Team** badge. On the Sky tab the Hunt chip shows whose turn it is (tap it to change), and after a
+   catch **Both saw it? ✓** gives the same card to another hunter who saw it too (since 3.11 on the Day tab's tools
+   and for Meteor Watch's meteors too).
+6. **Rarity and foils** (3.11). Every card wears a gem for its rarity in its corner, and an edge in its colour: a grey
+   dot for Common, a green diamond for Uncommon, two blue diamonds for Rare, a purple star for Epic and a gold crown for
+   Legendary. When the sky does something rare, a catch becomes a **foil**: the ring turns rainbow, "✦ Foil! +40", a
+   shimmer plays, and the banner says why ("Jupiter at opposition: the closest and brightest it gets this year"). Ten
+   kinds of rare sky make foils, all worked out by the app: a planet at opposition, a meteor shower's peak night, the
+   Moon beside a planet or a bright star, Algol at its dimmest, Mercury or Venus farthest from the Sun, earthshine, a
+   supermoon, an eclipse, a space station fading into the Earth's shadow, and two planets together. A card you have
+   already is offered again in a rare sky and pays half its points once more. Foils shimmer in the album and, open,
+   follow the phone's tilt; three badges: **Shiny Hunter**, **Rare Sky** and **Eclipse Chaser**.
+7. **Variable stars** (3.11): four cards a night's photo earns by itself as it develops (see **The Demon Star**):
+   Algol's eclipse measured (150), Betelgeuse measured (60), the Blaze Star checked (40) and NOVA! (500).
+
+Nothing counts below the horizon, in time travel, or near the Sun. By day the Sky Window catches only the Moon and
+planes; the Day tab's tools catch the 102 daytime cards.
+
+**Sounds** (3.6): each catch chimes (a ding-ding for a card caught again, a rising chord for a new card, a "ta-da" for
+a mission, a sparkle for a badge, a fanfare for a new rank). They play on the media volume and never while the phone is
+on silent or vibrate. **Sounds on / off** is at the top of the collection.
+
 ## The Moonshot (3.0)
 
-Tap **Shoot the Moon** at the top of the main screen.
+Tap **Shoot the Moon** on the main screen. Its card says the Moon's phase now and, since 3.6, the places best tonight:
+those along the line between day and night, where the Sun is low and the shadows long ("the Alps, Clavius, the
+Straight Wall and Plato"), and when the Moon is highest in the dark.
 
 1. **Point the phone at the Moon.** It uses the 5x telephoto (on a phone without one, the main camera zoomed in),
    finds the Moon anywhere in the picture and rings it, with a close-up in the corner. The line at the top says the
@@ -266,7 +534,8 @@ Tap **Earth's glow too** before shooting to skip it.
 **Show the nearest strip on the map** opens Maps there. When a crossing is seen right where you are within six hours,
 tap **Catch the ISS at ...**, keep the Moon in the picture, and the phone shoots by itself four seconds before (it
 beeps from ten). The photo then shows the station's silhouettes and its path: **Your Moon, with ISS crossing it**.
-Tap the button again to stop waiting.
+Tap the button again to stop waiting. **Planes across the Moon** (3.11), below it, opens the Plane Transit Hunter
+for airliners, which cross far more often (see the Day tab).
 
 - The strips are only a few kilometres wide, so allow **Precise location** when it asks.
 - The orbits come from CelesTrak with **Satellite data** on in Settings (it's on unless you turned it off). They
@@ -276,7 +545,9 @@ Tap the button again to stop waiting.
 
 ## Jupiter's moons (3.2)
 
-Tap **Shoot Jupiter's moons** on the main screen (the card under the Moonshot's).
+Tap **Shoot Jupiter's moons** on the main screen (the card under the Moonshot's). Since 3.6 the card itself lists what
+the moons do tonight while Jupiter is up in the dark ("Tonight: Europa's shadow crosses Jupiter (a black dot for
+telescopes), about 1:13 AM to 4:08 AM").
 
 1. **Tonight first.** The top says where Jupiter is (how high, which way, or when it rises) and whether now is a good
    time. The strip under it shows the four moons where the sums put them right now, east on the left, and below that
@@ -539,9 +810,52 @@ Under the photo:
   only this way is listed like the others, marked "too faint to show in the picture": in its frame it's mostly
   noise, so it's never kept in the photo. The search needs a session of 12 frames or more, and is skipped (the log
   says so) when its maps would take more than 32 MB, about 35 minutes of full-size frames.
+- **The meteor night** (3.6): on a big shower's best night the **Tonight** card plans the whole night in one tap
+  (see [Tonight](#tonight-36)).
+- **Meteor highlights** (3.6): after a session that kept its meteors in the photo, the result screen has a picture
+  of the 12 brightest, each in its own tile in the order they flew, with the time, the shower and how bright.
+  **Share the meteors** sends it; it's in the gallery next to the photo.
+- **The shower picture** (3.10): **Shower picture** on a meteor night's session (or its photo's meteor card) puts
+  every meteor of that night, from all its sessions, on one map of the sky, drawn so that each meteor's path is a
+  straight line as it was in the sky. **Trace them back** runs the lines on backwards to where they meet: the shower's
+  radiant, found from your meteors alone and set against the shower's own. **Make the replay** plays the night's
+  meteors one by one as an animated picture. A big shower's Sky Hunt card is caught when your lines meet at its
+  radiant.
+- **Meteor Watch** (3.10), on the Sky tab: the **Meteors** chip opens it. Count meteors by eye the way the
+  International Meteor Organization's observers do: say how dark the sky is (or count the stars in Orion's box) and how
+  cloudy, **Start watching**, and swipe each meteor on the window the way it flew. It names the shower (or "lone",
+  sporadic), keeps a Sky Hunt card for it, marks fireballs, and works out the night's Zenithal Hourly Rate against the
+  IMO's. **End** (two taps) saves your night's chart to `Pictures/NightSky` and its meteors as a table in
+  `Documents/NightSky`. The camera stays on during a watch to keep the star lock: about a third of the battery in two
+  hours.
 - Each meteor caught is in the **Session report** (its time, its shower or "sporadic", about how bright it was,
   how long and where in the sky), in the session log, and in a table that opens in Excel or Sheets:
   `NightSky_..._meteors.csv` in `Documents/NightSky` (its `faint` column is 1 for the faint ones).
+
+## The Demon Star (3.11)
+
+Algol, in Perseus, is two stars going round each other every 2 days 21 hours. When the dimmer one passes in front of
+the brighter one, Algol fades from magnitude 2.1 to 3.4 and comes back, over about ten hours; long ago it was called
+the Demon Star. A night's photos can time it.
+
+1. When one of Algol's eclipses is well placed (Algol high, in the dark), the **Tonight** card says so: "Algol, the
+   Demon Star, dims on Saturday night: faintest at 10:49 PM, right overhead. Lay the phone down from 9:15 PM to 12:20
+   AM." **Plan Algol's eclipse** adds two sessions to tonight's plan, only if clear, one either side of the faintest
+   moment. Arm the plan and lay the phone screen-down, plugged in: Algol is high on winter evenings, so a phone looking
+   straight up has it in the picture.
+2. While the eclipse is on, a session takes up to 60 short frames among its long ones (instead of 24). As the photo
+   develops, the app measures Algol, Betelgeuse and T Coronae Borealis in them against steady stars nearby, leaving
+   out the cloudy frames. It never costs the photo: **Cancel** stops it, and a failure only goes in the log.
+3. The result gets a **The Demon Star** card, and the session on the Photos tab a **Demon Star** button: Algol's light
+   curve across the night (both sessions of the plan joined), the faintest moment you measured beside the one
+   predicted, the two stars drawn passing, and the next eclipse; **Betelgeuse's winter diary** (it changes too; **Share**
+   sends it as a table); and **the Blaze Star**, T Coronae Borealis, which flared up in 1866 and 1946 and is due again:
+   "quiet tonight", or a gold **NOVA!**
+- It needs the short frames (**Bright-star brackets** in Settings, on unless you turned them off; a planned session
+  always takes them) and a photo whose stars were matched to the catalogue. Real eclipses can come a few minutes early
+  or late.
+- Coming up, from about 40° N (Eastern time): Saturday 19 December at 10:49 PM, Tuesday 22 December at 7:38 PM, Monday
+  11 January at 9:22 PM and Wednesday 3 February at 7:57 PM. The Tonight card gives yours.
 
 ## Editing a photo
 
@@ -712,7 +1026,12 @@ tap **Stop the viewer** on the phone.
   ordinary photos: **Advanced > HDR photos**. A copy with names or satellite tracks drawn on it (**Save this
   copy**) is an ordinary photo.
 - What goes online: satellite orbits from CelesTrak (nothing is sent) and the cloud forecast from Open-Meteo
-  (your place rounded to about 10 km). Both can be turned off under Advanced. With a watch paired, the watch's
+  (your place rounded to about 10 km). Both can be turned off under Advanced. Since 3.7, NOAA's sunspot report
+  (nothing is sent). Since 3.8, the planes near you from adsb.fi, airplanes.live or adsb.lol (your place rounded to
+  about 10 km), and their routes from adsb.lol (asked by the flights' callsigns and positions): off with the
+  forecast. Since 3.9, the sunset colour forecast from Open-Meteo and its haze from Open-Meteo's air-quality service
+  (CAMS), for your place rounded to about 10 km and four points toward the sunset and sunrise: off with the forecast.
+  With a watch paired, the watch's
   messages go through ntfy.sh, locked with your phone's and watch's own key (the relay sees only scrambled text,
   and when they talk); since 2.6 they include the phone's place to about 10 km, for the Sky Pointer. Nothing else
   leaves the phone.
@@ -771,6 +1090,14 @@ Deep Field's); the background model follows [GraXpert](https://github.com/Steffe
 surface through the sky's own samples, and the halo fix the purple fringe that [Siril](https://siril.org/)'s tools
 take out. No code was taken from any of them.
 
+Comet Encke (3.12) is placed from its orbit: JPL's orbital elements for 2P/Encke (the solution of 2025 May 5; NASA's,
+public domain), with its perihelion of 2027 February 10.2 from the British Astronomical Association's comet predictions
+for 2027 (J. Shanklin), and a brightness law fitted to the BAA-based magnitudes in
+[hemel.waarnemen.com](https://hemel.waarnemen.com/kometen/2027-02__2P-Encke.html)'s table
+(`app/src/main/assets/comets.json` holds these numbers). The orbits are worked as J. Meeus's *Astronomical Algorithms*
+(2nd ed., 1998) shows: Kepler's equation (chapter 30), the parabola (chapter 34) and Landgraf's method for nearly
+parabolic orbits (chapter 35).
+
 Earth's Address (2.6) redraws the pulsar map of the Pioneer plaques and the Voyager Golden Records (F. Drake and C.
 Sagan, 1972) from Wm. Robert Johnston's reading of it ([The pulsar map](https://johnstonsarchive.net/astro/pulsarmap.html):
 its binary periods, its lines' angles and lengths), with each pulsar's period, slowdown and distance from the
@@ -781,6 +1108,26 @@ stars with planets, named as the IAU named them where it has, checked against th
 Cosmic Ray Hunter's muon count (about one a minute through each square centimetre at sea level) is the Particle
 Data Group's figure (*Review of Particle Physics*, "Cosmic rays"). The Sky Pointer turns the watch's compass to true
 north with Android's own model of the Earth's magnetic field (the World Magnetic Model).
+
+The Plane Spotter's planes come from the open networks of volunteers' ADS-B receivers, free for personal use without
+an account: [adsb.fi](https://adsb.fi/)'s open data, [airplanes.live](https://airplanes.live/) and
+[adsb.lol](https://adsb.lol/) (whose data, the route list included, is under the Open Database License, ODbL 1.0). The
+app asks at most every 10 seconds, and only while a screen with planes is open. The Cloud Collector's ten kinds and
+their sizes are the WMO's [International Cloud Atlas](https://cloudatlas.wmo.int/)'s; telling cloud from clear sky by
+red against blue is the all-sky cameras' classic test; the cyanometer is H.-B. de Saussure's (1789). The contrails are
+the Schmidt-Appleman criterion in U. Schumann's form ("On conditions for contrail formation from aircraft exhausts",
+*Meteorologische Zeitschrift* 5, 1996), with vapour pressures from D. M. Murphy and T. Koop (*Quarterly Journal of the
+Royal Meteorological Society* 131, 2005); the forecast's high levels are [Open-Meteo](https://open-meteo.com/)'s.
+
+The Sunset Lab's refraction is G. G. Bennett's ("The calculation of astronomical refraction in marine navigation",
+*Journal of Navigation* 35, 1982, with J. Meeus's correction, *Astronomical Algorithms*, 1998) and T. Sæmundsson's
+(*Sky and Telescope* 72, 1986); the colours' refractivity B. Edlén's (*Metrologia* 2, 1966); the green rim and the
+green flash as A. T. Young explains them. The sunset colour forecast's weather is [Open-Meteo](https://open-meteo.com/)'s
+(CC BY 4.0) and its haze the Copernicus Atmosphere Monitoring Service's (CAMS), through Open-Meteo's air-quality
+service. The Snowflake Catcher's kinds follow K. G. Libbrecht's field guide (*The Snowflake*, 2003) and C. Magono and
+C. W. Lee's classification (1966), its growth diagram U. Nakaya's (*Snow Crystals: Natural and Artificial*, 1954).
+Measure the Earth is Eratosthenes's method as Cleomedes tells it (*Caelestia* I.7); the Sun's place is J. Meeus's,
+and the distances on the WGS84 ellipsoid T. Vincenty's (*Survey Review* 23, 1975).
 
 ## For developers
 
@@ -826,10 +1173,56 @@ app/src/main/java/com/brandon/nightsky/
     JupiterActivity     Jupiter's moons (3.2): tonight, the telephoto's picture, the photo and its names, Galileo's
                         notebook, the stories
     SkyWindowActivity   the Sky Window (3.3): the camera's picture with the sky drawn over it, the star lock, cards,
-                        Find and the 5x's frame, time, X-ray, red, through the Earth
+                        Find and the 5x's frame, time, X-ray, red, through the Earth; Sky Hunt's catching (3.4); the
+                        Sky tab (3.5): the GPS and its clock, the camera's stars circled, In view, the cards' facts
+    Tabs                the tabs along the bottom (3.5): Photos, Sky, Day (3.7), Hunt
+    DayActivity, DayUi  the Day tab (3.7): today's Sun and its path, the Sunshot, the Halo & Rainbow Hunter, Venus, the
+                        daytime cards
+    SunActivity         the Sunshot (3.7): the rules, the 5x through a solar filter, the stacked Sun, its spots and
+                        NOAA's numbers, the diary, the space stations' crossings of the Sun
+    SolarReport         NOAA's Solar Region Summary fetched and kept (3.7)
+    HaloActivity, HaloCamera  the Halo & Rainbow Hunter (3.7): the 0.5x camera, the lines, the check, the Sun lock
+    VenusActivity       Venus by day on the 5x (3.7): the arrow, the dot found, the compass's error kept
+    CompassFix          the compass's error as the Sun, Venus or a plane last showed it, for 10 minutes (3.7)
+    PlaneData           the planes near here from the open ADS-B networks and their routes, kept in memory (3.8)
+    PlaneActivity       the Plane Spotter on the 5x (3.8): the arrow, the plane found and named, the compass put
+                        right by it, the close-up, Snap, another plane, the Sun shut out
+    CloudActivity       the Cloud Collector (3.8): the camera's picture measured, the three guesses, the ten kinds,
+                        the cyanometer, the mask, Snap
+    SunsetActivity      the Sunset Lab (3.9): the rules and the gate (8°, 3°), the 5x's sunset mode, the shape and
+                        the green rim measured, the green-flash watch and its GIF, the skyline, the diary, the cards
+    ShadowActivity      the Earth's shadow and the Belt of Venus (3.9): where they should be, found in the picture
+    SunsetForecasts     the sunset colour forecast fetched and kept (3.9): Open-Meteo for nine places, CAMS's haze
+    SnowActivity        the Snowflake Catcher (3.9): the macro camera, the crystal measured, the three guesses, Snap
+    EarthActivity       Measure the Earth (3.9): the Sun in the ring, readings upright and upside down, the answer
+    RainbowActivity     the Rainbow Lab (3.10): the 0.5x camera, the rings round your head's shadow, the bow measured,
+                        water's index, the chart, the Sun shut out, your rainbows, the cards
+    ShowerActivity      the shower picture (3.10): a night's meteors on one sky, traced back, saved, shared, the replay
+    MeteorWatchUi       Meteor Watch on the Sky tab (3.10): the chip, the panel, Orion's box, the swipes, the tally,
+                        the fireball and Oops, the end card and its table
+    Hunters, FamilyViews, FamilyBanner  Family Hunt (3.10): the hunters and their albums; the Hunt tab's chips, This
+                        week and the goal; the Sky tab's chip, Who's hunting? and Both saw it
+    PlaneTransitActivity  the Plane Transit Hunter (3.11): the planes due across the Moon or the Sun, where to stand,
+                        the filter's rules, the countdown, the 5x's burst, the catch, its GIF and strobe picture
+    PlaneWatch          one plane due within 3 minutes asked for by its radio address every 2 seconds (3.11)
+    SunSpinActivity     the Sun's spin (3.11): the card under the diary, the tracks on the Sun, the turn, Galileo's
+                        proof, the equator's race, what to shoot next, the movie
+    TourUi              star-hop tours on the Sky tab (3.11): the list, the voice, the hops drawn, the stops caught
+    DayTargetActivity, DayPointer  planets and stars by day (3.11): today's targets, the arrow and circle on the 5x,
+                        the frames lined up by the gyro and added up, the find
+    BothSaw             Family Hunt's "Both saw it?" over the Day tab's screens (3.11)
+    FoilArt             the cards' rarity gems and edges, and the foils' rainbow sheen (3.11)
+    VariableWatch, DemonStarActivity  the Demon Star (3.11): the variable stars measured while a session develops,
+                        kept with it; its screen: Algol's light curve, Betelgeuse's diary, the Blaze Star
+    SkyHuntActivity     Sky Hunt's collection (3.4): the rank, tonight's missions, the badges, every card set by set
+    Hunt, HuntArt       Sky Hunt on the phone: the collection kept, the deck, tonight's missions, the snapshots; the
+                        cards, silhouettes and badges drawn
     SkyCamera           the Sky Window's camera: the live picture by day, RAW frames by night, the meter, the night
                         picture and the star lock on their own threads
     Transits            the Transit Hunter's list, worked out from the satellite orbits for this place
+    PassAlerts          the space station alerts (3.6): the exact alarm for the next bright pass, its notification
+    MeteorNights        a meteor shower's night (3.6): the reminder that afternoon, and its tap that plans the night
+    HuntSounds          Sky Hunt's sounds played (3.6)
     link/               the link both apps share (plain Java): P-256 pairing by code, AES-GCM sealing, replay guard,
                         the ntfy relay (publish, stream, ntfy.sh's limits) and Bluetooth framing
     remote/             the viewer's web server, pairing page, QR codes and JSON (plain Java)
@@ -855,6 +1248,64 @@ app/src/main/java/com/brandon/nightsky/
         SkySolver       plate solving against the Yale Bright Star Catalogue
         SkyGuide, Figures  what's in the picture and where; the constellations' figures (from d3-celestial)
         Astro, Planets  time, Sun, Moon, planets
+        NightGuide      the Tonight card's guide (3.6): the planets tonight, the next big shower, the meteor night's
+                        sessions, the Moon's best places, Jupiter's moons' events
+        PassAlert       which space station passes get an alert, when, and its words (3.6)
+        DayGuide        today's Sun (3.7): sunrise, sunset, the golden and blue hours, its path; Venus by day; the
+                        Moon by day (3.8)
+        SunGeo          the Sun as a globe (3.7): its tilt and turn (Meeus ch. 29), a place on it in a photo
+        SunSpots        sunspots found and counted on the stacked Sun (3.7): limb darkening, groups, Wolf's number
+        SolarRegions    NOAA's Solar Region Summary read (3.7)
+        SunLook, SunDiary  the Sunshot's photo and labels; the sunspot diary (3.7)
+        SunSafety       the bare Sun told from a filtered one (3.7)
+        HaloOptics      where each halo and rainbow is for where the Sun is (3.7)
+        HaloFinder      whether the picture shows them (3.7)
+        SunLock         the compass put right by the Sun by day (3.7)
+        Planes          the planes (3.8): the networks' answers read, dead reckoning, where each is in the sky from
+                        here, the types and airlines, the routes, the stories and the cards
+        PlaneFinder     a plane found in the 5x's picture (3.8): specks against the sky's slow changes, cloud and
+                        contrails told apart
+        Contrails       contrails today (3.8): the Schmidt-Appleman criterion on the forecast's high levels
+        CloudLook       a cloud picture measured (3.8): cover, the elements' size, fibres, shading, edges, the Sun
+                        through it, the cyanometer
+        Clouds          the ten kinds of cloud (3.8) weighed from the picture and the forecast, the best three offered
+        Refraction      the air's bending (3.9): Bennett, Sæmundsson, each colour's by Edlén; the refracted Sun's
+                        outline, and its squash and rims measured as the picture is; how fast the Sun sinks
+        SunsetLook      the low Sun measured (3.9): its edge on 72 rays, the oval, each colour's edge, the skyline
+        GreenFlash      the last seconds of a sunset (3.9): each frame's light and colour, the last light, the flash
+        SunsetForecast  the sunset colour forecast (3.9): the points toward the Sun, the cloud there, the haze, scored
+        EarthShadow     the Earth's shadow and the Belt of Venus (3.9): where they are, found in a picture
+        SnowLook, Snowflakes  a snow crystal measured, and the 13 kinds weighed with where it grew (3.9)
+        Eratosthenes    Measure the Earth (3.9): where the Sun is overhead, the distances, the readings, the answer
+        RainbowOptics   the rainbow from the physics (3.10): water's index, Descartes's angles, Airy's theory, the
+                        drops' size, the Sun's width, the colours
+        RainbowLook     a rainbow measured (3.10): the bow found, its circle, its colours, the textbook's fitted, the
+                        index from the bow and from the gap between two, the refusals, the words and cards
+        ShowerPicture   the shower picture (3.10): the night's meteors, the gnomonic chart, the radiant measured from
+                        the meteors alone, the drawing and the replay
+        MeteorWatch     Meteor Watch's sums (3.10): a swipe's shower, the hourly rate and the ZHR, the darkness
+                        from Orion's box, the watch kept, its table
+        Family          Family Hunt (3.10): the hunters, the weeks, the race, Both saw it, the family goal
+        PlaneTransits   the Plane Transit Hunter's sums (3.11): each plane's track flown forward against the Moon or
+                        the Sun from here, the crossing's time, the strip on the ground, the chance here, the walk
+        TransitSilhouette, TransitCatch  a dark shape crossing the bright disk found in a burst (3.11); which
+                        plane it was, from the planes' last passes
+        SunSpin, SunSpinMovie  the Sun's spin (3.11): the groups followed day to day, the turn fitted, Galileo's
+                        test, the equator's race; the movie's frames, north up, and the days in between
+        Tour            star-hop tours (3.11): the hops in fists and fingers, their direction words, when each stop is
+                        up (the tours themselves in assets/tours.json)
+        DayStack        planets and stars by day (3.11): the 5x's frames added up on a grid the gyro keeps lined up,
+                        the sky's gradient taken out, a find only when two stretches agree
+        Foils           rarity and foils (3.11): each card's tier, the ten rare skies from the app's own sums
+        DayHunt, BothSawOffer  the Day and Hunt tabs agreeing (3.11): the one list of day sets, each day card's tool,
+                        when tonight's missions start; a Day tool's catches offered to the other hunters
+        VariableStars   the Demon Star (3.11): Algol's eclipses predicted (the foils' own ephemeris) and placed for
+                        tonight, the short frames measured against steady stars nearby (cloudy ones left out),
+                        Betelgeuse's diary, the Blaze Star's check, the cards
+        LightCurve      Algol's light curve: the night's points binned, the faintest moment by Kwee and van Woerden's
+                        method, the chart, the two stars drawn passing
+        MeteorReel      the meteor highlights picture (3.6)
+        Chimes          Sky Hunt's sounds, made from struck bars' overtones (3.6)
         Sat*, Sgp4      satellite prediction, matching and masks
         MeteorShowers   the shower calendar: radiants, their drift, rates, and which shower a meteor came from
         MeteorLog       the meteors caught: when, how bright, where, and the table of them
@@ -906,6 +1357,13 @@ app/src/main/java/com/brandon/nightsky/
                         and setting, the way to something, the space station's passes, the night picture, the exposure
         StarLock        the star lock: a night frame's stars matched to the catalogue (SkySolver) near where the
                         sensors say the camera points, or refused
+        SkyHunt         Sky Hunt's rules (3.4): the deck, what the middle is on, the hold, points, ranks, badges,
+                        tonight's missions and the streak, kept as JSON
+        StarFacts       a star's kind, temperature, size and brightness next to the Sun's, from the catalogue (3.5)
+        WorldFacts      the planets' sizes, moons, days and years, the Moon's distance, a satellite's height, speed
+                        and time round the Earth (3.5)
+        GpsClock        the phone's clock checked against GPS time, fix by fix (3.5)
+        InView          what's on the Sky Window's screen, sorted by kind (3.5)
         Painter         words and shapes on a picture, the same on the phone (Canvas) and in the tests (AWT)
         DngWriter       16-bit linear DNG
 watch/                  Night Sky on the Pixel Watch (2.5, Wear OS, no libraries): WatchActivity (the round red screen,
@@ -1005,6 +1463,53 @@ The 3.3 test: `WindowTest` (an output folder: where the phone points from its se
 the sky with the compass up to 20° out and the sensors' tilt off too, under a suburb's and a town's sky and with
 shaking hands, and the frames it must refuse; what's out there; the space station's passes over 40 days, each one
 checked; rising and setting against NOAA's; the way to things; the night picture and the exposure).
+The 3.4 tests: `HuntTest` (Sky Hunt's deck, what the middle catches and what it doesn't, the hold, points with and
+without the lock, the Moon's phases, by day, ranks, badges, tonight's missions, streaks and the JSON) and
+`MoonFocusTest` (an output folder and how many hands, 100 by default: the Moonshot's refocus by a shaking hand, the
+sharpest of five frames against the old middle of three); `TransitShotTest` also runs the robot's crossings and
+short ones over a crescent (with a crossing due), and bursts with one due and no station.
+The 3.5 test: `SkyTabTest` (an output folder: famous stars' sizes, brightness and heat against the published values,
+spectral types read, every star in the catalogue with sane facts; the planets' and the Moon's; the phone's clock
+against GPS time with late and wild fixes; the space station's height and speed mid-pass and the second it flies into
+the Earth's shadow; what's in view with the window pointed at Jupiter, Betelgeuse and the ground).
+The 3.6 test: `GuideTest` (an output folder, for the five Sky Hunt sounds as WAV files: which space station passes
+get an alert, when and in what words; the planets tonight; the next big meteor shower and its best night; the meteor
+night's sessions under a thin and a bright Moon; the Moon's best places at first quarter and full; Jupiter's events
+over two weeks; the meteor highlights' layout; the sounds' length, loudness and notes). `MeteorSessionTest` also lays
+out the highlights of its simulated night and checks the trails show in their tiles (`meteors.png`).
+The 3.7 test: `DayTest` (an output folder, for its pictures: the Sun's tilt and turn against Meeus's worked example;
+NOAA's Solar Region Summary read and counted; the sunspot finder on simulated Suns with and without spots, at the
+limb and in the middle; the halo and rainbow angles against the textbooks; the halo checker on simulated skies, with
+and without each halo; today's Sun; the Sun lock with a white cloud in the frame; the bare-Sun check; Venus in a
+bright, uneven sky; the Sun's crossings; the daytime cards). Since 3.8 it also checks the Moon by day over the week
+of December 2026's new Moon.
+The 3.8 tests: `PlaneTest` (an output folder, for its pictures: the open networks' answers read, names, flight numbers,
+airlines and types; where a plane is in the sky from here, against hand sums; a minute of dead reckoning; the planes
+placed for the Sky tab and their cards; the route list; contrails by the Schmidt-Appleman criterion; the plane finder
+on simulated 5x pictures: white and dark planes, lights at night, a contrail with the plane at its head, pieces of
+cloud refused) and `CloudTest` (an output folder: the cyanometer; simulated skies of all ten kinds, each named first;
+cirrocumulus, altocumulus and stratocumulus told apart by size alone; the Sun through a veil and through a sheet; the
+forecast for the hour; the cards).
+The 3.9 tests: `SunsetTest` (the air's bending against the almanacs; drawn low Suns measured as squashed as the
+textbook says, and a round Sun at the same height measured round; the green flash in simulated RAW frames), `SnowTest`
+(all 13 kinds of crystal drawn on a glove, found, sized and named), `SkyColourTest` (the sunset colour forecast and
+the Earth's shadow) and `EarthTest` (Measure the Earth at 281 places and times). The 3.10 tests: `MeteorWatchTest`
+(hourly rates against hand-worked numbers, 500 Geminids swiped through a phone's view and named), `ShowerPictureTest`
+(a Geminid night's radiant found from its meteors alone), `RainbowTest` (rainbows drawn by a separate simulator from the
+physics: water's index from a double bow, the bows' sizes, a fogbow, a moonbow; a halo and a painted bow refused) and
+`FamilyTest` (old albums read as the first hunter's, the weeks, the race and the goals). The 3.11 tests:
+`PlaneTransitTest` (planes placed to pass over a known spot at a known moment, looked at from the ground the slow way:
+just inside the strip they cross, just outside they miss; the walk; a thousand planes with the networks' errors; the
+silhouette in simulated bursts), `SpinTest` (a fortnight of simulated Sunshots with five sunspot groups carried round
+by a known law, and NOAA's real AR 4579 from a diary written before 3.11; the trap of a group whose middle jumps; the
+movie), `TourTest` (every hop measured again from the star catalogue, which way it runs on the screen, which tours
+are up, skipped stops, whole tours caught), `DayStackTest` (the daytime sky's brightness; a faint planet in a simulated
+5x's blue sky with a shaking hand and a drifting gyro found where it was drawn, and nothing found in an empty sky, hot
+pixels, a plane and its contrail, a bird or a balloon), `FoilTest` (the rare skies on the published dates, no card a
+foil more than one evening in ten, the album kept), `DayHuntTest` (the two tabs' counts, each day card's tool, tonight's
+missions by day, Both saw it on the Day tab) and `VariableTest` (Algol's minima against Sky & Telescope's; a simulated three-hour
+eclipse in two sessions' short frames, its faintest moment found within 2 minutes and its cloudy frames left out;
+Betelgeuse measured; the Blaze Star's nova flag).
 `tools/gate.sh` runs them all, then six simulated nights whose logs `tools/gate.sh compare` sets side by side with
 another version's.
 
@@ -1031,4 +1536,29 @@ and read back, and the stories.
 at a night exposure, the star lock finds the compass's error from the camera's frames and keeps the labels on the
 stars through a turn, a star's card, Find to Jupiter or the Moon with the 5x's frame and the hand-off, time travel,
 X-ray, red, the camera off and on, through the Earth, pause and resume, and day.
+`robo/run.sh Day` (3.7) runs the Day tab with the compass 9° out, the Sun about 30° up: the tab's cards and where each
+button goes; the Sunshot on the simulated 5x through a filter (the rules first, the search from the shortest exposure,
+metering, focus, 150 frames, three sunspot groups found, counted and given NOAA's numbers, saved, the diary, the cards);
+the bare Sun (the camera stops within three frames); the Halo & Rainbow Hunter on a simulated sky with a halo and
+sundogs (the Sun lock puts the compass right, both seen and caught); Venus by day in a vignetted blue sky on the 5x
+(found, the compass's error kept, snapped, the camera shut near the Sun and opened again); and the Sky tab's Sun lock.
+Since 3.8 it also flies three planes over the robot (an Airbus A321 at 36,000 ft, a Dreamliner, a Cessna) from a
+saved network answer: the Day tab's plane, contrail, cloud and Moon lines; the Plane Spotter finding the A321 in the
+5x's picture as it flies, the compass put right by it, Snap, another plane and the Sun shut out; the Cloud Collector
+naming simulated altocumulus with the forecast, the pick, the mask and the ten kinds, and a deep blue sky on the
+cyanometer; and the planes in the Sky tab, whose **Spot it** opens the Plane Spotter on the right plane.
+`robo/run.sh Field` (3.9) is a snowy morning at 39° N: snow crystals drawn on a dark glove measured, named and caught in
+the Snowflake Catcher (and what it says with no crystal or a blurred one), and Measure the Earth from the Sun's height
+both ways up, with the camera sitting 0.4° crooked in the phone. `robo/run.sh Sunset` (3.9) moves the phone round the
+world so the Sun is where each part needs it: the Sunset Lab shut while the Sun is high, the bare-Sun stop at 5°, the
+low Sun's shape measured on a round Sun and on the textbook's squashed one, the green-flash watch (the last light's
+time, the almanac's sunset, the skyline's height, the GIF), and then the Earth's shadow and the Belt of Venus caught.
+3.11 adds `robo/run.sh Transit` (the Plane Transit Hunter: planes due across the Moon, the walk, the countdown, the
+burst and the catch), `Rainbow` (the Rainbow Lab, Both saw it included), `Spin` (the Sun's spin from a fortnight of
+simulated Sunshots, its movie, and no camera opened), `Tours` (star-hop tours from the Sky tab, with a finished tour's
+banner kept up), `Family` (Family Hunt's hunters, weeks and goals), `DemonStar` (the Demon Star over simulated eclipse
+nights: the light curve and its faintest moment, Betelgeuse's diary, the Blaze Star, the result's card, and "Plan
+Algol's eclipse" on 19 December's evening), `Foil` (rare-sky foils caught in the Sky Window, "Both saw it" on a foil,
+and every card's rarity gem in the album) and `Daylight` (planets by day: Jupiter found with the 5x in a simulated
+blue sky, nothing found in an empty one with hot pixels, a plane or a bird, and the Sun shutting the camera).
 [robo/README.md](robo/README.md) lists every scenario.

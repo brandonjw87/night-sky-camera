@@ -3,8 +3,11 @@ package com.brandon.nightsky.sim;
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.MeteorLog;
+import com.brandon.nightsky.processing.MeteorReel;
 import com.brandon.nightsky.processing.MeteorShowers;
+import com.brandon.nightsky.processing.Renderer;
 import com.brandon.nightsky.processing.ReportCard;
+import com.brandon.nightsky.processing.RgbImage;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SatMatch;
 import com.brandon.nightsky.processing.SatSky;
@@ -92,6 +95,7 @@ public final class MeteorSessionTest {
         ok &= pictures(def, keep, clean, truth);
         ok &= said(def, out, false, truth);
         ok &= said(keep, out, true, truth);
+        ok &= reel(keep, out);
         System.out.println(ok ? "ALL PASS" : "FAILED");
         if (!ok) System.exit(1);
     }
@@ -408,6 +412,82 @@ public final class MeteorSessionTest {
         ok &= measured >= 5;
         System.out.println("== pictures: " + (ok ? "PASS" : "FAIL") + " (" + measured + " trails measured)");
         return ok;
+    }
+
+    /**
+     * Meteor highlights (3.6), from the session that kept its meteors: a tile for each one kept (in time order), each
+     * meteor's trail plainly brighter than the sky round it in its tile, the words naming the Geminids; drawn to
+     * meteors.png.
+     */
+    static boolean reel(SatSessionTest.Result keep, File out) throws Exception {
+        System.out.println("-- meteor highlights");
+        RgbImage sm = keep.out.image.binned(1);
+        Renderer.Analysis a = keep.out.analysis;
+        final int pw = sm.width, ph = sm.height;
+        int[] photo = Renderer.renderSmallPhoto(sm, a, new Renderer.Params(), 1);
+        final double cx0 = a.cx0, cy0 = a.cy0;
+        MeteorReel.Layout l = MeteorReel.layout(keep.out.meteors, new MeteorReel.Place() {
+            @Override
+            public double[] at(double x, double y) {
+                return new double[]{x - cx0, y - cy0};
+            }
+        }, pw, ph);
+        int shown = MeteorReel.shown(keep.out.meteors).size();
+        if (l == null) {
+            System.out.println("  no layout for " + shown + " meteors kept  WRONG");
+            System.out.println("== meteor highlights: FAIL");
+            return false;
+        }
+        boolean ok = shown >= 5 && l.tiles.size() == Math.min(shown, MeteorReel.MAX);
+        int[] pic = MeteorReel.background(l, photo, pw, ph);
+        int bright = 0;
+        double lastT = -1;
+        for (MeteorReel.Tile t : l.tiles) {
+            // along the trail (its middle 80%) against the tile's sky: the median of its pixels
+            double k = t.size / t.side, ox = t.cx - t.side / 2, oy = t.cy - t.side / 2;
+            double along = 0;
+            int n = 0;
+            for (int i = 1; i < 20; i++) {
+                double f = 0.1 + 0.8 * i / 20.0;
+                int x = (int) Math.round(t.px + ((t.x0 + (t.x1 - t.x0) * f) - ox) * k), y = (int) Math.round(t.py + ((t.y0 + (t.y1 - t.y0) * f) - oy) * k);
+                double best = 0;
+                for (int dy = -2; dy <= 2; dy++) {
+                    for (int dx = -2; dx <= 2; dx++) best = Math.max(best, luma(pic[(y + dy) * l.w + x + dx]));
+                }
+                along += best;
+                n++;
+            }
+            along /= n;
+            int[] all = new int[t.size * t.size];
+            for (int y = 0; y < t.size; y++) for (int x = 0; x < t.size; x++) all[y * t.size + x] = (int) luma(pic[(t.py + y) * l.w + t.px + x]);
+            java.util.Arrays.sort(all);
+            double sky = all[all.length / 2];
+            boolean seen = along > sky + 25;
+            if (seen) bright++;
+            double tm = Double.isNaN(t.m.fromMs) ? t.m.unit : t.m.fromMs;
+            boolean ordered = tm >= lastT;
+            lastT = tm;
+            ok &= ordered && t.px >= 0 && t.py >= MeteorReel.TOP && t.px + t.size <= l.w && t.py + t.size <= l.h;
+            System.out.printf(Locale.US, "  #%d %-22s %4.0f px side, trail %5.1f against sky %5.1f%s%s%n", t.number, t.m.what(), t.side, along, sky,
+                    seen ? "" : "  FAINT", ordered ? "" : "  OUT OF ORDER");
+        }
+        // most trails stand out (a meteor kept at full brightness may still be a faint one on a busy part of the sky)
+        ok &= bright >= Math.max(4, l.tiles.size() - 2);
+        java.util.TimeZone z = java.util.TimeZone.getTimeZone("America/New_York");
+        AwtPainter p = new AwtPainter(pic, l.w, l.h);
+        MeteorReel.Drawn d = MeteorReel.paint(p, l, MeteorReel.title(Double.isNaN(keep.out.solutionJd) ? 0 : Math.round((keep.out.solutionJd - 2440587.5) * 86_400_000.0), z), z);
+        String words = MeteorReel.summary(l.tiles, z);
+        System.out.println("  words: " + words);
+        ok &= d.tiles == l.tiles.size() && d.named >= 3 && words.startsWith(l.tiles.size() + " meteors: ") && words.contains(" Geminids")
+                && words.contains("The brightest at ");
+        PhotoVideoTest.writePng(p.pixels(), l.w, l.h, new File(out, "meteors.png"));
+        System.out.println("== meteor highlights: " + (ok ? "PASS" : "FAIL") + " (" + l.tiles.size() + " tiles, " + bright + " trails plain, "
+                + l.cols + " columns, " + l.w + "x" + l.h + ")");
+        return ok;
+    }
+
+    static double luma(int c) {
+        return 0.3 * (c >> 16 & 255) + 0.59 * (c >> 8 & 255) + 0.11 * (c & 255);
     }
 
     /** The log's meteor lines, meteors.csv and the report card. */

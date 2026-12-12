@@ -5,6 +5,7 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.ImageFormat;
 import android.graphics.Rect;
@@ -13,6 +14,9 @@ import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.params.BlackLevelPattern;
+import android.location.GnssStatus;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Range;
@@ -21,6 +25,7 @@ import android.util.SizeF;
 import android.view.TextureView;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -30,6 +35,7 @@ import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.JupiterGeo;
 import com.brandon.nightsky.processing.RehearsalSky;
 import com.brandon.nightsky.processing.Rot;
+import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.StarLock;
 
@@ -46,6 +52,7 @@ import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.SensorEventBuilder;
 import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowCameraCharacteristics;
+import org.robolectric.shadows.ShadowLocationManager;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSensor;
 import org.robolectric.shadows.ShadowSensorManager;
@@ -55,6 +62,7 @@ import java.io.File;
 import java.nio.ShortBuffer;
 import java.util.Locale;
 import java.util.SplittableRandom;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -64,9 +72,12 @@ import java.util.concurrent.TimeUnit;
  * north); the camera's RAW frames are the real sky drawn as an eighth of a second at ISO 3200 shows it
  * ({@link RehearsalSky}). The window draws the sky where the compass says; the frames show the stars; the star lock must
  * find them and move every label onto its star, to a tenth of a degree. Then: a star tapped for its card, Jupiter (or
- * the Moon) found with the arrow and the 5x's frame, the hand-off to Jupiter's moons, time travel, X-ray, red, the camera
- * off and on, looking through the Earth, a pause, the window opened from the Jupiter screen and going back to it, and day.
- * The screens are drawn to PNG.
+ * the Moon) found with the arrow and the 5x's frame, the hand-off to Jupiter's moons, Sky Hunt (3.4: tonight's missions,
+ * something new held in the middle and caught, checked by the stars, its snapshot, a mission, the collection's screen),
+ * time travel, X-ray, red, the camera off and on, looking through the Earth, a pause, the window opened from the Jupiter
+ * screen and going back to it, and day. The Sky tab (3.5): the tabs, the stars the camera sees circled, the GPS's fixes
+ * putting the phone's clock right, In view now with where the window points, the cards' facts, a constellation's card,
+ * and the tabs taking each other's place. The screens are drawn to PNG.
  * <p>
  * Usage: robo/run.sh Window
  */
@@ -83,6 +94,7 @@ public class Window {
     Sensor game, rv;
     Locator.Place place;
     BrightStars cat;
+    ShadowLocationManager slm;
     /** The compass's error (degrees: it says the phone points this far anticlockwise of the truth), and the gyro's own north. */
     static final double COMPASS = 12, GYRO_NORTH = 40;
     int seed = 1;
@@ -138,6 +150,8 @@ public class Window {
         place.timeMs = now - 5 * 60_000L;
         place.source = "gps";
         new Prefs(app).savePlace(place);
+        // the phone's clock in the place's own time zone, as a phone there would be (Sky Hunt's night is its evening)
+        TimeZone.setDefault(TimeZone.getTimeZone(String.format(Locale.US, "GMT%+03d:00", (int) Math.round(bestLon / 15))));
         double jupAlt = JupiterGeo.altOnly(now, 39.0, bestLon);
         say(String.format(Locale.US, "place 39.0, %.0f: Sun %.0f° down, Moon %.0f°, Jupiter %.0f° up", bestLon,
                 -Astro.altitude(Astro.sunEnu(now, 39 * Astro.DEG, bestLon * Astro.DEG)) / Astro.DEG,
@@ -155,6 +169,10 @@ public class Window {
         ssm.addSensor(game);
         ssm.addSensor(rv);
         cat = SkyCatalog.get(app);
+        // the GPS (3.5): on, its fixes simulated below
+        LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        slm = Shadows.shadowOf(lm);
+        slm.setProviderEnabled(LocationManager.GPS_PROVIDER, true);
 
         // ---- the window opens
         say("== the window opens");
@@ -222,6 +240,9 @@ public class Window {
         String pill1 = a.pill.getText().toString();
         check("the top says so", pill1.startsWith("★ Star lock"), pill1);
         check("the compass no longer moves the lock (the gyro carries it)", a.yawFrozen, "");
+
+        // ---- the Sky tab (3.5)
+        skyTab(dev);
 
         // ---- a turn: the gyro carries the lock, the compass doesn't spoil it
         say("== a turn of 60°, the compass still off (and now 3° more)");
@@ -294,6 +315,9 @@ public class Window {
             say("  (neither Jupiter nor the Moon is up here now: the arrow and the hand-off not tried)");
         }
 
+        // ---- Sky Hunt
+        hunt();
+
         // ---- time travel
         say("== time travel");
         a.bTime.performClick();
@@ -339,6 +363,47 @@ public class Window {
         a.bRed.performClick();
         check("and back", !a.red && a.root.getLayerType() == View.LAYER_TYPE_NONE, "");
         a.bXray.performClick();
+
+        // ---- Snap (3.6): the window saved as a photo, names and all, then shared
+        say("== Snap");
+        FakeMediaStore.install(new File(out, "media"));
+        a.bSnap.performClick();
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.snapUri != null;
+            }
+        }, 20_000);
+        File snapFile = a.snapUri != null ? FakeMediaStore.file(a.snapUri) : null;
+        Bitmap snapPic = snapFile != null ? BitmapFactory.decodeFile(snapFile.getPath()) : null;
+        check("Snap saves the window in the gallery, the whole screen", snapPic != null && snapPic.getWidth() == a.window.getWidth()
+                && snapPic.getHeight() == a.window.getHeight(), snapPic == null ? "nothing saved" : snapPic.getWidth() + "x" + snapPic.getHeight());
+        check("named for the Sky tab", String.valueOf(FakeMediaStore.name(a.snapUri)).startsWith("NightSky_sky_"), String.valueOf(FakeMediaStore.name(a.snapUri)));
+        if (snapPic != null) {
+            // the words along its foot: light pixels in the dark band at the bottom left
+            int lit = 0;
+            for (int y = snapPic.getHeight() - 80; y < snapPic.getHeight() - 10; y++) {
+                for (int x = 30; x < 400; x++) if ((snapPic.getPixel(x, y) & 0xFF) > 180) lit++;
+            }
+            check("with its words along the foot", lit > 200, lit + " light pixels");
+            Moon.save(snapPic, "12_snap");
+        }
+        check("the chip says Share for a few seconds", "Share".equals(a.bSnap.getText().toString()), a.bSnap.getText().toString());
+        a.bSnap.performClick();
+        Intent shared = Shadows.shadowOf(a).getNextStartedActivity();
+        Intent sent = shared != null ? (Intent) shared.getParcelableExtra(Intent.EXTRA_INTENT) : null;
+        check("Share sends the photo", shared != null && Intent.ACTION_CHOOSER.equals(shared.getAction()) && sent != null
+                && a.snapUri.equals(sent.getParcelableExtra(Intent.EXTRA_STREAM)), shared == null ? "nothing" : String.valueOf(shared.getAction()));
+
+        // ---- a space station alert tapped (3.6): the window waits for the station (no orbits offline, so its pass isn't known)
+        say("== a space station alert tapped");
+        long passAt = System.currentTimeMillis() + 4 * 60_000L;
+        a.onNewIntent(new Intent(app, SkyWindowActivity.class).putExtra(SkyWindowActivity.EXTRA_STATION, 25544)
+                .putExtra(SkyWindowActivity.EXTRA_STATION_AT, passAt).putExtra(SkyWindowActivity.EXTRA_FROM, "alert"));
+        ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+        check("it waits for the space station, its panels closed", a.waitNorad == 25544 && a.waitAtMs == passAt
+                && a.inViewBox.getVisibility() != View.VISIBLE, "waiting for " + a.waitNorad);
+        a.waitNorad = 0;
 
         // ---- the camera off and on
         say("== the camera off and on");
@@ -411,13 +476,539 @@ public class Window {
         }
         ctrl.pause().stop().destroy();
 
+        tonightCard();
+
         say(String.format(Locale.US, "==== %d problems (%.0f s)", failed, (System.currentTimeMillis() - started) / 1000.0));
         if (failed == 0) say("ALL PASS");
         if (failed > 0) throw new AssertionError(failed + " problems");
     }
 
     // ------------------------------------------------------------------------------------------------
+    // the Sky tab (3.5)
+
+    /**
+     * The Sky tab, the phone held at {@code dev} and locked: the tabs along the bottom; every star the camera caught
+     * circled; GPS fixes (the phone's clock 1.5 s slow) putting the place and the clock right; In view now, with where
+     * the window points and its rows opening cards with their facts; a constellation's card; the planets' and the Moon's
+     * facts; the tabs opening each other's screens; a tab bringing the window back to find something.
+     */
+    void skyTab(double[] dev) throws Exception {
+        say("== the Sky tab");
+        check("the tabs along the bottom, Sky lit", a.tabs != null && Tabs.cell(a.tabs, Tabs.SKY) != null && a.dock.indexOfChild(a.tabs) == 1, "");
+        screen("1b_sky_tab");
+        check("the stars the camera caught are circled", a.ringsOn() && a.window.rings >= 5 && a.window.rings <= a.seenCount,
+                a.window.rings + " circled on the screen, " + a.seenCount + " caught in the lock's frame");
+        a.updatePill();
+        check("and the top says so", a.pill.getText().toString().startsWith("★ Star lock: " + a.fix.stars + " stars (" + a.window.rings + " circled here)"),
+                a.pill.getText().toString().split("\n")[0]);
+
+        // the GPS: three fixes a second apart, stamped when they were taken, their GPS time 1.5 s ahead of the phone's clock
+        say("== the GPS, and the phone's clock 1.5 s slow");
+        check("the GPS listened to while the window shows", a.gpsOn, "");
+        for (int k = 0; k < 3; k++) {
+            Location l = new Location(LocationManager.GPS_PROVIDER);
+            l.setLatitude(place.latDeg + 0.00002);
+            l.setLongitude(place.lonDeg);
+            l.setAltitude(130);
+            l.setAccuracy(4);
+            l.setTime(System.currentTimeMillis() + 1500);
+            l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+            l.setElapsedRealtimeUncertaintyNanos(2e6);
+            slm.simulateLocation(l);
+            // handed over at once (the realtime stamp is the fix's own), then a second on to the next
+            ShadowLooper.idleMainLooper();
+            ShadowLooper.idleMainLooper(1100, TimeUnit.MILLISECONDS);
+        }
+        // twenty satellites in view, fourteen used (Android's own builder: Robolectric's doesn't know Android 17's)
+        GnssStatus.Builder gb = new GnssStatus.Builder();
+        for (int k = 0; k < 20; k++) {
+            gb.addSatellite(GnssStatus.CONSTELLATION_GPS, k + 1, 35f, 20 + 3 * k, 18 * k, true, true, k < 14, false, 0f, false, 0f);
+        }
+        slm.simulateGnssStatus(gb.build());
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        a.updatePill();
+        String pillGps = a.pill.getText().toString();
+        say("  pill: " + pillGps.replace("\n", " / "));
+        check("the place from the GPS (within 4 m)", "GPS".equals(a.place.source) && a.place.accuracyM == 4 && a.gpsFresh(),
+                a.place.source + ", " + a.place.accuracyM + " m");
+        check("the phone's clock checked: 1.5 s slow", a.gpsClock.known() && Math.abs(a.gpsClock.offsetMs() - 1500) <= 30,
+                a.gpsClock.readings() + " readings, " + a.gpsClock.offsetMs() + " ms");
+        long ahead = a.now() - System.currentTimeMillis();
+        check("the window keeps GPS time", Math.abs(ahead - 1500) <= 30, ahead + " ms ahead of the phone's clock");
+        check("the top's second line: the GPS, its satellites, the clock", pillGps.contains("\n📍 GPS ±4 m · 14 satellites · clock 1.5 s slow, fixed"),
+                pillGps.replace("\n", " / "));
+        check("the satellites from the GPS's height", Math.abs(SkyWindowActivity.heightKm(a.place) - 0.13) < 1e-9, "");
+        sensors(dev, 3);
+
+        // In view now
+        say("== In view now");
+        a.bInView.performClick();
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("In view opens", a.inViewBox.getVisibility() == View.VISIBLE && a.inView != null && a.inViewList.getChildCount() > 20,
+                a.inViewList.getChildCount() + " rows");
+        if (a.inView == null) return;
+        // the top wraps to three or four lines here (the lock, the GPS, the clock): the panel must start under it
+        int ivTop = ((FrameLayout.LayoutParams) a.inViewBox.getLayoutParams()).topMargin;
+        check("In view starts under the top, however many lines it has", a.topBar.getHeight() > 0 && ivTop >= a.topBar.getHeight(),
+                "the top " + a.topBar.getHeight() + " px high, the panel " + ivTop + " px down");
+        String you = rowStarting("You: "), middle = rowStarting("The middle: "), names = rowStarting("The names: "), clock = rowStarting("The phone's clock");
+        say("  " + you.replace("\n", " / "));
+        say("  " + middle);
+        say("  " + names);
+        say("  " + a.inView.summary());
+        check("where you are, by GPS, to the metre", you.contains("39.00002° N") && you.contains("130 m up") && you.contains("By GPS, within 4 m, from 14 satellites (20 in view)"),
+                you.replace("\n", " / "));
+        check("the clock in words", clock.equals("The phone's clock is 1.5 s slow: the window keeps GPS time."), clock);
+        // the middle as the window draws it: its height and bearing to a tenth of a degree, its RA and Dec
+        double[] ax = a.lastView.axis();
+        double alt = Math.toDegrees(Math.asin(ax[2])), az = (Math.toDegrees(Math.atan2(ax[0], ax[1])) + 360) % 360;
+        check("where the middle points, to a tenth of a degree", middle.startsWith(String.format(Locale.US, "The middle: %.1f° up, bearing %.1f°", alt, az))
+                && middle.contains("RA ") && middle.contains("Dec "), middle);
+        check("how sure the names are: locked onto the camera's stars", names.startsWith("The names: locked onto " + a.fix.stars + " stars") && names.contains("within about"),
+                names);
+        check("the constellations on the screen, and the one the middle is in", !a.inView.constellations.isEmpty() && !a.inView.middle.isEmpty(),
+                a.inView.constellations + ", the middle in " + a.inView.middle);
+        check("the stars on the screen, brightest first, the camera's marked", a.inView.stars.length > 10 && cat.vmag[a.inView.stars[0]] <= cat.vmag[a.inView.stars[5]]
+                && rowStarting("Stars, brightest first (◎").length() > 0, a.inView.stars.length + " stars");
+        screen("1c_in_view");
+
+        // a star's row: its card, with its facts next to the Sun's
+        int si = a.inView.stars[0];
+        String sl = cat.label(si);
+        TextView srow = sl.isEmpty() ? rowTitled("A star in", false) : rowTitled(sl, true);
+        check("a star's row", srow != null, sl);
+        if (srow != null) {
+            srow.performClick();
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            String facts = a.cardFacts.getText().toString();
+            say("  " + a.cardTitle.getText() + ": " + a.cardAbout.getText() + " / " + facts.replace("\n", " / "));
+            check("its card, In view closed", a.cardBox.getVisibility() == View.VISIBLE && a.inViewBox.getVisibility() == View.GONE
+                    && a.cardTitle.getText().toString().startsWith(sl.isEmpty() ? "A star in" : sl), a.cardTitle.getText().toString());
+            check("its facts: next to the Sun", a.cardFacts.getVisibility() == View.VISIBLE && facts.contains("Sun"), facts);
+            check("and that the camera sees it, when it does", a.sees(si) == facts.contains("The camera sees it"), a.sees(si) ? "seen" : "not seen");
+            screen("1d_star_facts");
+            a.closeCard();
+        }
+        // a constellation's row: its card
+        a.showInView();
+        String con = a.inView.constellations.get(0);
+        TextView crow = rowTitled(BrightStars.constellation(con), true);
+        check("a constellation's row", crow != null, con);
+        if (crow != null) {
+            crow.performClick();
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            say("  " + a.cardTitle.getText() + ": " + a.cardLine.getText() + " / " + a.cardAbout.getText() + " / " + a.cardFacts.getText() + " / " + a.cardStory.getText());
+            check("its card: what it shows, its brightest stars here", a.cardTitle.getText().toString().equals(BrightStars.constellation(con))
+                    && a.cardLine.getText().toString().startsWith("Constellation · ") && a.cardAbout.getText().toString().startsWith("It shows the ")
+                    && a.cardFacts.getText().toString().startsWith("Its brightest here: "), a.cardLine.getText().toString());
+            a.closeCard();
+        }
+        // the planets' facts and the Moon's tonight
+        SkyWindow.Item jup = SkyWindowActivity.findItem(a.sky, "Jupiter"), moon = SkyWindowActivity.findItem(a.sky, "the Moon");
+        String jf = jup == null ? "" : a.factsOf(jup), mf = moon == null ? "" : a.factsOf(moon);
+        say("  Jupiter: " + jf);
+        say("  the Moon: " + mf);
+        check("a planet's facts: its size, its moons, its day and year", jf.startsWith("11 times as wide as the Earth, with more than 90 moons. A day there lasts 9 hours 56 minutes"), jf);
+        check("the Moon's: how far tonight", mf.startsWith("Tonight it's ") && mf.contains(" km (") && mf.contains("miles) away"), mf);
+
+        // the tabs: Hunt and Photos open as tabs; Sky (this one) does nothing; brought back to find something
+        say("== the tabs");
+        int tabFlags = Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+        Shadows.shadowOf(a).clearNextStartedActivities();
+        Tabs.cell(a.tabs, Tabs.PHOTOS).performClick();
+        Intent ti = Shadows.shadowOf(a).getNextStartedActivity();
+        String tc = ti == null || ti.getComponent() == null ? "" : ti.getComponent().getClassName();
+        check("Photos: the home screen, as a tab", tc.endsWith("MainActivity") && (ti.getFlags() & tabFlags) == tabFlags, tc);
+        Tabs.cell(a.tabs, Tabs.HUNT).performClick();
+        ti = Shadows.shadowOf(a).getNextStartedActivity();
+        tc = ti == null || ti.getComponent() == null ? "" : ti.getComponent().getClassName();
+        check("Hunt: the collection, as a tab", tc.endsWith("SkyHuntActivity") && (ti.getFlags() & tabFlags) == tabFlags, tc);
+        Tabs.cell(a.tabs, Tabs.SKY).performClick();
+        check("Sky, this tab: nothing", Shadows.shadowOf(a).getNextStartedActivity() == null, "");
+        a.onNewIntent(Tabs.intent(app, Tabs.SKY).putExtra(SkyWindowActivity.EXTRA_FIND, "Jupiter").putExtra(SkyWindowActivity.EXTRA_FROM, "hunt"));
+        check("brought back to find something: found", a.target != null && "Jupiter".equals(a.target.name), a.target == null ? "nothing" : a.target.name);
+        a.setTarget(null);
+        a.closeInView();
+    }
+
+    /** In view's row whose words start so ("" if none). */
+    String rowStarting(String start) {
+        for (int k = 0; k < a.inViewList.getChildCount(); k++) {
+            View v = a.inViewList.getChildAt(k);
+            if (v instanceof TextView && !(v instanceof Button) && ((TextView) v).getText().toString().startsWith(start)) return ((TextView) v).getText().toString();
+        }
+        return "";
+    }
+
+    /** In view's row for a thing whose name starts so, or ({@code whole}) is just that (null if none). */
+    TextView rowTitled(String start, boolean whole) {
+        for (int k = 0; k < a.inViewList.getChildCount(); k++) {
+            View v = a.inViewList.getChildAt(k);
+            if (!(v instanceof TextView) || v instanceof Button || !v.hasOnClickListeners()) continue;
+            String t = ((TextView) v).getText().toString();
+            if (whole ? t.startsWith(start + "\n") || t.startsWith(start + "  ◎") : t.startsWith(start)) return (TextView) v;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Sky Hunt
+
+    /**
+     * Sky Hunt in the window: tonight's missions made, something new (Jupiter, else a bright star) held in the middle and
+     * caught, checked by the stars, its snapshot kept, not caught twice; a mission caught when one is up; the collection's
+     * screen with the card in it.
+     */
+    /**
+     * The home screen's Tonight card (3.6), at the dark place: first on the screen, its planets (a tap finds one in the Sky
+     * tab), the space station's line and its alerts switch, the next big meteor shower and its reminder, and the meteor
+     * night planned in one go. Drawn whole to PNG.
+     */
+    void tonightCard() throws Exception {
+        say("== the Tonight card");
+        // the home screen binds to the capture service as it opens: give it one, as the monkey does
+        org.robolectric.android.controller.ServiceController<CaptureService> sctl = Robolectric.buildService(CaptureService.class).create();
+        Shadows.shadowOf(app).setComponentNameAndServiceForBindService(new android.content.ComponentName(app, CaptureService.class),
+                sctl.get().onBind(new Intent()));
+        ActivityController<MainActivity> mctrl = Robolectric.buildActivity(MainActivity.class).setup();
+        final MainActivity m = mctrl.get();
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        java.util.List<TextView> tv = new java.util.ArrayList<TextView>();
+        texts(m.findViewById(android.R.id.content), tv);
+        int tonight = -1, window = -1, planets = -1, station = -1;
+        for (int i = 0; i < tv.size(); i++) {
+            String t = tv.get(i).getText().toString();
+            if (tonight < 0 && t.startsWith("Tonight ")) tonight = i;
+            if (window < 0 && t.equals("Sky Window")) window = i;
+            if (t.equals("Planets tonight")) planets = i;
+            if (t.equals("Space station")) station = i;
+        }
+        check("the Tonight card first, above the Sky Window", tonight >= 0 && window > tonight, tonight + " vs " + window);
+        check("with tonight's planets and the space station", planets > tonight && station > planets, planets + ", " + station);
+        // a planet tapped: the Sky tab finds it
+        TextView planet = planets >= 0 && planets + 1 < tv.size() ? tv.get(planets + 1) : null;
+        String pName = planet != null ? planet.getText().toString() : "";
+        pName = pName.contains(":") ? pName.substring(0, pName.indexOf(':')) : "";
+        if (planet != null) planet.performClick();
+        Intent find = Shadows.shadowOf(m).getNextStartedActivity();
+        check("a planet tapped: the Sky tab finds it", find != null && find.getComponent() != null && find.getComponent().getClassName().endsWith("SkyWindowActivity")
+                && pName.equals(find.getStringExtra(SkyWindowActivity.EXTRA_FIND)), pName);
+        // the station's line, worked out off the main thread (no orbits offline: it says they download)
+        final TextView sLine = station >= 0 && station + 1 < tv.size() ? tv.get(station + 1) : null;
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return sLine == null || !sLine.getText().toString().startsWith("Working out");
+            }
+        }, 20_000);
+        String sl = sLine != null ? sLine.getText().toString() : "";
+        check("the station's line says what it knows", sl.startsWith("The space station") || sl.startsWith("China's space station"), sl);
+        Prefs prefs = new Prefs(app);
+        // notifications not allowed yet: the switch says the alerts can't show, and a tap asks for them
+        Button blocked = button(m, "Alerts on, but notifications are off");
+        check("alerts on, but notifications not allowed: the switch says so", blocked != null && prefs.stationAlerts(), "");
+        if (blocked != null) {
+            blocked.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            org.robolectric.shadows.ShadowActivity.PermissionsRequest asked = Shadows.shadowOf(m).getLastRequestedPermission();
+            check("a tap asks for them", asked != null && java.util.Arrays.asList(asked.requestedPermissions).contains(Manifest.permission.POST_NOTIFICATIONS),
+                    asked == null ? "nothing asked" : java.util.Arrays.toString(asked.requestedPermissions));
+            Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+            m.onRequestPermissionsResult(asked != null ? asked.requestCode : 13, new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    new int[]{android.content.pm.PackageManager.PERMISSION_GRANTED});
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        }
+        Button alerts = button(m, "\u2713 Alerts on");
+        check("allowed: the alerts switch, on to start with", alerts != null && prefs.stationAlerts(), "");
+        if (alerts != null) {
+            alerts.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("off with a tap", !prefs.stationAlerts() && button(m, "Alerts off") != null, "");
+            Button off = button(m, "Alerts off");
+            if (off != null) off.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("and on again", prefs.stationAlerts() && button(m, "\u2713 Alerts on") != null, "");
+        }
+        // the next big shower, when one is within three weeks: a reminder, or tonight's plan
+        Button remind = button(m, "Remind me on ");
+        Button tonightPlan = button(m, "Plan the meteor night");
+        if (remind != null) {
+            remind.performClick();
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
+            check("Remind me: set for its night, the button says so", prefs.showerReminder().contains("@") && button(m, "\u2713 Reminder set") != null,
+                    prefs.showerReminder());
+        } else if (tonightPlan == null) {
+            say("  (no big meteor shower in the next three weeks: its reminder not tried)");
+        }
+        // the meteor night planned in one go (as the shower night's button and its reminder's tap do)
+        java.lang.reflect.Method plan = MainActivity.class.getDeclaredMethod("planMeteorNight");
+        plan.setAccessible(true);
+        plan.invoke(m);
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        com.brandon.nightsky.processing.NightPlan np = Plans.load(app);
+        int meteorItems = 0;
+        if (np != null) for (com.brandon.nightsky.processing.NightPlan.Item it : np.items) if ("meteors".equals(it.preset) && it.endMs > it.clockMs) meteorItems++;
+        check("the meteor night: the Meteors preset's sessions until dawn, on the plan page", np != null && meteorItems >= 1 && !np.armed
+                && Integer.valueOf(1).equals(field(m, "page")), (np == null ? "no plan" : meteorItems + " sessions") + ", page " + field(m, "page"));
+        if (np != null && !np.items.isEmpty()) {
+            com.brandon.nightsky.processing.NightPlan.Item first = np.items.get(0);
+            com.brandon.nightsky.processing.Preset ps = Presets.find(prefs, first.preset);
+            SessionController.Settings st = PlanRunner.settingsFor(np, first, System.currentTimeMillis(), prefs);
+            check("and each session keeps its meteors, whatever the settings, named for its preset", ps != null && st.keepMeteors
+                    && first.preset.equals(st.presetId) && !st.presetName.isEmpty(), st.presetName);
+        }
+        Shots.out = out;
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "13_plan_meteor_night");
+        // back home, drawn whole
+        java.lang.reflect.Method open = MainActivity.class.getDeclaredMethod("openPage", int.class);
+        open.setAccessible(true);
+        open.invoke(m, 0);
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        Shots.drawWhole(m, Shots.findScroll(m.findViewById(android.R.id.content)).getChildAt(0), "14_home_tonight");
+        mctrl.pause().stop().destroy();
+        sctl.destroy();
+    }
+
+    static Object field(Object o, String name) throws Exception {
+        java.lang.reflect.Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    static void texts(View v, java.util.List<TextView> out) {
+        if (v instanceof TextView && !(v instanceof Button)) out.add((TextView) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) texts(g.getChildAt(i), out);
+        }
+    }
+
+    /** The first button whose words start with {@code start}, or null. */
+    static Button button(android.app.Activity act, String start) {
+        java.util.List<Button> bs = new java.util.ArrayList<Button>();
+        buttons(act.findViewById(android.R.id.content), bs);
+        for (Button b : bs) if (b.getText().toString().startsWith(start)) return b;
+        return null;
+    }
+
+    static void buttons(View v, java.util.List<Button> out) {
+        if (v instanceof Button) out.add((Button) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) buttons(g.getChildAt(i), out);
+        }
+    }
+
+    void hunt() throws Exception {
+        say("== Sky Hunt");
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return a.deck != null && a.hunt != null && !a.hunt.missions.isEmpty();
+            }
+        }, 30_000);
+        check("every card dealt", a.deck != null && a.deck.cards.size() > 200, a.deck == null ? "none" : a.deck.cards.size() + " cards");
+        if (a.deck == null || a.hunt == null) return;
+        StringBuilder mw = new StringBuilder();
+        for (SkyHunt.Mission m : a.hunt.missions) mw.append(m.words).append(m.done ? " (done)" : "").append("; ");
+        // 3.12 Sky Quests: today's quests (two or three) and this week's three ride in the missions
+        int daily = com.brandon.nightsky.processing.Quests.today(a.hunt).size();
+        check("today's quests and this week's", daily >= 2 && daily <= 3 && a.hunt.missions.size() == daily + 3, a.hunt.night + ": " + mw);
+        say("  caught on the way (the phone held still): " + a.hunt.caught.keySet() + ", " + a.hunt.points + " points");
+        // something new to catch: Jupiter if it's up, else the brightest star well up
+        SkyWindow.Item it = SkyWindowActivity.findItem(a.sky, "Jupiter");
+        if (it == null || it.altDeg < 15 || a.hunt.has("planet:Jupiter")) {
+            it = null;
+            for (SkyHunt.Card c : a.deck.of(SkyHunt.Set.STARS)) {
+                SkyWindow.Item st = a.sky.find(c.find);
+                if (st != null && st.altDeg > 20 && !a.hunt.has(c.id)) {
+                    it = st;
+                    break;
+                }
+            }
+        }
+        check("something new up to catch", it != null, it == null ? "" : it.name);
+        if (it == null) return;
+        String id = SkyHunt.idOf(it);
+        SkyHunt.Card card = a.deck.get(id);
+        int pts0 = a.hunt.points;
+        double[] devH = hold(it.azDeg, it.altDeg, 0);
+        double prog = 0;
+        for (int k = 0; k < 10 && !a.hunt.has(id); k++) {
+            sensors(devH, 8, COMPASS + 3);
+            screen(k == 0 ? "9_hunt_holding" : null);
+            if (a.aiming != null && a.aiming.card.id.equals(id)) prog = Math.max(prog, a.aimProgress);
+            if (k == 0) say("  holding: " + a.caption.getText() + " / " + a.sub.getText());
+        }
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("held in the middle: the ring filling", prog > 0.4, String.format(Locale.US, "%.0f%% at most before the catch", prog * 100));
+        SkyHunt.Outcome o = a.lastCatch;
+        check("caught: " + it.name + " in the collection", a.hunt.has(id) && o != null && o.card.id.equals(id), o == null ? "no catch" : o.lines().toString());
+        if (o == null || !a.hunt.has(id)) return;
+        SkyHunt.Caught k = a.hunt.caught.get(id);
+        check("checked by the stars (the lock on): double points", o.locked && o.fresh && k.locked && k.points == 2 * card.points
+                && a.hunt.points - pts0 == o.points, String.format(Locale.US, "+%d (%s is worth %d)", o.points, card.name, card.points));
+        String bt = a.bannerTitle.getText().toString();
+        check("the banner says so", a.banner.getVisibility() == View.VISIBLE && bt.startsWith("New card: ") && bt.contains("+" + o.points),
+                bt + " / " + a.bannerLines.getText().toString().replace('\n', '/'));
+        File f = Hunt.snapFile(app, k.snap);
+        Bitmap snap = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        check("its snapshot kept (the window round the middle, " + Hunt.SNAP + " px)", snap != null && snap.getWidth() == Hunt.SNAP
+                && snap.getHeight() == Hunt.SNAP, k.snap + (f.exists() ? String.format(Locale.US, ", %d bytes", f.length()) : ", missing"));
+        if (snap != null) Moon.save(snap, "9b_hunt_snapshot");
+        check("kept: the collection read back has it", Hunt.load(app).has(id), "");
+        check("the top's Hunt chip shows the points", ("Hunt · " + a.hunt.points).equals(a.bHunt.getText().toString()), a.bHunt.getText().toString());
+        screen("9c_hunt_caught");
+        int times = k.times;
+        sensors(devH, 30, COMPASS + 3);
+        screen(null);
+        sensors(devH, 30, COMPASS + 3);
+        screen(null);
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        check("caught already: not caught again", a.hunt.caught.get(id).times == times && (a.aiming == null || !a.aiming.card.id.equals(id)),
+                a.aiming == null ? "nothing new there now" : "now on " + a.aiming.card.id);
+
+        // one of tonight's missions, if one is up now
+        SkyHunt.Mission mm = null;
+        double[] mEnu = null;
+        double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(System.currentTimeMillis()), place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
+        for (SkyHunt.Mission m : a.hunt.missions) {
+            SkyHunt.Card c = a.deck.get(m.id);
+            if (m.done || c == null || !a.hunt.missionOpen(m.id, System.currentTimeMillis())) continue; // 3.12 Sky Quests: open now
+            double[] e = null;
+            if (c.dir != null) {
+                e = new double[3];
+                Rot.apply(toEnu, c.dir[0], c.dir[1], c.dir[2], e);
+            } else {
+                SkyWindow.Item mi = SkyWindowActivity.findItem(a.sky, c.find);
+                if (mi != null) e = mi.enu;
+            }
+            if (e != null && Math.toDegrees(Math.asin(e[2])) > 15) {
+                mm = m;
+                mEnu = e;
+                break;
+            }
+        }
+        if (mm == null) {
+            say("  (none of tonight's missions still to do is up now: a mission's catch not tried)");
+        } else {
+            double alt = Math.toDegrees(Math.asin(mEnu[2])), az = (Math.toDegrees(Math.atan2(mEnu[0], mEnu[1])) + 360) % 360;
+            double[] devM = hold(az, alt, 0);
+            for (int n = 0; n < 10 && !mm.done; n++) {
+                sensors(devM, 8, COMPASS + 3);
+                screen(null);
+            }
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkyHunt.Outcome mo = a.lastCatch;
+            check("a mission caught: done, with its points", mm.done && mo != null && mo.missions.contains(mm), mm.words + (mo == null ? "" : ": " + mo.lines()));
+            screen("9d_hunt_mission");
+        }
+
+        // the collection's screen
+        a.bHunt.performClick();
+        Intent hi = Shadows.shadowOf(a).getNextStartedActivity();
+        String hc = hi == null || hi.getComponent() == null ? "" : hi.getComponent().getClassName();
+        check("the Hunt chip opens the collection", hc.endsWith("SkyHuntActivity"), hc);
+        if (hi == null) return;
+        int tabFlags = Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+        check("as its tab: the one open further down brought back, not another made", (hi.getFlags() & tabFlags) == tabFlags,
+                Integer.toHexString(hi.getFlags()));
+        long t0 = System.currentTimeMillis();
+        ActivityController<SkyHuntActivity> hctrl = Robolectric.buildActivity(SkyHuntActivity.class, hi).setup();
+        final SkyHuntActivity hs = hctrl.get();
+        waitFor(new Until() {
+            @Override
+            public boolean done() {
+                return hs.filled;
+            }
+        }, 60_000);
+        say(String.format(Locale.US, "  the collection filled in %.1f s", (System.currentTimeMillis() - t0) / 1000.0));
+        TextView cw = hs.cellWords.get(id);
+        check("the collection: the card caught, with its day", cw != null && cw.getText().toString().startsWith("Caught"), cw == null ? "no card" : cw.getText().toString());
+        check("today's quests listed", hs.missionRows.size() == daily, hs.missionRows.size() + " rows"); // 3.12 Sky Quests
+        java.util.Set<String> wanted = new java.util.HashSet<String>();
+        for (SkyHunt.Card c : hs.deck.cards) wanted.add(a.hunt.caught.containsKey(c.id) ? c.id : SkyHuntActivity.silhouetteKey(c));
+        check("the faces drawn on the worker: each card caught, each set's silhouette, each Moon phase's own", hs.faces.containsKey(id)
+                && hs.faces.keySet().equals(wanted), hs.faces.size() + " faces, " + wanted.size() + " wanted");
+        // the Moon's phases still out there, each drawn as it looks: how much is lit, and on which side
+        StringBuilder ph = new StringBuilder();
+        boolean phOk = true;
+        int phN = 0;
+        for (SkyHunt.Card c : hs.deck.cards) {
+            if (c.set != SkyHunt.Set.PHASES || a.hunt.caught.containsKey(c.id)) continue;
+            Bitmap pf = hs.faces.get(SkyHuntActivity.silhouetteKey(c));
+            if (pf == null) {
+                phOk = false;
+                ph.append(c.id).append(" not drawn; ");
+                continue;
+            }
+            double[] m = litShareAndSide(pf);
+            double share = HuntArt.litShare(c.id);
+            boolean right = HuntArt.waxing(c.id) != hs.south;
+            phOk &= Math.abs(m[0] - share) < 0.07 && (share >= 1 ? Math.abs(m[1]) < 0.05 : right ? m[1] > 0.1 : m[1] < -0.1);
+            phN++;
+            ph.append(String.format(Locale.US, "%s %.2f lit, %+.2f; ", c.id.substring(6), m[0], m[1]));
+        }
+        check("each Moon phase still out there drawn as it looks (how much lit, which side)", phOk && phN > 0, ph.toString());
+        check("the rank and the points", hs.pointsText != null && hs.pointsText.getText().toString().startsWith(a.hunt.points + " points"),
+                hs.pointsText == null ? "" : hs.rankText.getText() + " · " + hs.pointsText.getText());
+        int hinted = 0;
+        for (TextView t : hs.cellWords.values()) if (t.getText().length() > 0) hinted++;
+        check("the cards still out there say when they're up", hinted > hs.cellWords.size() / 2, hinted + " of " + hs.cellWords.size());
+        screenOf(hs, "10_collection");
+        // its tabs: Hunt lit; Sky goes back to the window, a mission's Find too, telling it what to find
+        check("the collection has the tabs along the bottom", hs.tabs != null && Tabs.cell(hs.tabs, Tabs.HUNT) != null, "");
+        if (hs.tabs != null) {
+            Tabs.cell(hs.tabs, Tabs.SKY).performClick();
+            Intent si = Shadows.shadowOf(hs).getNextStartedActivity();
+            String sc = si == null || si.getComponent() == null ? "" : si.getComponent().getClassName();
+            check("its Sky tab goes to the window, as a tab", sc.endsWith("SkyWindowActivity") && (si.getFlags() & tabFlags) == tabFlags, sc);
+            Tabs.cell(hs.tabs, Tabs.HUNT).performClick();
+            check("its own tab does nothing", Shadows.shadowOf(hs).getNextStartedActivity() == null, "");
+        }
+        for (SkyHunt.Card fc : hs.deck.cards) {
+            if (SkyHuntActivity.findName(fc).isEmpty()) continue;
+            hs.find(fc);
+            Intent fi = Shadows.shadowOf(hs).getNextStartedActivity();
+            check("Find from the collection: the window's tab, told what to find", fi != null && (fi.getFlags() & tabFlags) == tabFlags
+                    && SkyHuntActivity.findName(fc).equals(fi.getStringExtra(SkyWindowActivity.EXTRA_FIND)), fi == null ? "none" : fi.getStringExtra(SkyWindowActivity.EXTRA_FIND));
+            break;
+        }
+        LinearLayout cell = hs.cells.get(id);
+        if (cell != null) {
+            View row = (View) cell.getParent();
+            hs.scroll.scrollTo(0, Math.max(0, row.getTop() - hs.dp(90)));
+            screenOf(hs, "10b_collection_cards");
+            cell.performClick();
+            check("its card opens: the snapshot, the story", hs.detail != null, "");
+            screenOf(hs, "11_hunt_card");
+            hs.closeDetail();
+        }
+        hctrl.pause().stop().destroy();
+    }
+
+    // ------------------------------------------------------------------------------------------------
     // the phone in a hand
+
+    /** A phase card's Moon (the disk HuntArt draws there): the share of it lit, and the lit part's middle across, in radii. */
+    static double[] litShareAndSide(Bitmap f) {
+        int px = f.getWidth();
+        double cx = px / 2.0, cy = px * 0.44, r = px * 0.28;
+        int all = 0, lit = 0;
+        double sx = 0;
+        for (int y = (int) (cy - r); y <= (int) (cy + r) + 1; y++) {
+            for (int x = (int) (cx - r); x <= (int) (cx + r) + 1; x++) {
+                double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+                if (dx * dx + dy * dy > (r - 0.5) * (r - 0.5)) continue;
+                all++;
+                if (((f.getPixel(x, y) >> 8) & 0xFF) >= 60) {
+                    lit++;
+                    sx += dx;
+                }
+            }
+        }
+        return new double[] {all == 0 ? 0 : (double) lit / all, lit == 0 ? 0 : sx / lit / r};
+    }
 
     static double[] enu(double azDeg, double altDeg) {
         double az = Math.toRadians(azDeg), h = Math.toRadians(altDeg);
@@ -669,8 +1260,13 @@ public class Window {
 
     /** Draws the window as it is (and so places its view); saves it if named. */
     void screen(String name) throws Exception {
-        DisplayMetrics dm = a.getResources().getDisplayMetrics();
-        View v = a.findViewById(android.R.id.content);
+        screenOf(a, name);
+    }
+
+    /** Draws a screen as it is; saves it if named. */
+    static void screenOf(android.app.Activity act, String name) throws Exception {
+        DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        View v = act.findViewById(android.R.id.content);
         for (int k = 0; k < 2; k++) {
             v.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY));

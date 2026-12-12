@@ -19,6 +19,14 @@ final class CanvasPainter implements Painter {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /**
+     * (3.11) A caption drawn on a picture made smaller, never larger, until {@code s} fits in {@code room} px: long words on a
+     * narrow picture ran off its edge (measured again at each size: the letters' widths don't shrink quite in step).
+     */
+    static void fit(Paint p, String s, float room) {
+        for (int k = 0; k < 8 && p.measureText(s) > room; k++) p.setTextSize(p.getTextSize() * room / p.measureText(s) * 0.99f);
+    }
+
     CanvasPainter(Bitmap b) {
         c = new Canvas(b);
         stroke.setStyle(Paint.Style.STROKE);

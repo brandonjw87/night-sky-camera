@@ -384,6 +384,30 @@ public final class SkySim {
         }
     }
 
+    /**
+     * A light added to the real sky where the catalogue has none (3.12: Mars in Leo), at a J2000 direction, {@code mag}
+     * bright and {@code kelvin} warm; drawn like the stars. Returns its index among them.
+     */
+    public int addStar(double[] j2000, double mag, double kelvin) {
+        if (m0 == null) throw new IllegalStateException("a light can be added to the real sky only");
+        int i = nStars++;
+        sx = java.util.Arrays.copyOf(sx, nStars);
+        sy = java.util.Arrays.copyOf(sy, nStars);
+        sz = java.util.Arrays.copyOf(sz, nStars);
+        flux = java.util.Arrays.copyOf(flux, nStars);
+        cr = java.util.Arrays.copyOf(cr, nStars);
+        cg = java.util.Arrays.copyOf(cg, nStars);
+        cb = java.util.Arrays.copyOf(cb, nStars);
+        double[] e = new double[3];
+        Rot.apply(m0, j2000[0], j2000[1], j2000[2], e);
+        sx[i] = e[0];
+        sy[i] = e[1];
+        sz[i] = e[2];
+        flux[i] = (float) (fluxZero * Math.pow(10, -0.4 * mag));
+        setColour(i, kelvin);
+        return i;
+    }
+
     /** Rough linear-sRGB colour of a blackbody, normalised to green = 1. */
     static double[] tint(double t) {
         double[] xyz = com.brandon.nightsky.processing.ColorMath.whiteXyz(t);

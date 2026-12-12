@@ -343,8 +343,10 @@ public class Jupiter {
         if (first != null) {
             Moon.call(a, "tapped", new Class<?>[]{float.class, float.class}, (float) first.x, (float) first.y);
             String story = ((TextView) Moon.field(a, "storyText")).getText().toString();
+            // (each story says how long it takes to go round: Io, Europa and Ganymede "go round in", Callisto "takes 16 days
+            // and 16 hours to go round", which the robot missed on 11 December, when Callisto was the first one named)
             check(JupiterGeo.NAMES[first.moon] + " tapped: where it is and its story", story.startsWith(JupiterGeo.NAMES[first.moon] + ": there")
-                    && story.contains("goes round"), story.substring(0, Math.min(80, story.length())));
+                    && (story.contains("goes round") || story.contains("to go round")), story.substring(0, Math.min(80, story.length())));
         }
         // the watch hears the photo is ready
         JsonTree.Obj m2 = JsonTree.object(watchStatus()).obj("moon");

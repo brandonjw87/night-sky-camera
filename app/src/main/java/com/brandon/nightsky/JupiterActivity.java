@@ -490,12 +490,19 @@ public final class JupiterActivity extends Activity implements MoonCamera.Listen
     // ------------------------------------------------------------------------------------------------
     // the camera
 
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
+
     @Override
     protected void onResume() {
         super.onResume();
         current = this;
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            if (!askedCamera) {
+                // once a visit: a camera turned down for good answers at once, and asking again from onResume would loop
+                askedCamera = true;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
             return;
         }
         startCamera();
