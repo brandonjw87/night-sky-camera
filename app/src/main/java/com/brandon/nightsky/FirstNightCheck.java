@@ -48,6 +48,7 @@ final class FirstNightCheck {
     private final SharedPreferences sp;
     private MotionMonitor motion;
     private CameraCheck check;
+    private String cam;
     private boolean on, awake;
     /** What the check is doing now ("" when none runs), for the tests. */
     volatile String state = "";
@@ -90,7 +91,7 @@ final class FirstNightCheck {
         public void run() {
             if (!on) return;
             step();
-            main.postDelayed(this, TICK_MS);
+            if (on) main.postDelayed(this, TICK_MS);
         }
     };
 
@@ -104,10 +105,12 @@ final class FirstNightCheck {
             }
             return;
         }
-        String cam = FocusCalibrator.cameraOf(a);
+        if (cam == null) cam = FocusCalibrator.cameraOf(a);
         FirstNight.Input in = new FirstNight.Input();
         in.measured = cam == null || !prefs.cameraFacts(cam).isEmpty();
         if (in.measured) {
+            // nothing more to do until the app comes back to the screen (the facts may be forgotten by then)
+            on = false;
             stopMotion();
             setAwake(false);
             return;

@@ -59,6 +59,10 @@
 #   robo/run.sh Quests               Sky Quests (3.12) on the Hunt tab at 10 AM on 16 January 2027, a made-up forecast: today's
 #                                    three and this week's, the cloud quest's Cloud Collector, Right now's Venus, the cloudy
 #                                    evening off the family goal, a quest caught (its stamp, streak, ta-da), Sam's own quests
+#   robo/run.sh WatchCount           the meteor count on the Pixel Watch and the first night right (3.12): the camera check run by
+#                                    itself on the charger, screen-down at night (a camera that cuts to 4 s), the Tonight card's
+#                                    "Ready" line and the meteor plan's; 14 meteors counted on the paired watch (taps, a held
+#                                    fireball, the crown, a swipe) during a rehearsal left undisturbed; the shower picture's card
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
