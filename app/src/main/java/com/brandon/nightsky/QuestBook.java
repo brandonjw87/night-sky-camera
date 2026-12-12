@@ -47,13 +47,18 @@ final class QuestBook {
      * and its Breakthroughs' tips: true if it changed (to keep). Off the main thread.
      */
     static boolean ensure(Context c, SkyHunt h, Locator.Place p, long nowMs) {
+        return ensure(c, h, p, null, nowMs);
+    }
+
+    /** As {@link #ensure}, with the space stations' passes when they're known (one can be the evening's quest). */
+    static boolean ensure(Context c, SkyHunt h, Locator.Place p, List<SkyWindow.Pass> passes, long nowMs) {
         if (p == null || h == null) return false;
         TimeZone tz = TimeZone.getDefault();
         String day = Quests.dayOf(nowMs, tz);
         boolean changed = false;
         QuestSky.Weather w = QuestSky.parse(Forecasts.json(c, p.latDeg, p.lonDeg));
         if (!current(h, nowMs)) {
-            Quests.Today t = make(c, day, p, h.hunter);
+            Quests.Today t = make(c, day, p, h.hunter, passes);
             if (t != null) {
                 Quests.set(h, day, t);
                 changed = true;
@@ -69,6 +74,11 @@ final class QuestBook {
 
     /** A day's quests (null if they can't be made: no stars). The family's when another album has the day's already. */
     static Quests.Today make(Context c, String day, Locator.Place p, int hunter) {
+        return make(c, day, p, hunter, null);
+    }
+
+    /** As {@link #make}, with the space stations' passes ({@code passes}, null when not known). */
+    static Quests.Today make(Context c, String day, Locator.Place p, int hunter, List<SkyWindow.Pass> passes) {
         if (p == null) return null;
         SkyHunt.Deck d = Hunt.deck(c);
         SkyWindow.Catalogue cat = Hunt.catalogue(c);
@@ -89,7 +99,7 @@ final class QuestBook {
             QuestSky.Weather w = QuestSky.parse(Forecasts.json(c, p.latDeg, p.lonDeg));
             List<SkyWindow.Sky> evening = new ArrayList<SkyWindow.Sky>();
             for (long ms : Quests.evening(day, p.latDeg, p.lonDeg, tz)) evening.add(SkyWindow.sky(cat, ms, p.latDeg, p.lonDeg, true));
-            t.addAll(Quests.forDay(d, day, p.latDeg, p.lonDeg, tz, w, evening, everyoneHas(albums)));
+            t.addAll(Quests.forDay(d, day, p.latDeg, p.lonDeg, tz, w, evening, everyoneHas(albums), passes));
         }
         DayGuide.Day dd = DayGuide.day(p.latDeg, p.lonDeg, Quests.at(day, 12, 0, tz), tz);
         t.rise = dd.sunrise;

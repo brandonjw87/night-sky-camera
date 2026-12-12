@@ -165,10 +165,12 @@ final class QuestViews {
         r.addView(FamilyViews.text(a, mark, 20, m.done ? GREEN : GOLD, true), new LinearLayout.LayoutParams(a.dp(30), ViewGroup.LayoutParams.WRAP_CONTENT));
         boolean over = !m.done && m.until > 0 && now >= m.until, early = !m.done && m.from > 0 && now < m.from;
         String sub;
+        boolean pass = m.id.startsWith("sat:"); // a station's pass: its time is in its words, its hours just round it
         if (m.done) sub = "+" + m.points + " ✓";
-        else if (over) sub = m.slot == Quests.WEEK ? "Over: new ones come on Monday" : "Bedtime's past: a new one tomorrow";
+        else if (over) sub = m.slot == Quests.WEEK ? "Over: new ones come on Monday" : pass ? "It's flown over: a new quest tomorrow"
+                : "Bedtime's past: a new one tomorrow";
         else if (m.need > 1) sub = String.format(Locale.US, "%d of %d · +%d", Math.min(Quests.have(h, m), m.need), m.need, m.points);
-        else sub = "+" + m.points + (early ? " · from " + Quests.clock(m.from, tz) : "");
+        else sub = "+" + m.points + (early && !pass ? " · from " + Quests.clock(m.from, tz) : "");
         r.addView(FamilyViews.text(a, m.words + "\n" + sub, 14, m.done || over ? GREY : WHITE, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final SkyHunt.Card card = card(a, m);

@@ -460,10 +460,17 @@ public final class Quests {
      */
     public static Today make(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, SkyHunt.Mission sun,
                              List<SkyWindow.Sky> evening, boolean layers) {
+        return make(d, day, latDeg, lonDeg, tz, sun, evening, layers, null);
+    }
+
+    /** As {@link #make}, the ☾ a space station's pass about half the evenings one flies over before bedtime ({@code passes}). */
+    public static Today make(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, SkyHunt.Mission sun,
+                             List<SkyWindow.Sky> evening, boolean layers, List<SkyWindow.Pass> passes) {
         Today t = new Today();
         if (sun != null) t.add(sun);
         long bed = bedtime(day, tz);
-        SkyHunt.Mission ev = evening(d, day, evening, bed, tz, random(day, latDeg, lonDeg, EVENING), sun != null && CARD.equals(sun.kind) ? sun.id : "");
+        SkyHunt.Mission ev = station(d, day, latDeg, lonDeg, tz, passes);
+        if (ev == null) ev = evening(d, day, evening, bed, tz, random(day, latDeg, lonDeg, EVENING), sun != null && CARD.equals(sun.kind) ? sun.id : "");
         if (ev != null) t.add(ev);
         t.add(any(d, day, evening, bed, tz, random(day, latDeg, lonDeg, ANY), layers, ev != null ? ev.id : ""));
         t.addAll(week(d, weekOf(day), latDeg, lonDeg, tz));
@@ -477,8 +484,51 @@ public final class Quests {
      */
     public static Today forDay(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, QuestSky.Weather w,
                                List<SkyWindow.Sky> evening, java.util.Set<String> everyoneHas) {
+        return forDay(d, day, latDeg, lonDeg, tz, w, evening, everyoneHas, null);
+    }
+
+    /** As {@link #forDay}, with the space stations' passes ({@link SkyWindow#stationPasses}; null for none known). */
+    public static Today forDay(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, QuestSky.Weather w,
+                               List<SkyWindow.Sky> evening, java.util.Set<String> everyoneHas, List<SkyWindow.Pass> passes) {
         SkyHunt.Mission sun = QuestSky.dayQuest(w, day, latDeg, lonDeg, tz, everyoneHas, random(day, latDeg, lonDeg, DAY));
-        return make(d, day, latDeg, lonDeg, tz, sun, evening, QuestSky.layers(w, day, latDeg, lonDeg, tz));
+        return make(d, day, latDeg, lonDeg, tz, sun, evening, QuestSky.layers(w, day, latDeg, lonDeg, tz), passes);
+    }
+
+    /** The station quest's own coin (a slot of its own, so the other picks don't move); its hours round the pass. */
+    static final int STATION = 5;
+    static final long AROUND = 5 * 60_000L;
+
+    /**
+     * 3.11's station mission as the ☾ (+100): a pass of the ISS or Tiangong that peaks between the end of civil twilight
+     * and bedtime, the highest if there are more, on about half such days (the day's and the place's coin, so the family
+     * gets the same one), open from a few minutes before it rises to a few minutes after it's gone. Null otherwise.
+     */
+    static SkyHunt.Mission station(SkyHunt.Deck d, String day, double latDeg, double lonDeg, TimeZone tz, List<SkyWindow.Pass> passes) {
+        if (passes == null || passes.isEmpty()) return null;
+        long dusk = Tonight.crossing(at(day, 12, 0, tz), 12 * 3600_000L, Tonight.CIVIL_DEG, latDeg * Astro.DEG, lonDeg * Astro.DEG, false, false);
+        long bed = bedtime(day, tz);
+        if (dusk <= 0 || dusk >= bed) return null;
+        SkyWindow.Pass best = null;
+        SkyHunt.Card card = null;
+        for (SkyWindow.Pass p : passes) {
+            if (p.norad != SkyHunt.ISS && p.norad != SkyHunt.TIANGONG || p.peakMs < dusk || p.peakMs > bed) continue;
+            SkyHunt.Card c = d.get("sat:" + p.norad);
+            if (c != null && (best == null || p.maxAltDeg > best.maxAltDeg)) {
+                best = p;
+                card = c;
+            }
+        }
+        if (best == null || random(day, latDeg, lonDeg, STATION).nextDouble() >= 0.5) return null;
+        SkyHunt.Mission m = new SkyHunt.Mission();
+        m.id = card.id;
+        m.slot = EVENING;
+        m.kind = CARD;
+        m.level = 2;
+        m.points = 100;
+        m.words = "Catch " + card.name + " at " + clock(best.startMs, tz) + ", rising in the " + DayGuide.way(best.startAzDeg);
+        m.from = best.startMs - AROUND;
+        m.until = best.endMs + AROUND;
+        return m;
     }
 
     /** The evening's moments the ☾ and the ✦ look at: every 15 minutes from the end of civil twilight to bedtime (none when it's light till then). */
