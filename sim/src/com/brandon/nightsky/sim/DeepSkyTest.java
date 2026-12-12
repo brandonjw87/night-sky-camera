@@ -575,6 +575,8 @@ public final class DeepSkyTest {
         check("the Pleiades from above: x = -R0 + d cos b cos l, y = d cos b sin l (R0 26,700 light years)", w != null && Math.abs(w.x - x) < 1
                 && Math.abs(w.y - y) < 1 && !w.outside, w != null ? String.format(Locale.US, "(%.0f, %.0f) want (%.0f, %.0f); l %.2f°, b %.2f°", w.x, w.y, x, y,
                 Math.toDegrees(l), Math.toDegrees(b)) : "");
+        check("the Pleiades' words: \"The Pleiades are 444 light years from us\", close by", w != null && w.words.startsWith("The Pleiades are 444 light years")
+                && w.words.contains("close"), w != null ? w.words : "");
         DeepSky.Where m31 = DeepSky.where(s.find("Andromeda Galaxy"));
         check("Andromeda: outside ours, 2.5 million light years", m31 != null && m31.outside && m31.words.contains("outside ours")
                 && m31.words.contains("2.5 million light years"), m31 != null ? m31.words : "");

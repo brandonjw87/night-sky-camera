@@ -476,6 +476,9 @@ public final class DeepSky {
         // "the Pleiades", but not "the NGC 2451" or "the Sagittarius A*"
         String name = it.kind == SkyWindow.Kind.BLACK_HOLE || it.name.startsWith("NGC ") || it.name.startsWith("IC ") ? it.name : SkyHunt.the(it.name);
         String the = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        // "the Pleiades are", "it is"
+        boolean many = it.name.endsWith("Pleiades") || it.name.endsWith("Hyades");
+        String is = many ? " are " : " is ";
         boolean galaxy = (it.deep != null && it.deep.look == Look.GALAXY) || it.about.startsWith("a galaxy");
         boolean outside = galaxy || ly > 120000;
         String words;
@@ -491,13 +494,13 @@ public final class DeepSky {
             words = the + (galaxy ? " is a whole other galaxy, outside ours: " : " is in another galaxy, outside ours: ")
                     + (Double.isNaN(ly) ? "millions of light years away" : SkyWindow.lightYearsWords(ly) + " away") + ", far off this map.";
         } else if (Double.isNaN(ly)) {
-            words = the + " is in our galaxy, somewhere along this line. Nobody knows quite how far it is.";
+            words = the + is + "in our galaxy, somewhere along this line. Nobody knows quite how far " + (many ? "they are." : "it is.");
         } else {
             double z = ly * Math.sin(lb[1] * Astro.DEG);
-            words = the + " is " + SkyWindow.lightYearsWords(ly) + " from us, in our galaxy"
+            words = the + is + SkyWindow.lightYearsWords(ly) + " from us, in our galaxy"
                     + (ly < 2000 ? ": close, in our own corner of it." : ". The middle is 26,700 light years away.");
-            if (Math.abs(z) >= 3000) words += String.format(Locale.US, " It floats %s %s our galaxy's flat disc.", SkyWindow.lightYearsWords(Math.abs(z)),
-                    z > 0 ? "above" : "below");
+            if (Math.abs(z) >= 3000) words += String.format(Locale.US, " %s %s %s our galaxy's flat disc.", many ? "They float" : "It floats",
+                    SkyWindow.lightYearsWords(Math.abs(z)), z > 0 ? "above" : "below");
         }
         // the very middle drawn right at the middle of the map
         return new Where(it.name, middle ? 0 : lb[0], middle ? 0 : lb[1], outside ? Double.NaN : ly, outside, words);
