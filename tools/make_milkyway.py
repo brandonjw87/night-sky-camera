@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds app/src/main/assets/milkyway.bin, the Sky Window's Milky Way band (3.12), from d3-celestial's data/mw.json
 (github.com/ofrohn/d3-celestial, by Olaf Frohn, under its BSD-3 licence: the notice is in Figures.java and the README).
-mw.json holds the outlines of five levels of the band's brightness, from J. Vieira's Milky Way Outline Catalog, as
+mw.json holds the outlines of five levels of the band's brightness, from Jose R. Vieira's Milky Way Outline Catalog, as
 GeoJSON multipolygons "ol1" (the faintest, widest) to "ol5" (the brightest patches): rings of (longitude, latitude) in
 degrees, where the longitude is the right ascension (-180..180). Each ring is thinned by the Douglas-Peucker rule on the
 sky: a point is left out where the line without it stays within 0.3 degrees of it. Rings that thin to nothing go.

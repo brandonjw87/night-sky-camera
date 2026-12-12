@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * The Milky Way's band (3.12): d3-celestial's outline of it (from J. Vieira's Milky Way Outline Catalog; in
+ * The Milky Way's band (3.12): d3-celestial's outline of it (from Jose R. Vieira's Milky Way Outline Catalog; in
  * {@code assets/milkyway.bin}, made by {@code tools/make_milkyway.py}). Five levels of brightness, each a set of rings on
  * the sky. The window fills every level faintly, so where they pile up the band looks brighter. A ring has no inside of
  * its own: a direction is inside a level when the great circle to it from the nearer galactic pole crosses the level's
