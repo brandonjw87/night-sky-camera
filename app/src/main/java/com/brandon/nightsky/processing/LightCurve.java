@@ -397,8 +397,9 @@ public final class LightCurve {
         p.gradient(0, 0, w, h, 0xFF05080C, 0xFF0B1118);
         float s = w / 1000f;
         float left = 92 * s, right = w - 28 * s, top = 96 * s, bottom = h - 70 * s;
-        p.text(c.title, 28 * s, 46 * s, 34 * s, true, GOLD);
-        p.text("Its brightness through the night: higher is brighter", 28 * s, 78 * s, 20 * s, false, GREY);
+        // 3.12 captions fit: a long star's name and night stay on the picture
+        Captions.line(p, c.title, 28 * s, 46 * s, 34 * s, true, GOLD, w - 56 * s);
+        Captions.line(p, "Its brightness through the night: higher is brighter", 28 * s, 78 * s, 20 * s, false, GREY, w - 56 * s);
         int n = c.ms.length;
         if (n == 0) {
             p.text("Not measured", left, (top + bottom) / 2, 26 * s, false, DIM);

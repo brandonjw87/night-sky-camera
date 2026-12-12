@@ -628,9 +628,12 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
                 word.setTextSize(16 * d);
                 StringBuilder t = new StringBuilder(picked.isEmpty() ? "Snowflake Catcher" : picked);
                 if (l != null && l.found) t.append(String.format(Locale.US, " · %.1f mm", l.sizeMm));
+                CanvasPainter.fit(word, t.toString(), w - 24 * d); // 3.12 captions fit: a long name and its size stay on
                 c.drawText(t.toString(), 12 * d, 26 * d, word);
                 word.setTextSize(13 * d);
-                c.drawText(new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date()), 12 * d, 46 * d, word);
+                String when = new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date());
+                CanvasPainter.fit(word, when, w - 24 * d);
+                c.drawText(when, 12 * d, 46 * d, word);
                 word.setTextSize(12 * d);
             }
         }

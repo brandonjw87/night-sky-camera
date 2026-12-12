@@ -742,7 +742,8 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
             if (v != null && s != null && s[2] > 0 && v.project(s, p) && v.onScreen(p[0], p[1], 40 * d)) {
                 c.drawCircle((float) p[0], (float) p[1], 16 * d, sunP);
                 word.setColor(0xFFFFD54F);
-                c.drawText(locked ? "Sun (locked)" : "Sun", (float) p[0] + 20 * d, (float) p[1] + 5 * d, word);
+                String sun = locked ? "Sun (locked)" : "Sun"; // 3.12 captions fit: before the ring when the Sun is near the right edge
+                c.drawText(sun, CanvasPainter.beside(word, sun, (float) p[0], 20 * d, w, 4 * d), (float) p[1] + 5 * d, word);
                 word.setColor(Color.WHITE);
             }
             if (caption) {
@@ -751,9 +752,12 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
                 StringBuilder t = new StringBuilder(picked.isEmpty() ? "Cloud Collector" : picked);
                 if (l != null && !Double.isNaN(l.cover)) t.append(String.format(Locale.US, " · %d oktas", Math.round(l.cover * 8)));
                 if (l != null && !Double.isNaN(l.cyan)) t.append(String.format(Locale.US, " · cyanometer %.0f", l.cyan));
+                CanvasPainter.fit(word, t.toString(), w - 24 * d); // 3.12 captions fit: a long name and both numbers stay on
                 c.drawText(t.toString(), 12 * d, 26 * d, word);
                 word.setTextSize(13 * d);
-                c.drawText(new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date()), 12 * d, 46 * d, word);
+                String when = new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date());
+                CanvasPainter.fit(word, when, w - 24 * d);
+                c.drawText(when, 12 * d, 46 * d, word);
             }
         }
     }

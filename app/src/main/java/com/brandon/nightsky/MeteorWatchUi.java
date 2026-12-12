@@ -1959,7 +1959,9 @@ final class MeteorWatchUi implements View.OnTouchListener {
         t.setTextAlign(Paint.Align.CENTER);
         for (Figures.Figure fg : Figures.all()) {
             if (dot(fg.label, c) > Math.cos(Math.toRadians(50)) && chartPt(fg.label, c, e, n, f, half, p0)) {
-                cv.drawText(BrightStars.constellation(fg.abbr), p0[0], p0[1], t);
+                String cn = BrightStars.constellation(fg.abbr);
+                float hw = t.measureText(cn) / 2; // 3.12 captions fit: a name near the chart's edge stays on it
+                cv.drawText(cn, Math.max(hw + 4, Math.min(side - hw - 4, p0[0])), p0[1], t);
             }
         }
         // the radiant
@@ -1971,7 +1973,9 @@ final class MeteorWatchUi implements View.OnTouchListener {
             rt.setColor(GOLD);
             rt.setTextSize(side / 30f);
             rt.setTextAlign(Paint.Align.CENTER);
-            cv.drawText("the " + ringed.name + "' radiant", half, half + side / 40f + side / 24f, rt);
+            String rw = "the " + ringed.name + "' radiant";
+            CanvasPainter.fit(rt, rw, side - 16); // 3.12 captions fit
+            cv.drawText(rw, half, half + side / 40f + side / 24f, rt);
         }
         // your meteors, each the way it flew
         for (MeteorWatch.Meteor m : w.meteors) {

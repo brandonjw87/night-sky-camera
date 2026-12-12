@@ -969,12 +969,13 @@ public final class ShowerPicture {
         }
         // the title, the clock, and the words under the sky
         float pad = 34 * s;
-        g.text(p.title.toUpperCase(Locale.US), pad, pad + 58 * s, 62 * s, true, p.shower != null ? GOLD : WHITE);
-        if (!p.subtitle.isEmpty()) g.text(p.subtitle, pad, pad + 104 * s, 32 * s, false, 0xFFE0E0E0);
-        if (clock != null && !clock.isEmpty()) {
-            float cs = 50 * s;
-            g.text(clock, p.w - pad - g.width(clock, cs, true), pad + 52 * s, cs, true, WHITE);
-        }
+        // 3.12 captions fit: the title kept clear of the clock on its right, the subtitle across the picture
+        boolean timed = clock != null && !clock.isEmpty();
+        float cs = 50 * s, cw = timed ? g.width(clock, cs, true) : 0;
+        Captions.line(g, p.title.toUpperCase(Locale.US), pad, pad + 58 * s, 62 * s, true, p.shower != null ? GOLD : WHITE,
+                p.w - 2 * pad - (timed ? cw + 24 * s : 0));
+        if (!p.subtitle.isEmpty()) Captions.line(g, p.subtitle, pad, pad + 104 * s, 32 * s, false, 0xFFE0E0E0, p.w - 2 * pad);
+        if (timed) g.text(clock, p.w - pad - cw, pad + 52 * s, cs, true, WHITE);
         float y = p.skyH + 62 * s, max = p.w - 2 * pad;
         SkyChart.fit(g, p.caption, pad, y, 46 * s, true, WHITE, max);
         SkyChart.fit(g, p.verdict, pad, y + 58 * s, 32 * s, false, p.fit.clear ? GOLD : 0xFFE0E0E0, max);

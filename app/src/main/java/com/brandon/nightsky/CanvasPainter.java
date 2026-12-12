@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import com.brandon.nightsky.processing.Captions;
 import com.brandon.nightsky.processing.Painter;
 
 /** The app's {@link Painter} (2.4): Deep Space Zoom's cards and Mission Replay's captions, drawn on a bitmap with Canvas. */
@@ -23,8 +24,24 @@ final class CanvasPainter implements Painter {
      * (3.11) A caption drawn on a picture made smaller, never larger, until {@code s} fits in {@code room} px: long words on a
      * narrow picture ran off its edge (measured again at each size: the letters' widths don't shrink quite in step).
      */
-    static void fit(Paint p, String s, float room) {
-        for (int k = 0; k < 8 && p.measureText(s) > room; k++) p.setTextSize(p.getTextSize() * room / p.measureText(s) * 0.99f);
+    static void fit(final Paint p, String s, float room) {
+        // 3.12: the rule itself is processing's Captions.fit, so sim/CaptionTest checks the sums the app makes
+        float size = Captions.fit(new Captions.Width() {
+            @Override
+            public float of(String t, float sz) {
+                p.setTextSize(sz);
+                return p.measureText(t);
+            }
+        }, s, p.getTextSize(), room);
+        p.setTextSize(size);
+    }
+
+    /**
+     * (3.12) Where a label beside a mark at {@code x} starts on a picture {@code pictureW} px wide: after the mark if it
+     * fits before the right edge, else before the mark (processing's Captions.beside), so a mark near the edge keeps its words.
+     */
+    static float beside(Paint p, String s, float x, float gap, float pictureW, float pad) {
+        return Captions.beside(x, gap, p.measureText(s), pictureW, pad);
     }
 
     CanvasPainter(Bitmap b) {

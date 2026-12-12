@@ -472,17 +472,21 @@ public final class ShadowActivity extends Activity implements HaloCamera.Listene
                 double[] high = curve(c, v, s.az, 2, belt, 1);
                 if (top != null) {
                     word.setColor(edge.getColor() | 0xFF000000);
-                    c.drawText((gotShadow ? "✓ " : "") + "Earth's shadow", (float) top[0] + 6 * d, (float) top[1] + 18 * d, word);
+                    String es = (gotShadow ? "✓ " : "") + "Earth's shadow"; // 3.12 captions fit: kept inside the picture
+                    c.drawText(es, CanvasPainter.beside(word, es, (float) top[0], 6 * d, w, 4 * d), (float) top[1] + 18 * d, word);
                 }
                 if (high != null) {
                     word.setColor(belt.getColor() | 0xFF000000);
-                    c.drawText((gotBelt ? "✓ " : "") + "Belt of Venus", (float) high[0] + 6 * d, (float) high[1] - 8 * d, word);
+                    String bv = (gotBelt ? "✓ " : "") + "Belt of Venus";
+                    c.drawText(bv, CanvasPainter.beside(word, bv, (float) high[0], 6 * d, w, 4 * d), (float) high[1] - 8 * d, word);
                 }
             }
             if (caption) {
                 word.setTextSize(16 * d);
                 word.setColor(Color.WHITE);
-                c.drawText("Earth's shadow · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date()), 12 * d, h - 14 * d, word);
+                String t = "Earth's shadow · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date());
+                CanvasPainter.fit(word, t, w - 24 * d); // 3.12 captions fit
+                c.drawText(t, 12 * d, h - 14 * d, word);
                 word.setTextSize(14 * d);
             }
         }

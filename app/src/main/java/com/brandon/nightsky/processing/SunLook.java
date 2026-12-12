@@ -188,12 +188,12 @@ public final class SunLook {
         // the count, top left, under the title
         float x = size * 0.8f, y = size * 4.0f;
         if (headline != null && !headline.isEmpty()) {
-            pt.text(headline, x, y, size * 1.25f, true, GOLD);
+            Captions.line(pt, headline, x, y, size * 1.25f, true, GOLD, p.w - 2 * x); // 3.12 captions fit
             y += size * 1.1f;
         }
         if (lines != null) {
             for (String s : lines) {
-                pt.text(s, x, y, size * 0.7f, false, WHITE);
+                Captions.line(pt, s, x, y, size * 0.7f, false, WHITE, p.w - 2 * x);
                 y += size * 0.9f;
             }
         }

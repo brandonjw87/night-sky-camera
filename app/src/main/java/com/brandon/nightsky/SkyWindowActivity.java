@@ -2001,14 +2001,12 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         bp.setTypeface(Typeface.DEFAULT_BOLD);
         bp.setTextSize(dp(14));
         float bw = bp.measureText(brand), room = w - dp(16) * 3 - bw;
-        while (p.measureText(head) > room && big > dp(12)) {
-            big -= 1;
-            p.setTextSize(big);
-        }
+        CanvasPainter.fit(p, head, room); // 3.12 captions fit: the longest name fits (it stopped at 12 dp and could run on)
         c.drawText(head, dp(16), h - dp(40), p);
         p.setTypeface(Typeface.DEFAULT);
         p.setColor(0xFFCFD8DC);
         p.setTextSize(dp(13));
+        CanvasPainter.fit(p, when, room); // 3.12 captions fit: kept clear of "Night Sky" on its right
         c.drawText(when, dp(16), h - dp(16), p);
         c.drawText(brand, w - dp(16) - bw, h - dp(16), bp);
     }
