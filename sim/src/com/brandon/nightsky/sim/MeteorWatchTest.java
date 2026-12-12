@@ -2,6 +2,8 @@ package com.brandon.nightsky.sim;
 
 import com.brandon.nightsky.processing.Astro;
 import com.brandon.nightsky.processing.BrightStars;
+import com.brandon.nightsky.processing.EyeCount;
+import com.brandon.nightsky.processing.MeteorLog;
 import com.brandon.nightsky.processing.MeteorShowers;
 import com.brandon.nightsky.processing.MeteorWatch;
 import com.brandon.nightsky.processing.Rot;
@@ -9,6 +11,8 @@ import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyReading;
 import com.brandon.nightsky.processing.SkyWindow;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,6 +55,7 @@ public final class MeteorWatchTest {
         poisson();
         readings();
         keeping();
+        eyeCount();
         hunt(stars);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
@@ -550,6 +555,221 @@ public final class MeteorWatchTest {
         double[] rd = Astro.raDec(p0);
         check("its first end where the Geminid began (turned round)", Math.abs(Double.parseDouble(c1[5]) - rd[0] / DEG) < 0.05
                 && Math.abs(Double.parseDouble(c1[6]) - rd[1] / DEG) < 0.05, c1[5] + ", " + c1[6]);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // 3.12 Watch count: the eye's taps on the watch, matched to the camera's meteors
+
+    /** The camera's frames on the eye-count nights: 10 s long, one every 10.4 s from 9:00 PM. */
+    static final long FRAME_MS = 10_000, CADENCE_MS = 10_400;
+
+    /** A made-up night of the eye and the camera: what each tap really was (a camera meteor, or -1: one the camera missed). */
+    static final class EyeNight {
+        final List<MeteorLog.Meteor> cams = new ArrayList<MeteorLog.Meteor>();
+        final EyeCount.Count count = new EyeCount.Count();
+        int[] truth;
+        /** Each tap's real shower ("GEM" or "" for a lone one), as swipes would have said. */
+        String[] code;
+        int fireball = -1;
+    }
+
+    /**
+     * 25 camera meteors in 25 of the frames from 9:00 to 11:30 PM (4 in 5 Geminids, the first a fireball), 20 of them seen
+     * and tapped (give or take 1.5 s: a reaction, and the two clocks), and 40 more tapped that the camera's patch of sky
+     * missed; the crown wrong one time in {@code wrongIn} (0: never). A pause from 10:00 to 10:10 PM.
+     */
+    static EyeNight eyeNight(long seed, int wrongIn) {
+        Random r = new Random(seed);
+        MeteorShowers.Shower gem = MeteorShowers.byCode("GEM");
+        long t0 = est(21, 0, 0), t1 = est(23, 30, 0), p0 = est(22, 0, 0), p1 = est(22, 10, 0);
+        EyeNight e = new EyeNight();
+        int frames = (int) ((t1 - t0 - FRAME_MS) / CADENCE_MS);
+        List<Integer> pick = new ArrayList<Integer>();
+        while (pick.size() < 25) {
+            int k = r.nextInt(frames);
+            if (!pick.contains(k)) pick.add(k);
+        }
+        long[] moment = new long[25];
+        for (int j = 0; j < 25; j++) {
+            long f0 = t0 + pick.get(j) * CADENCE_MS;
+            MeteorLog.Meteor m = new MeteorLog.Meteor();
+            m.fromMs = f0;
+            m.toMs = f0 + FRAME_MS;
+            m.attributed = true;
+            m.shower = r.nextDouble() < 0.8 ? gem : null;
+            m.mag = j == 0 ? -5 : 0.5 + 2.5 * r.nextDouble();
+            m.ra0 = 90 + 40 * r.nextDouble();
+            m.dec0 = 5 + 30 * r.nextDouble();
+            m.ra1 = m.ra0 - 4;
+            m.dec1 = m.dec0 - 3;
+            moment[j] = f0 + (long) (r.nextDouble() * FRAME_MS);
+            e.cams.add(m);
+        }
+        List<long[]> taps = new ArrayList<long[]>(); // {ms, camera meteor or -1, really lone, fireball}
+        for (int j = 0; j < 25 && taps.size() < 20; j++) {
+            if (moment[j] >= p0 && moment[j] <= p1) continue; // not looking then
+            taps.add(new long[]{moment[j] + Math.round((2 * r.nextDouble() - 1) * 1500), j, e.cams.get(j).shower == null ? 1 : 0, j == 0 ? 1 : 0});
+        }
+        while (taps.size() < 60) {
+            long t = t0 + 60_000L + (long) (r.nextDouble() * (t1 - t0 - 120_000L));
+            if (t >= p0 - 5000 && t <= p1 + 5000) continue;
+            taps.add(new long[]{t, -1, r.nextDouble() < 0.25 ? 1 : 0, 0});
+        }
+        Collections.sort(taps, new java.util.Comparator<long[]>() {
+            @Override
+            public int compare(long[] a, long[] b) {
+                return Long.compare(a[0], b[0]);
+            }
+        });
+        e.truth = new int[taps.size()];
+        e.code = new String[taps.size()];
+        e.count.id = "w" + seed;
+        e.count.startMs = t0;
+        e.count.night = EyeCount.nightOf(t0, ET);
+        e.count.open.add(new long[]{t0, p0});
+        e.count.open.add(new long[]{p1, t1});
+        for (int i = 0; i < taps.size(); i++) {
+            long[] t = taps.get(i);
+            boolean lone = t[2] == 1;
+            e.truth[i] = (int) t[1];
+            e.code[i] = lone ? "" : "GEM";
+            if (t[1] == 0) e.fireball = i;
+            boolean said = wrongIn > 0 && r.nextInt(wrongIn) == 0 ? !lone : lone;
+            e.count.taps.add(new EyeCount.Tap(t[0], said, t[3] == 1));
+        }
+        return e;
+    }
+
+    static void eyeCount() {
+        System.out.println("== the eye's taps on the watch, matched to the camera's meteors (3.12)");
+        MeteorShowers.Shower gem = MeteorShowers.byCode("GEM");
+        // two meteors in frames one after the other, each tapped about 0.2 s after its frame: the first tap is as near the
+        // second frame as the first, so taking each tap's nearest could give both taps one meteor; the matching mustn't
+        List<MeteorLog.Meteor> two = new ArrayList<MeteorLog.Meteor>();
+        long f = est(22, 30, 0);
+        for (int j = 0; j < 2; j++) {
+            MeteorLog.Meteor m = new MeteorLog.Meteor();
+            m.fromMs = f + j * CADENCE_MS;
+            m.toMs = m.fromMs + FRAME_MS;
+            two.add(m);
+        }
+        List<EyeCount.Tap> both = new ArrayList<EyeCount.Tap>();
+        both.add(new EyeCount.Tap(f + 10_200, false, false));
+        both.add(new EyeCount.Tap(f + 10_900, false, false));
+        EyeCount.Match m2 = EyeCount.match(both, two);
+        check("two meteors a frame apart, two taps: each its own", m2.pairs == 2 && m2.tapToCam[0] == 0 && m2.tapToCam[1] == 1, m2.tapToCam[0] + ", " + m2.tapToCam[1]);
+        both.add(new EyeCount.Tap(f + 40_000, false, false));
+        EyeCount.Match m3 = EyeCount.match(both, two);
+        check("a third tap 20 s after the frames: no meteor of the camera's", m3.pairs == 2 && m3.tapToCam[2] == -1, "");
+
+        // 20 nights of 60 taps and 25 camera meteors, the crown wrong one time in ten
+        int nights = 20, pairsAll = 0, pairsRight = 0, tapsRight = 0, tapsAll = 0, twice = 0, fires = 0, firesRight = 0, worst = 100;
+        for (int s = 0; s < nights; s++) {
+            EyeNight e = eyeNight(3120 + s, 10);
+            EyeCount.Match mt = EyeCount.match(e.count.taps, e.cams);
+            int[] used = new int[e.cams.size()];
+            int matched = 0, pr = 0, pn = 0;
+            boolean once = true;
+            for (int i = 0; i < e.truth.length; i++) {
+                int j = mt.tapToCam[i];
+                if (j >= 0) {
+                    matched++;
+                    if (++used[j] > 1 || mt.camToTap[j] != i) once = false;
+                }
+                if (e.truth[i] >= 0) {
+                    pn++;
+                    if (j == e.truth[i]) pr++;
+                }
+                if (j == e.truth[i]) tapsRight++;
+                tapsAll++;
+            }
+            for (int j = 0; j < e.cams.size(); j++) if (mt.camToTap[j] >= 0 && mt.tapToCam[mt.camToTap[j]] != j) once = false;
+            if (!once || matched != mt.pairs) twice++;
+            pairsAll += pn;
+            pairsRight += pr;
+            worst = Math.min(worst, 100 * pr / Math.max(1, pn));
+            if (e.fireball >= 0) {
+                fires++;
+                if (mt.tapToCam[e.fireball] == 0) firesRight++;
+            }
+        }
+        check("no tap and no camera meteor matched twice, on any of the 20 nights", twice == 0, twice + " nights");
+        check("at least 90% of the taps of camera meteors matched to the right one (60 taps, 25 meteors, ± 1.5 s)", pairsRight >= 0.9 * pairsAll,
+                pairsRight + " of " + pairsAll + ", the worst night " + worst + "%");
+        check("at least 90% of all the taps right (the eye's own left unmatched)", tapsRight >= 0.9 * tapsAll, tapsRight + " of " + tapsAll);
+        check("the fireball's tap on the camera's fireball", fires > 0 && firesRight == fires, firesRight + " of " + fires);
+
+        // the rate from the taps, and from swipes at the same moments of the same meteors (the crown never wrong)
+        EyeNight e = eyeNight(3120, 0);
+        double sky = 20.3; // the photo's own sky reading (mag/arcsec²): a suburb
+        long now = est(23, 45, 0);
+        EyeCount.Together tg = EyeCount.together(e.count, e.cams, gem, LAT, LON, sky, now, ET);
+        double lm = SkyReading.nelm(sky);
+        MeteorWatch.Watch w = MeteorWatch.Watch.begin(est(21, 0, 0), LAT, LON, lm, "the photo's own sky reading", 0);
+        w.pause(est(22, 0, 0));
+        w.resume(est(22, 10, 0));
+        for (int i = 0; i < e.count.taps.size(); i++) w.meteors.add(meteor(e.count.taps.get(i).utcMs, e.code[i]));
+        w.end(est(23, 30, 0));
+        MeteorWatch.Night sw = MeteorWatch.night(w, gem, now), tn = tg.night;
+        int gems = 0;
+        for (String c : e.code) if (c.equals("GEM")) gems++;
+        check("the rate from the taps is the swipes' for the same counts (same Geminids, looking, darkness and sums)",
+                tn != null && tn.n == sw.n && tn.n == gems && tn.counted == sw.counted && Math.abs(tn.zhr - sw.zhr) < 1e-9 * sw.zhr
+                        && Math.abs(tn.err - sw.err) < 1e-9 * sw.err && Math.abs(tn.predicted - sw.predicted) < 1e-9 * sw.predicted
+                        && Math.abs(tn.perfectHours - sw.perfectHours) < 1e-12 && tn.blocks.size() == sw.blocks.size(),
+                tn == null ? "none" : String.format(Locale.US, "taps: %d Geminids, ZHR %.1f ± %.1f; swipes: %d, %.1f ± %.1f; the IMO's %.0f",
+                        tn.n, tn.zhr, tn.err, sw.n, sw.zhr, sw.err, sw.predicted));
+        check("the faintest stars from the photo's sky reading (20.3 a square arcsecond: stars to " + f(lm) + ")",
+                Math.abs(tg.lm - lm) < 1e-12 && tg.lmHow.contains("sky reading") && lm > 5 && lm < 6, tg.lmHow);
+        StringBuilder all = new StringBuilder();
+        for (String l : tg.lines) all.append(l).append(" | ");
+        System.out.println("  card: " + all);
+        check("the card: 60 tapped, the ones in the photos too, the ones only the eyes caught, the rate",
+                all.indexOf("Your eyes: 60 meteors tapped on the watch") >= 0 && all.indexOf(tg.pairs + " of them are in the photos too") >= 0
+                        && all.indexOf((60 - tg.pairs) + " only your eyes caught") >= 0 && all.indexOf("ZHR") >= 0 && tg.pairs >= 18, tg.pairs + " matched");
+
+        // the tally on the link, and the phone's file
+        String text = EyeCount.tapsText(e.count.startMs, e.count.taps);
+        List<EyeCount.Tap> back = EyeCount.parseTaps(e.count.startMs, text + ";junk;12x;;");
+        boolean same = back.size() == 60;
+        for (int i = 0; same && i < 60; i++) {
+            EyeCount.Tap a = e.count.taps.get(i), b = back.get(i);
+            same = Math.abs(a.utcMs - b.utcMs) <= 50 && a.lone == b.lone && a.fireball == b.fireball;
+        }
+        check("the tally as the link carries it: 60 taps to a tenth of a second, radiant and fireball kept, junk left out", same, text.length() + " characters");
+        EyeCount.Book book = new EyeCount.Book();
+        long heard = est(23, 31, 0);
+        String open = EyeCount.openText(e.count.startMs, e.count.open);
+        // a long night's tally a piece at a time: 0-39, then 35-59 (the last few sent again, one of them changed)
+        List<EyeCount.Tap> first = e.count.taps.subList(0, 40), rest = new ArrayList<EyeCount.Tap>(e.count.taps.subList(35, 60));
+        book.heard(e.count.id, e.count.startMs, 0, EyeCount.tapsText(e.count.startMs, first), open, heard, ET);
+        EyeCount.Tap changed = rest.get(4); // tap 39, turned "not from the radiant" on the crown after it was sent
+        rest.set(4, new EyeCount.Tap(changed.utcMs, !changed.lone, changed.fireball));
+        EyeCount.Count kept = book.heard(e.count.id, e.count.startMs, 35, EyeCount.tapsText(e.count.startMs, rest), open, heard, ET);
+        check("a tally in two pieces: 60 taps, the changed one as it was last sent", kept != null && kept.taps.size() == 60 && book.counts.size() == 1
+                && kept.taps.get(39).lone != e.count.taps.get(39).lone && kept.taps.get(59).utcMs / 100 == e.count.taps.get(59).utcMs / 100, kept == null ? "" : kept.taps.size() + "");
+        EyeCount.Book again = EyeCount.Book.fromJson(book.toJson());
+        EyeCount.Count k2 = again.byId(e.count.id);
+        check("the phone's file read back: the same count, taps and looking", k2 != null && k2.taps.size() == 60 && k2.night.equals("2026-12-13")
+                && k2.looking().size() == 2 && k2.looking().get(1)[1] == est(23, 30, 0), k2 == null ? "" : k2.night);
+        check("a file it can't read is an empty book (no crash)", EyeCount.Book.fromJson("{\"v\":9,\"counts\":[{\"id\":\"x\"},3]}").counts.isEmpty()
+                && EyeCount.Book.fromJson("not json").counts.isEmpty(), "");
+        // the watch started again in the night: two counts of one night, put together
+        EyeCount.Count a = new EyeCount.Count(), b = new EyeCount.Count();
+        a.id = "a"; b.id = "b";
+        a.night = b.night = "2026-12-13";
+        a.startMs = est(21, 0, 0);
+        b.startMs = est(22, 10, 0);
+        a.open.add(new long[]{a.startMs, est(22, 0, 0)});
+        b.open.add(new long[]{b.startMs, est(23, 30, 0)});
+        for (EyeCount.Tap t : e.count.taps) (t.utcMs < b.startMs ? a : b).taps.add(t);
+        b.taps.add(a.taps.get(a.taps.size() - 1)); // one heard by both
+        EyeCount.Book two2 = new EyeCount.Book();
+        two2.put(a);
+        two2.put(b);
+        EyeCount.Count nt = two2.night("2026-12-13");
+        check("a night's two counts as one: 60 taps (the one in both kept once), looking 9:00-10:00 and 10:10-11:30 PM",
+                nt != null && nt.taps.size() == 60 && nt.looking().size() == 2 && two2.night("2026-12-14") == null, nt == null ? "" : nt.taps.size() + "");
     }
 
     // ------------------------------------------------------------------------------------------------
