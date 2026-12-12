@@ -151,13 +151,12 @@ public final class QuestTest {
         check("the rarer high clouds only while somebody hasn't them", rare.contains("cloud:ci") && !rare.contains("cloud:cs") && !rare.contains("cloud:cc")
                 && QuestSky.offered(cirrus, "2027-01-15", LAT, LON, ET, new HashSet<String>()).contains("cloud:cc"), rare.toString());
 
-        System.out.println("== the ☾: 20° up before bedtime");
+        System.out.println("== the ☾: 20° up half an hour before bedtime");
         for (String day : new String[]{"2027-01-14", "2027-01-15"}) {
             SkyHunt.Mission e = make(day, null).get(1);
             long up = upBy(d.get(e.id), day);
             check(String.format(Locale.US, "%s (bedtime %s): %s, 20° up in a dark enough sky from %s", day, Quests.clock(Quests.bedtime(day, ET), ET), e.words,
-                    up > 0 ? Quests.clock(up, ET) : "never"), e.slot == Quests.EVENING && up > 0 && up <= Quests.bedtime(day, ET)
-                    && (!"2027-01-15".equals(day) || up <= Quests.at(day, 20, 30, ET)), "");
+                    up > 0 ? Quests.clock(up, ET) : "never"), e.slot == Quests.EVENING && up > 0 && up <= Quests.bedtime(day, ET) - 30 * 60_000L, "");
         }
         int ok = 0, all = 0;
         StringBuilder bad = new StringBuilder();
@@ -167,10 +166,10 @@ public final class QuestTest {
             for (SkyHunt.Mission m : make(day, null)) if (m.slot == Quests.EVENING) e = m;
             all++;
             long up = e == null ? 0 : upBy(d.get(e.id), day);
-            if (up > 0 && up <= Quests.bedtime(day, ET)) ok++;
+            if (up > 0 && up <= Quests.bedtime(day, ET) - 30 * 60_000L) ok++;
             else bad.append(day).append(' ').append(e == null ? "none" : e.id).append("; ");
         }
-        check("every third day of January and February: each ☾ up before its bedtime", ok == all, ok + " of " + all + " " + bad);
+        check("every third day of January and February: each ☾ up half an hour before its bedtime", ok == all, ok + " of " + all + " " + bad);
 
         System.out.println("== Sky Stamps and Breakthroughs");
         SkyHunt st = new SkyHunt();

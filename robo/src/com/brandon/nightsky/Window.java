@@ -811,7 +811,9 @@ public class Window {
         if (a.deck == null || a.hunt == null) return;
         StringBuilder mw = new StringBuilder();
         for (SkyHunt.Mission m : a.hunt.missions) mw.append(m.words).append(m.done ? " (done)" : "").append("; ");
-        check("tonight's three missions", a.hunt.missions.size() == 3, a.hunt.night + ": " + mw);
+        // 3.12 Sky Quests: today's quests (two or three) and this week's three ride in the missions
+        int daily = com.brandon.nightsky.processing.Quests.today(a.hunt).size();
+        check("today's quests and this week's", daily >= 2 && daily <= 3 && a.hunt.missions.size() == daily + 3, a.hunt.night + ": " + mw);
         say("  caught on the way (the phone held still): " + a.hunt.caught.keySet() + ", " + a.hunt.points + " points");
         // something new to catch: Jupiter if it's up, else the brightest star well up
         SkyWindow.Item it = SkyWindowActivity.findItem(a.sky, "Jupiter");
@@ -872,7 +874,7 @@ public class Window {
         double[] toEnu = Astro.j2000ToEnu(Astro.jdUtc(System.currentTimeMillis()), place.latDeg * Astro.DEG, place.lonDeg * Astro.DEG);
         for (SkyHunt.Mission m : a.hunt.missions) {
             SkyHunt.Card c = a.deck.get(m.id);
-            if (m.done || c == null) continue;
+            if (m.done || c == null || !a.hunt.missionOpen(m.id, System.currentTimeMillis())) continue; // 3.12 Sky Quests: open now
             double[] e = null;
             if (c.dir != null) {
                 e = new double[3];
@@ -923,7 +925,7 @@ public class Window {
         say(String.format(Locale.US, "  the collection filled in %.1f s", (System.currentTimeMillis() - t0) / 1000.0));
         TextView cw = hs.cellWords.get(id);
         check("the collection: the card caught, with its day", cw != null && cw.getText().toString().startsWith("Caught"), cw == null ? "no card" : cw.getText().toString());
-        check("tonight's missions listed", hs.missionRows.size() == 3, hs.missionRows.size() + " rows");
+        check("today's quests listed", hs.missionRows.size() == daily, hs.missionRows.size() + " rows"); // 3.12 Sky Quests
         java.util.Set<String> wanted = new java.util.HashSet<String>();
         for (SkyHunt.Card c : hs.deck.cards) wanted.add(a.hunt.caught.containsKey(c.id) ? c.id : SkyHuntActivity.silhouetteKey(c));
         check("the faces drawn on the worker: each card caught, each set's silhouette, each Moon phase's own", hs.faces.containsKey(id)

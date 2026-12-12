@@ -56,6 +56,9 @@
 #   robo/run.sh MarsLoop             Mars goes backwards (3.12): a session holding Mars (sim/PlanetLoopTest's) on the Photos tab,
 #                                    its loop's chart and "point 1 of your loop", kept and copied to Documents/NightSky, the
 #                                    card, Share; the Sky tab's Paths drawing Mars's loop through Leo at midnight
+#   robo/run.sh Quests               Sky Quests (3.12) on the Hunt tab at 10 AM on 16 January 2027, a made-up forecast: today's
+#                                    three and this week's, the cloud quest's Cloud Collector, Right now's Venus, the cloudy
+#                                    evening off the family goal, a quest caught (its stamp, streak, ta-da), Sam's own quests
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

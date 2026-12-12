@@ -498,7 +498,10 @@ public final class Quests {
         double alt, az;
     }
 
-    /** The evening's things of a level (0 easy, 1 middling, 2 hard), each 20° up in a dark enough sky before bedtime. */
+    /** Up at least this long before bedtime: time to find it. */
+    static final long SOON = 30 * 60_000L;
+
+    /** The evening's things of a level (0 easy, 1 middling, 2 hard), each 20° up in a dark enough sky half an hour before bedtime. */
     static List<Up> ups(SkyHunt.Deck d, List<SkyWindow.Sky> skies, long bed, int levelFrom, int levelTo) {
         List<Up> out = new ArrayList<Up>();
         if (skies == null) return out;
@@ -506,7 +509,7 @@ public final class Quests {
             int lv = SkyHunt.level(c);
             if (lv < levelFrom || lv > levelTo) continue;
             for (SkyWindow.Sky s : skies) {
-                if (s.utcMs > bed) break;
+                if (s.utcMs > bed - SOON) break;
                 // the Moon and the planets from when the window catches them; the stars once it's dark
                 boolean darkEnough = c.set == SkyHunt.Set.SOLAR ? !SkyHunt.daylight(s) : s.dark();
                 if (!darkEnough) continue;
