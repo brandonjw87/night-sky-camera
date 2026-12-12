@@ -18,8 +18,12 @@ import java.util.TimeZone;
  * <li><b>Tracks.</b> A group seen on several days is followed by NOAA's number for it when both days have one (the same
  * number is the same group, different numbers never are), else by where it should be: carried on by the Sun's turn at
  * its latitude, within 4° of latitude and 4° + 0.4° a day of longitude (and half the group's length more, as its middle
- * shifts when spots are born or die; or its leading spot's place, which keeps going), nearest pairs first, each once. A
- * group comes back round the far side 20 to 34 days later within 5° and 12° of where the turn puts it.</li>
+ * shifts when spots are born or die; or its leading spot's place, which keeps going), nearest pairs first, each once.
+ * Near the edge the latitude may be further out (3.12), as a picture turned a little by the gravity sensor's error
+ * moves a group there in latitude by nearly the whole turn: up to three sigma of the two pictures' turns (1.5° each);
+ * and of the candidates the nearest is the one off by the fewest times what it should be, so near the edge a degree of
+ * latitude counts for less than a degree of longitude. A group comes back round the far side 20 to 34 days later within 5° and 12°
+ * of where the turn puts it.</li>
  * <li><b>The turn.</b> On Carrington's map, which turns once in 25.38 days, a group drifts slowly: the line fitted to its
  * longitude day by day (weighted, as a group's own changes give about 0.7° of scatter and a place near the edge is less
  * sure, 0.25°/mu; two passes of 3-sigma clipping) gives its turn against the stars, 360/25.38 plus the drift a day, and
@@ -69,6 +73,20 @@ public final class SunSpin {
     static final int CLIP_PASSES = 2;
     /** Matching without NOAA's numbers: latitude, longitude (degrees, and more a day), the longest gap (days). */
     static final double MATCH_LAT = 4, MATCH_LON = 4, MATCH_GROW = 0.4, MATCH_DAYS = 14;
+    /**
+     * 3.12: the picture's turn (degrees, about one sigma). The gravity sensor tells the Sunshot which way is up only so
+     * well, and a picture turned by d moves each group about d sin(cmd) in latitude, nothing in the middle and the whole
+     * turn at the edge. So near the edge two sightings of one group may differ in latitude by up to three of these
+     * together (the Spin robot's fortnight from 2 January 2027: the 5° group's last sighting, 67° out on a day turned
+     * 3.6°, read 1.5°, 4.3° from the day before, and was left as a group of its own).
+     */
+    static final double TURN = 1.5, TURN_MATCH = 3;
+    /**
+     * 3.12: how much a group's middle wanders on its own (degrees a day, in longitude and in latitude, as a random walk:
+     * the note's model) and how well a picture places it in latitude (degrees): with {@link #S_GROUP}, {@link #S_GEOMETRY}
+     * and {@link #TURN}, what two sightings of one group should differ by, for ranking the candidates.
+     */
+    static final double WANDER_LON = 0.45, WANDER_LAT = 0.2, S_LAT = 0.35;
     /** The same NOAA number is the same group within this many days. */
     static final double NOAA_DAYS = 16;
     /** Come back round: this many days after (from, to), this near (latitude, longitude). */
@@ -430,7 +448,9 @@ public final class SunSpin {
      * How well a sighting continues a track (smaller nearer; NaN: it can't): the same NOAA number within 16 days first
      * (-1), different numbers never; else the angle on the Sun from where the track's last sighting is carried by the law,
      * for the group's middle (which may shift by up to half the group's length as its spots are born or die) or for its
-     * leading spot (which keeps going), whichever is nearer.
+     * leading spot (which keeps going), whichever is nearer. 3.12: within those limits (the latitude's wider near the
+     * edge, {@link #latLimit}) the nearest is the one whose differences are fewest times what they should be
+     * ({@link #rank}): near the edge a degree of latitude counts for less than a degree of longitude.
      */
     static double distance(Track k, Sighting s) {
         Sighting last = k.last();
@@ -438,20 +458,44 @@ public final class SunSpin {
         if (dt <= 0.02) return Double.NaN;
         if (s.noaa > 0 && k.noaa > 0) return s.noaa == k.noaa && dt <= NOAA_DAYS ? -1 + dt / 100 : Double.NaN;
         if (dt > MATCH_DAYS) return Double.NaN;
-        double lim = MATCH_LON + MATCH_GROW * dt, half = 0;
+        double lim = MATCH_LON + MATCH_GROW * dt, half = 0, latLim = latLimit(s, last);
         if (!Double.isNaN(last.extent)) half = Math.max(half, last.extent / 2);
         if (!Double.isNaN(s.extent)) half = Math.max(half, s.extent / 2);
         double d = Double.NaN;
-        double pred = last.lon + (law(last.lat) - SunGeo.CARRINGTON_RATE) * dt;
-        if (Math.abs(s.lat - last.lat) <= MATCH_LAT && Math.abs(MoonGeo.norm180(s.lon - pred)) <= lim + half) d = SunSpots.sep(s.lat, s.lon, last.lat, pred);
+        double pred = last.lon + (law(last.lat) - SunGeo.CARRINGTON_RATE) * dt, dLat = Math.abs(s.lat - last.lat);
+        double dLon = MoonGeo.norm180(s.lon - pred);
+        if (dLat <= latLim && Math.abs(dLon) <= lim + half) d = rank(s, last, dt, dLat, dLon);
         if (!Double.isNaN(s.leadLon) && !Double.isNaN(s.leadLat) && !Double.isNaN(last.leadLon) && !Double.isNaN(last.leadLat)) {
-            double lead = last.leadLon + (law(last.leadLat) - SunGeo.CARRINGTON_RATE) * dt;
-            if (Math.abs(s.leadLat - last.leadLat) <= MATCH_LAT && Math.abs(MoonGeo.norm180(s.leadLon - lead)) <= lim) {
-                double dl = SunSpots.sep(s.leadLat, s.leadLon, last.leadLat, lead);
+            double lead = last.leadLon + (law(last.leadLat) - SunGeo.CARRINGTON_RATE) * dt, dLead = Math.abs(s.leadLat - last.leadLat);
+            double dLeadLon = MoonGeo.norm180(s.leadLon - lead);
+            if (dLead <= latLim && Math.abs(dLeadLon) <= lim) {
+                double dl = rank(s, last, dt, dLead, dLeadLon);
                 if (Double.isNaN(d) || dl < d) d = dl;
             }
         }
         return d;
+    }
+
+    /**
+     * 3.12: how many times what they should be two sightings {@code dt} days apart differ by, in latitude {@code dLat} and
+     * in longitude {@code dLon} (degrees, from where the turn carries the earlier one): the group's own wandering and
+     * changes, the place in the picture (worse towards the edge) and, in latitude, the two pictures' turns.
+     */
+    static double rank(Sighting s, Sighting last, double dt, double dLat, double dLon) {
+        double ea = Math.sin(Math.min(90, Math.abs(s.cmd)) * DEG), eb = Math.sin(Math.min(90, Math.abs(last.cmd)) * DEG);
+        double ga = S_GEOMETRY / Math.max(0.2, s.mu), gb = S_GEOMETRY / Math.max(0.2, last.mu);
+        double sLat = Math.sqrt(S_LAT * S_LAT + WANDER_LAT * WANDER_LAT * dt + TURN * TURN * (ea * ea + eb * eb));
+        double sLon = Math.sqrt(S_GROUP * S_GROUP + WANDER_LON * WANDER_LON * dt + ga * ga + gb * gb);
+        return Math.hypot(dLat / sLat, dLon * Math.cos(s.lat * DEG) / sLon);
+    }
+
+    /**
+     * 3.12: how far apart in latitude two sightings of one group may be (degrees): {@link #MATCH_LAT}, or near the edge
+     * three sigma of what their two pictures' turns ({@link #TURN}) can do there together, if that's more.
+     */
+    static double latLimit(Sighting a, Sighting b) {
+        double ea = Math.sin(Math.min(90, Math.abs(a.cmd)) * DEG), eb = Math.sin(Math.min(90, Math.abs(b.cmd)) * DEG);
+        return Math.max(MATCH_LAT, TURN_MATCH * TURN * Math.hypot(ea, eb));
     }
 
     /** A sighting onto a track: its longitude unwrapped along it, its clock the track's. */
