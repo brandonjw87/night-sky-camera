@@ -66,7 +66,16 @@ final class DialView extends View {
         /** The phone's picture, shown in the middle behind the words (null: none). */
         Bitmap picture;
         final List<Button> buttons = new ArrayList<Button>();
+        /**
+         * 3.12 Watch count: {@link #dim} draws it all darker (eyes stay used to the dark); {@link #holds}: a press held
+         * {@link #HOLD_MS} is "hold" (a button's own id on a button); {@link #swipes}: a swipe up or down is "swipe-up" or
+         * "swipe-down"; {@link #counting}: a quick tap anywhere is "tap", the buttons too (they take a hold).
+         */
+        boolean dim, holds, swipes, counting;
     }
+
+    /** 3.12 Watch count: how long a press is held to be a "hold" (ms). */
+    static final long HOLD_MS = 600;
 
     private Face face = new Face();
     private Actions actions;
@@ -276,6 +285,8 @@ final class DialView extends View {
                 text(c, lines.get(i), cx, ty + i * R * 0.085f, R * 0.068f, Float.MAX_VALUE, TEXT_DIM);
             }
         }
+        // 3.12 Watch count: all of it darker, so the eyes looking up stay used to the dark
+        if (f.dim) c.drawColor(0x99000000);
     }
 
     /** The circle's width at {@code dy} from its middle. */
@@ -326,19 +337,68 @@ final class DialView extends View {
         return out;
     }
 
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
-        if (e.getAction() != MotionEvent.ACTION_UP || actions == null) return true;
+    // 3.12 Watch count: where a press began, and whether it was held or moved
+    private float downX, downY;
+    private boolean held, moved;
+    private final Runnable holdNow = new Runnable() {
+        @Override
+        public void run() {
+            Face f = face;
+            if (!f.holds || moved || actions == null) return;
+            held = true;
+            int i = buttonAt(downX, downY);
+            if (i >= 0) {
+                if (f.buttons.get(i).enabled) actions.action(f.buttons.get(i).id);
+            } else {
+                actions.action("hold");
+            }
+        }
+    };
+
+    /** The button at a point (a little room round each: a finger is bigger than the drawing), or -1. */
+    private int buttonAt(float x, float y) {
         Face f = face;
         for (int i = 0; i < hit.size() && i < f.buttons.size(); i++) {
             RectF b = new RectF(hit.get(i));
-            // a finger is bigger than the drawing: a little room round each button
             b.inset(-getWidth() * 0.02f, -getWidth() * 0.02f);
-            if (b.contains(e.getX(), e.getY())) {
-                if (f.buttons.get(i).enabled) actions.action(f.buttons.get(i).id);
-                return true;
+            if (b.contains(x, y)) return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        Face f = face;
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            held = false;
+            moved = false;
+            removeCallbacks(holdNow);
+            if (f.holds) postDelayed(holdNow, HOLD_MS);
+            return true;
+        }
+        if (act == MotionEvent.ACTION_MOVE) {
+            if (Math.hypot(e.getX() - downX, e.getY() - downY) > getWidth() * 0.06f) {
+                moved = true;
+                removeCallbacks(holdNow);
             }
+            return true;
+        }
+        if (act == MotionEvent.ACTION_CANCEL) removeCallbacks(holdNow);
+        if (act != MotionEvent.ACTION_UP || actions == null) return true;
+        removeCallbacks(holdNow);
+        if (held) return true;
+        float dx = e.getX() - downX, dy = e.getY() - downY;
+        if (f.swipes && Math.abs(dy) > getHeight() * 0.22f && Math.abs(dy) > 1.5f * Math.abs(dx)) {
+            actions.action(dy < 0 ? "swipe-up" : "swipe-down");
+            return true;
+        }
+        int i = f.counting ? -1 : buttonAt(e.getX(), e.getY());
+        if (i >= 0) {
+            if (f.buttons.get(i).enabled) actions.action(f.buttons.get(i).id);
+            return true;
         }
         actions.action("tap");
         return true;

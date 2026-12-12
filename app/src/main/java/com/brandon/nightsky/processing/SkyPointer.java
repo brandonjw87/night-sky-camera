@@ -245,7 +245,9 @@ public final class SkyPointer {
         Thing moon = new Thing("the Moon", Kind.MOON);
         moon.enu = Astro.moonEnu(unixMs, latDeg * Astro.DEG, lonDeg * Astro.DEG);
         moon.mag = -10;
-        moon.about = String.format(Locale.US, "our Moon, %d%% lit, 384,000 km away", Math.round(100 * Astro.moonIllumination(tt)));
+        // 3.12: tonight's distance, not the average 384,000 km, so the card agrees with the Moon's facts below it
+        moon.about = String.format(Locale.US, "our Moon, %d%% lit, %,d km away", Math.round(100 * Astro.moonIllumination(tt)),
+                Math.round(MoonGeo.view(unixMs, latDeg, lonDeg).distKm / 1000) * 1000);
         s.things.add(moon);
         Thing sun = new Thing("the Sun", Kind.SUN);
         sun.enu = Astro.sunEnu(unixMs, latDeg * Astro.DEG, lonDeg * Astro.DEG);

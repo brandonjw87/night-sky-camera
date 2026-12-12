@@ -181,6 +181,11 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     long fixMs;
     /** 3.12 Mars goes backwards: the Paths chip and Mars measured in the window. */
     MarsUi marsUi;
+    /** 3.12 Sky Window: whole days on top of the slider's 12 hours, the day steps and Coming up, Line up, Red after dark. */
+    long dayMs;
+    TimeTravelUi timeTravel;
+    LineUpUi lineUp;
+    NightRed nightRed;
     int lockTries, lockFails;
 
     // the camera
@@ -504,7 +509,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar s, int p, boolean user) {
-                setOffset((p - 720) * 60_000L);
+                setOffset(dayMs + (p - 720) * 60_000L); // 3.12 Time travel: the day steps' days on top
             }
 
             @Override
@@ -704,6 +709,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         TourUi.attach(this);
         // 3.12 Mars goes backwards: the Paths chip (its own row over the chips), the loops on the sky, Mars measured in a locked frame (all in MarsUi)
         marsUi = MarsUi.attach(this);
+        // 3.12 Sky Window: the day steps and Coming up under Time, Line up on a bright light, Red after dark on the Red chip
+        timeTravel = TimeTravelUi.attach(this);
+        lineUp = LineUpUi.attach(this);
+        nightRed = NightRed.attach(this);
 
         applyRed();
         hideBars();
@@ -725,7 +734,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     }
 
     /** Red at night: everything on the screen in red, and dimmer, so your eyes stay used to the dark. */
-    private void applyRed() {
+    void applyRed() { // 3.12 Red after dark: NightRed calls it too
         if (red) {
             Paint p = new Paint();
             p.setColorFilter(new ColorMatrixColorFilter(new float[]{
@@ -738,7 +747,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             root.setLayerType(View.LAYER_TYPE_NONE, null);
         }
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.screenBrightness = red ? 0.15f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        lp.screenBrightness = red ? NightRed.BRIGHTNESS : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; // 3.12: a tenth (was 0.15)
         getWindow().setAttributes(lp);
     }
 
@@ -895,7 +904,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 setTarget(t);
             }
         }
-        if (target != null && !target.moving() && target.dir == null) {
+        if (target != null && !target.moving()) { // 3.12 Time travel: a planet followed to another day (was: no fixed direction only)
             SkyWindow.Item t = s.find(target.name);
             if (t != null) target = t;
         }
@@ -1106,6 +1115,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         super.onNewIntent(in);
         setIntent(in);
         if (in == null) return;
+        if (timeTravel != null) timeTravel.onIntent(in); // 3.12 Time travel: a Coming up reminder's moment
         String fr = in.getStringExtra(EXTRA_FROM);
         if (fr != null) from = fr;
         int station = in.getIntExtra(EXTRA_STATION, 0);
@@ -1386,6 +1396,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             s = String.format(Locale.US, "★ Star lock: %d stars%s · the compass was %.0f° off%s", fix.stars,
                     ringsOn() && circled > 0 ? " (" + circled + " circled here)" : "", Math.abs(fix.headingDeg), age >= 2 ? " · " + age + " min ago" : "");
             c = GREEN;
+        } else if (lineUp != null && lineUp.held()) { // 3.12 Line up on a bright light
+            s = lineUp.pill();
+            c = GREEN;
         } else if (!cameraWhy.isEmpty()) {
             s = cameraWhy;
             c = GOLD;
@@ -1456,6 +1469,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     }
 
     void setOffset(long ms) {
+        if (ms == 0) dayMs = 0; // 3.12 Time travel: Now forgets the days too
         offsetMs = ms;
         timeLabel.setText(timeWords(ms));
         chipStyle(bTime, ms != 0 || timeBox.getVisibility() == View.VISIBLE);
@@ -1466,6 +1480,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     /** "Tonight 11:40 PM · in 3 h 10 min". */
     static String timeWords(long offsetMs) {
         if (offsetMs == 0) return "Now";
+        if (Math.abs(offsetMs) > 12 * 3600_000L) return TimeTravelUi.dateWords(offsetMs); // 3.12 Time travel: another day's date
         long now = System.currentTimeMillis(), t = now + offsetMs;
         TimeZone tz = TimeZone.getDefault();
         Calendar a = Calendar.getInstance(tz), b = Calendar.getInstance(tz);
@@ -2504,7 +2519,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
                 return WorldFacts.planet(it.planet);
             case MOON: {
                 Locator.Place p = place;
-                return p == null ? "" : WorldFacts.moon(MoonGeo.view(now() + offsetMs, p.latDeg, p.lonDeg).distKm);
+                // 3.12 Time travel: in the Earth's shadow, and what's near it (Events)
+                return p == null ? "" : (WorldFacts.moon(MoonGeo.view(now() + offsetMs, p.latDeg, p.lonDeg).distKm) + " "
+                        + com.brandon.nightsky.processing.Events.moonNow(now() + offsetMs, p.latDeg, p.lonDeg)).trim();
             }
             case SAT:
                 return WorldFacts.satellite(it.heightKm, it.speedKmS);
@@ -2670,7 +2687,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         return b;
     }
 
-    private void chipStyle(Button b, boolean on) {
+    void chipStyle(Button b, boolean on) { // 3.12 Red after dark: NightRed lights the Red chip
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(dp(14));
         g.setColor(on ? 0xE03E2F00 : 0xB0000000);

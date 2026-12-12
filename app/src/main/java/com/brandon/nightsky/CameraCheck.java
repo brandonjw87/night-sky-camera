@@ -119,6 +119,9 @@ final class CameraCheck {
     // the long exposure
     private int longTries;
     private long longAskNs;
+    /** 3.12 First night: run by itself, it needs the dark (a lit room: it stops at once, and tries another time). */
+    boolean needDark;
+    static final String LIT = "The room isn't dark";
 
     CameraCheck(Context c, Prefs prefs, Handler main, Listener l) {
         ctx = c.getApplicationContext();
@@ -379,6 +382,10 @@ final class CameraCheck {
 
     private void lightCame() {
         long waited = SystemClock.elapsedRealtime() - coverFromMs;
+        if (needDark && !(f.lit <= DarkFrames.LIT_SHARE)) {
+            fail(LIT);
+            return;
+        }
         if (!Double.isNaN(f.lit) && f.lit <= DarkFrames.LIT_SHARE) {
             f.dark = true;
             startRun();

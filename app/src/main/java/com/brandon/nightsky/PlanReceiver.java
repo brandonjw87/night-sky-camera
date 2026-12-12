@@ -52,6 +52,10 @@ public final class PlanReceiver extends BroadcastReceiver {
             PassAlerts.stop(c);
             return;
         }
+        if (EventReminders.ACTION.equals(a)) { // 3.12 Sky Window: a Coming up reminder
+            EventReminders.onAlarm(c);
+            return;
+        }
         if (ACTION_SHOWER.equals(a)) {
             // the shower's words for tonight are worked out off the main thread
             final PendingResult r = goAsync();
@@ -75,6 +79,7 @@ public final class PlanReceiver extends BroadcastReceiver {
             // a restart or an update forgets the alarms: the next station alert and a meteor night's reminder set again
             PassAlerts.planSoon(c);
             MeteorNights.restore(c);
+            EventReminders.restore(c); // 3.12 Sky Window: Coming up's reminders set again
         }
         if (ACTION_START.equals(a)) {
             CaptureService svc = CaptureService.instance;

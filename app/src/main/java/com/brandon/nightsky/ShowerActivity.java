@@ -30,6 +30,7 @@ import com.brandon.nightsky.processing.CancelledException;
 import com.brandon.nightsky.processing.Chimes;
 import com.brandon.nightsky.processing.Constellations;
 import com.brandon.nightsky.processing.Painter;
+import com.brandon.nightsky.processing.EyeCount;
 import com.brandon.nightsky.processing.ShowerPicture;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.Tonight;
@@ -87,6 +88,9 @@ public final class ShowerActivity extends Activity {
     private ShowerPicture.Fit fit;
     private ShowerPicture.Picture pic;
     private Bitmap plain, traced;
+    /** 3.12 Watch count: the night's count on the watch beside the camera's meteors, and its strip (null: none). */
+    private EyeCount.Together eye;
+    private Bitmap eyeStrip;
     private boolean trace, saving, replaying, caught;
     private Uri savedPlain, savedTraced, replayUri;
 
@@ -176,6 +180,9 @@ public final class ShowerActivity extends Activity {
                     final ShowerPicture.Night n = ShowerPicture.night(SessionController.sessionsRoot(app), f, z);
                     if (gone) return;
                     if (n.meteors.isEmpty()) {
+                        // 3.12 Watch count: the eyes' meteors even when the camera placed none
+                        eye = EyeCard.together(app, n, null, z);
+                        if (eye != null) eyeStrip = EyeCard.strip(eye, z);
                         main.post(new Runnable() {
                             @Override
                             public void run() {
@@ -193,6 +200,13 @@ public final class ShowerActivity extends Activity {
                     if (gone) return;
                     step(3, "Drawing the meteors");
                     final Bitmap a = draw(p, sky, false), b = draw(p, sky, true);
+                    // 3.12 Watch count: the meteors your eyes saw too, ringed
+                    eye = EyeCard.together(app, n, p.shower, z);
+                    if (eye != null) {
+                        EyeCount.mark(new CanvasPainter(a), p, eye);
+                        EyeCount.mark(new CanvasPainter(b), p, eye);
+                        eyeStrip = EyeCard.strip(eye, z);
+                    }
                     main.post(new Runnable() {
                         @Override
                         public void run() {
@@ -235,6 +249,12 @@ public final class ShowerActivity extends Activity {
                     + "with stars round them.");
         } else {
             status.setText("No meteors were found in this night's sessions, so there's nothing to draw yet.");
+        }
+        // 3.12 Watch count
+        if (eye != null) {
+            resultBox.removeAllViews();
+            resultBox.setVisibility(View.VISIBLE);
+            resultBox.addView(EyeCard.card(this, eye, eyeStrip), gap(12));
         }
     }
 
@@ -283,6 +303,8 @@ public final class ShowerActivity extends Activity {
         says.addView(why, gap(8));
         says.addView(text(sessions(n), 12, DIM, false), gap(8));
         resultBox.addView(says, gap(12));
+        // 3.12 Watch count
+        if (eye != null) resultBox.addView(EyeCard.card(this, eye, eyeStrip), gap(12));
         huntLine = text("", 14, GOLD, true);
         huntLine.setVisibility(View.GONE);
         resultBox.addView(huntLine, gap(10));

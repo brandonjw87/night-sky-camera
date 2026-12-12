@@ -176,6 +176,7 @@ public class Window {
 
         // ---- the window opens
         say("== the window opens");
+        NightRed.afterDark(app, false); // 3.12 Red after dark: this robot's checks are on the white window
         ctrl = Robolectric.buildActivity(SkyWindowActivity.class).setup();
         a = ctrl.get();
         waitFor(new Until() {
