@@ -360,8 +360,12 @@ public class WatchCount {
             }
             if (i == 4) Night.wshot("count_5");
             Night.run(2500 + rnd.nextInt(4000));
+            // a quiet spell: nothing for half a minute (the camera catches one there that the eyes miss)
+            if (i == 9) Night.run(30_000);
             capturingAll &= Monkey.svc.controller().status().phase == SessionController.Phase.CAPTURING;
         }
+        // the eyes keep watching a while after the last one (and the camera catches another)
+        Night.run(20_000);
         Night.wshot("count_14");
         List<long[]> got = CountProbe.taps(wa);
         int lone = 0, fire = 0;
@@ -457,19 +461,17 @@ public class WatchCount {
             if (t[2] == 1) m.mag = -5;
             ms.add(m);
         }
-        // two between taps (no tap within 10 s of them), while the eye counted
-        int camOnly = 0;
-        for (int k = 0; k + 1 < taps.size() && camOnly < 2; k++) {
-            long a = taps.get(k)[0], b = taps.get(k + 1)[0];
-            if (b - a < 24_000) continue;
-            ms.add(Shower.geminid((a + b) / 2 - 4000, rnd));
+        // two the eyes missed while they counted, each frame more than 3 s from any tap: one in the quiet spell (its
+        // frame in the middle of the longest wait between taps), one in the 8 s frame from 8 s after the last tap
+        int camOnly = 0, quiet = 0;
+        for (int k = 1; k + 1 < taps.size(); k++) if (taps.get(k + 1)[0] - taps.get(k)[0] > taps.get(quiet + 1)[0] - taps.get(quiet)[0]) quiet = k;
+        long qa = taps.get(quiet)[0], qb = taps.get(quiet + 1)[0];
+        if (qb - qa >= 24_000) {
+            ms.add(Shower.geminid((qa + qb) / 2 - 4000, rnd));
             camOnly++;
         }
-        if (camOnly < 2) {
-            // the taps came close together: one before the first, after the count opened
-            ms.add(Shower.geminid(taps.get(0)[0] - 16_000, rnd));
-            camOnly++;
-        }
+        ms.add(Shower.geminid(taps.get(taps.size() - 1)[0] + 8000, rnd));
+        camOnly++;
         new SessionStore(dir).writeText(PostProcessor.METEORS_CSV, MeteorLog.csv(ms));
         Monkey.say(String.format(Locale.US, "  the camera's meteors: %d round taps, %d the eye didn't tap", seen.length, camOnly));
         Intent i = new Intent(Monkey.app, ShowerActivity.class).putExtra(ShowerActivity.EXTRA_FOLDER, session);
@@ -484,7 +486,8 @@ public class WatchCount {
         boolean right = true;
         for (int k = 0; k < seen.length; k++) right &= eye.match.tapToCam[seen[k]] >= 0;
         check("8 taps matched, each to its own camera meteor; 6 only the eyes'; 2 only the camera's", eye.pairs == 8 && right && eye.eyeOnly == 6
-                && eye.cameraOnly == camOnly, eye.pairs + " matched, " + eye.eyeOnly + " eyes only, " + eye.cameraOnly + " camera only");
+                && camOnly == 2 && eye.cameraOnly == 2, eye.pairs + " matched, " + eye.eyeOnly + " eyes only, " + eye.cameraOnly + " camera only (of "
+                + camOnly + " put there)");
         StringBuilder all = new StringBuilder();
         for (String l : eye.lines) all.append(l).append(" | ");
         Monkey.say("  the card: " + all);
@@ -492,7 +495,7 @@ public class WatchCount {
         check("the card: \"Your eyes and the camera\", 14 tapped, 8 in the photos too, 6 only your eyes, 2 only the camera, a fireball",
                 text.contains("Your eyes and the camera") && text.contains("Your eyes: 14 meteors tapped on the watch")
                         && text.contains("8 of them are in the photos too (ringed on the picture)") && text.contains("6 only your eyes caught")
-                        && text.contains("The camera caught " + camOnly + " meteors your eyes missed while you counted.") && text.contains("A fireball!"),
+                        && text.contains("The camera caught 2 meteors your eyes missed while you counted.") && text.contains("A fireball!"),
                 "");
         page(sa, "shower_picture");
         sc.pause().stop().destroy();
