@@ -1098,6 +1098,14 @@ for 2027 (J. Shanklin), and a brightness law fitted to the BAA-based magnitudes 
 (2nd ed., 1998) shows: Kepler's equation (chapter 30), the parabola (chapter 34) and Landgraf's method for nearly
 parabolic orbits (chapter 35).
 
+The deep sky at its real size (3.12): the galaxies, star clusters and nebulae, with their sizes, shapes and turns, come
+from [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, under the Creative Commons
+Attribution-ShareAlike licence (CC BY-SA 4.0), as is the list made from it (`app/src/main/assets/deepsky.csv`, made by
+`tools/make_deepsky.py`). The Milky Way's band is d3-celestial's outline of it (its `data/mw.json`, from J. Vieira's
+Milky Way Outline Catalog, under d3-celestial's licence above), thinned into `app/src/main/assets/milkyway.bin` by
+`tools/make_milkyway.py`. The Sun's distance from the middle of our galaxy (8.178 kiloparsecs, about 26,700 light
+years) is the GRAVITY Collaboration's (2019), and the galaxy's frame the Hipparcos catalogue's (ESA, 1997).
+
 Earth's Address (2.6) redraws the pulsar map of the Pioneer plaques and the Voyager Golden Records (F. Drake and C.
 Sagan, 1972) from Wm. Robert Johnston's reading of it ([The pulsar map](https://johnstonsarchive.net/astro/pulsarmap.html):
 its binary periods, its lines' angles and lengths), with each pulsar's period, slowdown and distance from the
