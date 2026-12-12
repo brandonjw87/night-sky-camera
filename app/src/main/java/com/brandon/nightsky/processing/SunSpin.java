@@ -23,7 +23,7 @@ import java.util.TimeZone;
  * moves a group there in latitude by nearly the whole turn: up to three sigma of the two pictures' turns (1.5° each);
  * and of the candidates the nearest is the one off by the fewest times what it should be, so near the edge a degree of
  * latitude counts for less than a degree of longitude. A group comes back round the far side 20 to 34 days later within 5° and 12°
- * of where the turn puts it.</li>
+ * of where the turn puts it (its own and the law's, each counted by how sure it is).</li>
  * <li><b>The turn.</b> On Carrington's map, which turns once in 25.38 days, a group drifts slowly: the line fitted to its
  * longitude day by day (weighted, as a group's own changes give about 0.7° of scatter and a place near the edge is less
  * sure, 0.25°/mu; two passes of 3-sigma clipping) gives its turn against the stars, 360/25.38 plus the drift a day, and
@@ -880,7 +880,7 @@ public final class SunSpin {
 
     /**
      * Groups come back round the far side: a track starting 20 to 34 days after another ended, within 5° of its latitude
-     * and 12° of where the law carries its longitude (on Carrington's map, which turns with the Sun), nearest first.
+     * and 12° of where its turn carries its longitude (on Carrington's map, which turns with the Sun), nearest first.
      */
     static void backRound(List<Track> tracks) {
         List<double[]> pairs = new ArrayList<double[]>();
@@ -893,7 +893,7 @@ public final class SunSpin {
                 double dt = (b.ms - a.ms) / DAY_MS;
                 if (dt < BACK_FROM || dt > BACK_TO) continue;
                 double lat = old.lat();
-                double rate = old.fit != null && old.trusted ? old.fit.omega : law(lat);
+                double rate = backRate(old, lat);
                 double pred = a.lon + (rate - SunGeo.CARRINGTON_RATE) * dt;
                 double dLat = Math.abs(b.lat - lat), dLon = Math.abs(MoonGeo.norm180(b.lon - pred));
                 if (dLat <= BACK_LAT && dLon <= BACK_LON) pairs.add(new double[]{Math.hypot(dLat, dLon), i, j});
@@ -912,6 +912,19 @@ public final class SunSpin {
             from[i] = to[j] = true;
             tracks.get(j).back = tracks.get(i);
         }
+    }
+
+    /**
+     * The turn that carries a group round the far side (degrees a day): its own and the law's, each counted by how sure
+     * it is (its fit's error; the law's {@link #LAW_SCATTER}, how far real groups stray from it). 3.12: a group seen on
+     * three days only can be measured 0.6° a day fast, and 25 days of that put it 13° from where it came back (the robot's
+     * fortnight of 12 December 2026); a group followed for a week or more still goes by its own turn.
+     */
+    static double backRate(Track k, double lat) {
+        double law = law(lat);
+        if (k.fit == null || !k.trusted || !(k.fit.sb > 0)) return law;
+        double wFit = 1 / (k.fit.sb * k.fit.sb), wLaw = 1 / (LAW_SCATTER * LAW_SCATTER);
+        return (wFit * k.fit.omega + wLaw * law) / (wFit + wLaw);
     }
 
     /** The best-measured track: trusted before not, then the smallest formal error. */

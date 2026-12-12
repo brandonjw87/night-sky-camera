@@ -74,6 +74,7 @@ public final class SpinTest {
         hunt(hg);
         edge();
         nearby();
+        comeBack();
         System.out.println(String.format(Locale.US, "  [%.0f s]", (System.currentTimeMillis() - t0) / 1000.0));
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
@@ -1155,6 +1156,29 @@ public final class SpinTest {
         check("  its turn within 2% of the truth", five != null && five.fit != null && Math.abs(five.fit.tSyn / want - 1) <= 0.02,
                 five == null || five.fit == null ? "no fit" : String.format(Locale.US, "%.2f days against %.2f", five.fit.tSyn, want));
         // the truth's sums read the fortnight's day 0: put back the rest of the test's
+        T0 = keep;
+    }
+
+    /**
+     * The Spin robot's fortnight on 12 December 2026, where the -12° group's turn before (seen on three days only) was
+     * measured 0.6° a day fast and carried 13° past where it came back round, so it wasn't "back from the far side": its
+     * own turn and the law's, each counted by how sure it is, bring it within the 12°.
+     */
+    static void comeBack() {
+        System.out.println("== back round the far side: the robot's fortnight on 12 December 2026 (a turn measured over three days)");
+        long keep = T0;
+        Robot rb = robotFortnight(MoonshotTest.utc(2026, 12, 12, 17, 11));
+        SunSpin.Track before = null, now = null;
+        for (SunSpin.Track k : rb.report.tracks) {
+            if (!rb.groupName(k.name()).equals("-12°")) continue;
+            if (rb.last(k.name()) < rb.t0 - 10 * DAY) before = k;
+            else now = k;
+        }
+        double fast = before == null || before.fit == null ? Double.NaN : before.fit.omega - SunSpin.law(before.lat());
+        check("the -12° group's turn before: seen over three days, measured 0.4° a day or more off the law", before != null && before.fit != null
+                && before.fit.span < 4 && Math.abs(fast) >= 0.4, String.format(Locale.US, "%+.2f° a day", fast));
+        check("  its track now back from it, and the card", before != null && now != null && now.back == before && rb.report.has("day:return"),
+                now == null ? "no track" : now.back == null ? "not linked" : "from " + now.back.name());
         T0 = keep;
     }
 
