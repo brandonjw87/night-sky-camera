@@ -360,12 +360,13 @@ public class WatchCount {
             }
             if (i == 4) Night.wshot("count_5");
             Night.run(2500 + rnd.nextInt(4000));
-            // a quiet spell: nothing for half a minute (the camera catches one there that the eyes miss)
-            if (i == 9) Night.run(30_000);
+            // a quiet spell: nothing for a minute of the fake clock, half a minute of the watch's (the camera catches one
+            // there that the eyes miss)
+            if (i == 9) Night.run(60_000);
             capturingAll &= Monkey.svc.controller().status().phase == SessionController.Phase.CAPTURING;
         }
         // the eyes keep watching a while after the last one (and the camera catches another)
-        Night.run(20_000);
+        Night.run(40_000);
         Night.wshot("count_14");
         List<long[]> got = CountProbe.taps(wa);
         int lone = 0, fire = 0;
@@ -462,11 +463,12 @@ public class WatchCount {
             ms.add(m);
         }
         // two the eyes missed while they counted, each frame more than 3 s from any tap: one in the quiet spell (its
-        // frame in the middle of the longest wait between taps), one in the 8 s frame from 8 s after the last tap
+        // frame in the middle of the longest wait between taps, on the watch's clock), one in the 8 s frame from 8 s after
+        // the last tap
         int camOnly = 0, quiet = 0;
         for (int k = 1; k + 1 < taps.size(); k++) if (taps.get(k + 1)[0] - taps.get(k)[0] > taps.get(quiet + 1)[0] - taps.get(quiet)[0]) quiet = k;
         long qa = taps.get(quiet)[0], qb = taps.get(quiet + 1)[0];
-        if (qb - qa >= 24_000) {
+        if (qb - qa >= 16_000) {
             ms.add(Shower.geminid((qa + qb) / 2 - 4000, rnd));
             camOnly++;
         }
