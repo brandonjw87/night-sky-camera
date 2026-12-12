@@ -172,7 +172,9 @@ final class QuestViews {
         r.addView(FamilyViews.text(a, m.words + "\n" + sub, 14, m.done || over ? GREY : WHITE, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final SkyHunt.Card card = card(a, m);
-        final String label = m.done || over || card == null ? "" : label(a, card, m.tool);
+        String label = m.done || over || card == null ? "" : label(a, card, m.tool);
+        // the two tabs agree (3.11): no Find into a daylit Sky tab, which catches only the Moon (and planes) by day
+        if ("Find".equals(label) && !a.missionsLater.isEmpty() && !"moon".equals(card.id)) label = "";
         if (!label.isEmpty()) {
             Button b = chip(a, label);
             b.setTag(tag + ":go");

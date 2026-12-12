@@ -130,6 +130,9 @@ public class Quests {
             String to = in == null || in.getComponent() == null ? "" : in.getComponent().getClassName();
             check("  and starts the Cloud Collector", to.endsWith(".CloudActivity"), to);
         }
+        LinearLayout eve = (LinearLayout) hs.col.findViewWithTag("quest:1");
+        check("the ☾ says from when, and has no Find by day (no Find into a daylit Sky tab)", eve != null && rowText(eve).contains(" from ")
+                && "☾".equals(mark(eve)) && hs.col.findViewWithTag("quest:1:go") == null, eve == null ? "no row" : rowText(eve).replace('\n', '/'));
         TextView st = (TextView) hs.col.findViewWithTag(QuestViews.STAMPS), sk = (TextView) hs.col.findViewWithTag(QuestViews.STREAK);
         check("Sky Stamps: none yet (\"0 of 7\"); the clear-sky streak 0", st != null && st.getText().toString().equals("Sky Stamps ○○○○○○○ · 0 of 7 to a Breakthrough")
                 && sk != null && sk.getText().toString().startsWith("Clear-sky streak: 0 · cloudy days don't count"), st == null ? "none" : st.getText().toString());
