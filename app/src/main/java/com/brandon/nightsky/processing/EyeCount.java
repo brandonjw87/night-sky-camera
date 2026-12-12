@@ -536,6 +536,20 @@ public final class EyeCount {
         return busiest(atMs, latDeg);
     }
 
+    /** A shower's dark night: the Sun this far down (degrees) at least. */
+    public static final double DARK_DEG = -12;
+
+    /**
+     * The shower to count on a shower's dark night at a place (degrees): the busiest worth a watch, once the Sun is 12°
+     * down; null in the day or twilight, or with no shower worth a watch.
+     */
+    public static MeteorShowers.Shower darkShower(long atMs, double latDeg, double lonDeg) {
+        if (Double.isNaN(latDeg) || Double.isNaN(lonDeg)) return null;
+        // (Tonight's sums take the place in radians)
+        if (Tonight.sunAlt(atMs, latDeg * Astro.DEG, lonDeg * Astro.DEG) > DARK_DEG) return null;
+        return busiest(atMs, latDeg);
+    }
+
     /** The busiest shower worth a watch at a moment from this latitude (its ZHR then), or null. */
     public static MeteorShowers.Shower busiest(long atMs, double latDeg) {
         if (Double.isNaN(latDeg)) return null;

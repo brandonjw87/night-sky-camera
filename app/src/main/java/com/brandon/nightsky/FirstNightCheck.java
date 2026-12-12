@@ -14,7 +14,6 @@ import com.brandon.nightsky.processing.FirstNight;
 import com.brandon.nightsky.processing.NightPlan;
 import com.brandon.nightsky.processing.Preset;
 import com.brandon.nightsky.processing.SensorSpec;
-import com.brandon.nightsky.processing.Tonight;
 
 import java.util.List;
 import java.util.TimeZone;
@@ -121,7 +120,7 @@ final class FirstNightCheck {
         in.charging = b.charging;
         in.busy = host.busy();
         Locator.Place p = Locator.best(a, prefs);
-        in.sunAltDeg = p != null ? Tonight.sunAlt(now, p.latDeg, p.lonDeg) : Double.NaN;
+        in.sunAltDeg = p != null ? FirstNight.sunAltDeg(now, p.latDeg, p.lonDeg) : Double.NaN;
         in.nowMs = now;
         in.lastTryMs = sp.getLong("try", 0);
         // the motion sensors only while the rest is right (they cost a little battery)

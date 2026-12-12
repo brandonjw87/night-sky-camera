@@ -21,6 +21,11 @@ public final class FirstNight {
     public static final long STILL_MS = 20_000;
     /** Night outside: the Sun at least this far down (degrees), so the room is as dark as it gets. */
     public static final double SUN_DEG = -6;
+
+    /** The Sun's height (degrees) at a place given in degrees (Tonight's sums take radians). */
+    public static double sunAltDeg(long nowMs, double latDeg, double lonDeg) {
+        return Tonight.sunAlt(nowMs, latDeg * Astro.DEG, lonDeg * Astro.DEG);
+    }
     /** After a try that found the room lit (or was stopped), the next waits this long (ms). */
     public static final long RETRY_MS = 30 * 60_000L;
     /** Screen-down: gravity at least this much into the screen (m/s², of 9.8: within about 30° of flat). */

@@ -146,6 +146,21 @@ public final class PlanTest {
         boolean never = FirstNight.decide(in).verdict == FirstNight.Verdict.NEVER;
         check(runs && soon.verdict == FirstNight.Verdict.WAIT && soon.soon && up && dusk && battery && retry && later && never,
                 "it runs by itself only on the charger, screen-down, still, after dark (and once)");
+        // after dark from the place in degrees, as the phone keeps it: Saturday 12 December in Philadelphia, the Sun
+        // worked out here (its height at noon is 90 - latitude + its declination, -23.1 degrees that day)
+        double noon = FirstNight.sunAltDeg(at(2026, 12, 12, 12, 0), LAT, LON), dark = FirstNight.sunAltDeg(at(2026, 12, 12, 21, 0), LAT, LON),
+                dusk2 = FirstNight.sunAltDeg(at(2026, 12, 12, 17, 0), LAT, LON);
+        in.measured = false;
+        in.lastTryMs = 0;
+        in.stillMs = 25_000;
+        in.sunAltDeg = noon;
+        boolean noonWaits = "not night yet".equals(FirstNight.decide(in).why);
+        in.sunAltDeg = dusk2;
+        boolean duskWaits = "not night yet".equals(FirstNight.decide(in).why);
+        in.sunAltDeg = dark;
+        boolean darkRuns = FirstNight.decide(in).verdict == FirstNight.Verdict.RUN;
+        check(Math.abs(noon - (90 - LAT - 23.1)) < 1.0 && dark < -30 && dusk2 > FirstNight.SUN_DEG && noonWaits && duskWaits && darkRuns,
+                String.format(Locale.US, "the Sun from the place in degrees: %.1f at noon, %.1f at 5 PM (waits), %.1f at 9 PM (runs)", noon, dusk2, dark));
     }
 
     static long at(int y, int mo, int d, int h, int mi) {

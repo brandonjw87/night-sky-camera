@@ -4,7 +4,6 @@ import android.content.Context;
 
 import com.brandon.nightsky.processing.EyeCount;
 import com.brandon.nightsky.processing.MeteorShowers;
-import com.brandon.nightsky.processing.Tonight;
 import com.brandon.nightsky.remote.Json;
 import com.brandon.nightsky.remote.JsonTree;
 
@@ -21,8 +20,6 @@ final class WatchMeteors {
     private WatchMeteors() {}
 
     static final String FILE = "eye-count.json";
-    /** Dark enough to count meteors: the Sun this far down (degrees). */
-    static final double DARK_DEG = -12;
 
     private static EyeCount.Book book;
     /** The count heard last, and how many taps the phone has of it (what the watch is told). */
@@ -80,13 +77,10 @@ final class WatchMeteors {
             sig = lastId + ":" + lastN;
             if (!lastId.isEmpty()) j.obj("eye").put("id", lastId).put("n", lastN).end();
         }
-        if (place != null && !Double.isNaN(place.latDeg) && !Double.isNaN(place.lonDeg)
-                && Tonight.sunAlt(now, place.latDeg, place.lonDeg) <= DARK_DEG) {
-            MeteorShowers.Shower s = EyeCount.busiest(now, place.latDeg);
-            if (s != null) {
-                j.obj("count").put("shower", s.name).put("auto", meteorSession).end();
-                sig += "|" + s.code + "|" + meteorSession;
-            }
+        MeteorShowers.Shower s = place != null ? EyeCount.darkShower(now, place.latDeg, place.lonDeg) : null;
+        if (s != null) {
+            j.obj("count").put("shower", s.name).put("auto", meteorSession).end();
+            sig += "|" + s.code + "|" + meteorSession;
         }
         return sig;
     }

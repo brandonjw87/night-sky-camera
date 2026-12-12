@@ -770,6 +770,24 @@ public final class MeteorWatchTest {
         EyeCount.Count nt = two2.night("2026-12-13");
         check("a night's two counts as one: 60 taps (the one in both kept once), looking 9:00-10:00 and 10:10-11:30 PM",
                 nt != null && nt.taps.size() == 60 && nt.looking().size() == 2 && two2.night("2026-12-14") == null, nt == null ? "" : nt.taps.size() + "");
+        // a shower's dark night, from the place in degrees as the phone keeps it (the watch's count opens with its name):
+        // Sunday 13 December at 40 N 75 W, the Sun worked out here from its height at noon (90 - 40 - 23.2 degrees)
+        double sunNoon = Astro.altitude(Astro.sunEnu(est(12, 0, 0), LAT * DEG, LON * DEG)) / DEG;
+        MeteorShowers.Shower atNoon = EyeCount.darkShower(est(12, 0, 0), LAT, LON), atDusk = EyeCount.darkShower(est(17, 15, 0), LAT, LON),
+                atNine = EyeCount.darkShower(est(21, 0, 0), LAT, LON), inMarch = EyeCount.darkShower(MoonshotTest.utc(2027, 3, 2, 4, 0), LAT, LON);
+        // and through the day, hour by hour: the Geminids exactly when the Sun is 12 degrees down
+        int agree = 0, darkHours = 0;
+        for (int hr = 0; hr < 24; hr++) {
+            long t = est(hr, 30, 0);
+            boolean dark = Astro.altitude(Astro.sunEnu(t, LAT * DEG, LON * DEG)) / DEG <= EyeCount.DARK_DEG;
+            if (dark) darkHours++;
+            if ((EyeCount.darkShower(t, LAT, LON) == gem) == dark) agree++;
+        }
+        check("a shower's dark night: the Geminids at 9 PM; none at noon (the Sun " + Math.round(sunNoon) + " degrees up), in the dusk at 5:15 PM, or on a March night (no shower worth a watch); hour by hour, the Geminids just when the Sun is 12 degrees down",
+                Math.abs(sunNoon - (90 - LAT - 23.2)) < 1.5 && atNoon == null && atDusk == null && atNine == gem && inMarch == null && agree == 24
+                        && darkHours >= 11 && darkHours <= 13,
+                (atNine == null ? "none" : atNine.name) + " at 9 PM" + (inMarch != null ? ", " + inMarch.name + " in March" : "") + "; " + agree
+                        + " of 24 hours agree, " + darkHours + " dark");
     }
 
     // ------------------------------------------------------------------------------------------------
