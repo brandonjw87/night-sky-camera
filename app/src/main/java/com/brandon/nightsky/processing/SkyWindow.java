@@ -260,6 +260,8 @@ public final class SkyWindow {
         public String constellation = "";
         /** 3.12 Comet: a comet's tail, how long to draw it (degrees; 0 for anything else). */
         public double tailDeg;
+        /** 3.12 Deep sky: a galaxy's, cluster's or nebula's shape on the sky, or our galaxy's middle or edge (null: none). */
+        public DeepSky.Obj deep;
 
         public Item(String name, Kind kind) {
             this.name = name;
@@ -455,6 +457,7 @@ public final class SkyWindow {
             s.items.add(it);
         }
         s.items.addAll(Comets.items(utcMs, latDeg, lonDeg)); // 3.12 Comet: the comets worth looking for now
+        DeepSky.addTo(s); // 3.12 Deep sky: their shapes, the rest of OpenNGC's list, and our galaxy's middle and edge
         for (Item t : s.items) place(s, t);
         return s;
     }
