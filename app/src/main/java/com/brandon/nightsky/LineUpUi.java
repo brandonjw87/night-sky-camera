@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -114,10 +115,23 @@ final class LineUpUi {
     /** Lining up makes sense: the real sky now, no star lock, something bright up. */
     boolean wanted() {
         if (a.place == null || a.offsetMs != 0 || a.locked() || a.readings.size() == 0) return false;
+        // not over a list (Find, In view, Coming up): it would sit on its rows
+        if (shown(a.findBox) || shown(a.inViewBox) || (a.timeTravel != null && shown(a.timeTravel.panel))) return false;
         SkyWindow.Sky s = a.sky;
         if (s == null) return false;
         for (SkyWindow.Item it : s.items) if (LineUp.bright(it) && it.altDeg > 0) return true;
         return false;
+    }
+
+    /** The button shown or hidden at once (a list opened or closed), not at the next tick. */
+    void refresh() {
+        if (!resumed) return;
+        main.removeCallbacks(tick);
+        main.post(tick);
+    }
+
+    static boolean shown(View v) {
+        return v != null && v.getVisibility() == View.VISIBLE;
     }
 
     /** A tap at window pixels (x, y): the nearest bright thing lined up on. */
@@ -153,7 +167,10 @@ final class LineUpUi {
         atMs = System.currentTimeMillis();
         turnedDeg = 0;
         lastAxis = null;
-        ringUntil = atMs + RING_MS;
+        ringUntil = SystemClock.uptimeMillis() + RING_MS; // the ring by the animation clock
+        ringX = ringY = Float.NaN;
+        // the window draws again with every reading of the sensors, which fades the ring; once more at its end, to clear it
+        a.window.postInvalidateDelayed(RING_MS + 50);
         arm(false);
         toast("Lined up on " + it.name);
         a.updatePill();
@@ -222,21 +239,15 @@ final class LineUpUi {
         @Override
         public void draw(Canvas c) {
             SkyWindow.View v = a.lastView;
-            if (!held() || v == null) {
-                ringX = ringY = Float.NaN;
-                return;
-            }
+            if (!held() || v == null) return;
             // the phone's turning since the fix: each frame's step in where it points
             double[] ax = v.axis();
             if (lastAxis != null) turnedDeg += Astro.sep(lastAxis, ax) / Astro.DEG;
             lastAxis = ax;
-            long now = System.currentTimeMillis();
+            long now = SystemClock.uptimeMillis();
             Locator.Place p = a.place;
             SkyWindow.Sky s = a.sky;
-            if (now > ringUntil || p == null || s == null) {
-                ringX = ringY = Float.NaN;
-                return;
-            }
+            if (now > ringUntil || p == null || s == null) return;
             SkyWindow.Item it = s.find(name);
             double[] px = new double[2];
             if (it == null || !v.project(enuNow(it, a.now(), p.latDeg, p.lonDeg), px)) return;
@@ -245,7 +256,6 @@ final class LineUpUi {
             paint.setStrokeWidth(a.dp(3));
             paint.setAlpha((int) Math.min(255, 255 * (ringUntil - now) / 1500.0));
             c.drawCircle(ringX, ringY, a.dp(30), paint);
-            a.window.postInvalidateOnAnimation();
         }
 
         @Override

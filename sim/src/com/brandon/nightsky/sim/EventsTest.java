@@ -116,6 +116,9 @@ public final class EventsTest {
             double alt = altitude(Planets.seen(2, Astro.jdTt(Astro.jdUtc(mo.atMs))).dir, mo.atMs);
             check("Mars's Show me is in the dark with Mars well up", sun <= Events.DARK_SUN && alt >= 20,
                     String.format(Locale.US, "%s: Sun %.0f°, Mars %.0f° up", when(mo.atMs), sun, alt));
+            // and that evening, by 10 PM (not after midnight, the next day by the clock)
+            check("Mars's Show me on the evening of Fri 19 Feb, by 10 PM", mo.atMs > est(2027, 2, 19, 18, 0) && mo.atMs <= est(2027, 2, 19, 22, 0),
+                    when(mo.atMs));
         }
         // the stations: the note's 11 Jan and 2 Apr for Mars, 14 Apr for Jupiter (a day either way)
         stationCheck(all, "Mars", true, est(2027, 1, 11, 12, 0));
@@ -225,8 +228,14 @@ public final class EventsTest {
         // here: moonrise 5:40 PM with it under way, greatest at 6:12 PM with the Moon 5.5° up (ENE)
         if (ev != null) {
             long r = Events.remindAt(ev, LAT, LON, ET, est(2027, 2, 1, 12, 0));
-            // sunset 5:38 PM that day (the note): the reminder at 3:38 PM
-            check("Remind me: two hours before that evening's sunset, 3:38 PM", Math.abs(r - est(2027, 2, 20, 15, 38)) <= 3 * MIN, when(r));
+            // that evening's sunset found minute by minute (the Sun's middle 0.833° under the horizon, as the app counts it)
+            long set = 0;
+            for (long t = est(2027, 2, 20, 16, 0); t < est(2027, 2, 20, 19, 0) && set == 0; t += MIN) {
+                if (Tonight.sunAlt(t, LAT * Astro.DEG, LON * Astro.DEG) < -0.833) set = t;
+            }
+            check("Remind me: two hours before that evening's sunset (" + when(set) + "), to the minute", set > 0 && Math.abs(r - (set - 2 * 3600_000L)) <= MIN, when(r));
+            // the note's sunset is 5:38 PM, so 3:38 PM; it seems to count from a place a little east (each degree is 4 minutes)
+            check("and within 5 minutes of the note's 3:38 PM", Math.abs(r - est(2027, 2, 20, 15, 38)) <= 5 * MIN, when(r));
             check("Remind me after that: at once (a minute on)", Events.remindAt(ev, LAT, LON, ET, est(2027, 2, 20, 16, 0)) == est(2027, 2, 20, 16, 1), "");
         }
         check("listed for here, shown at 6:12 PM, the Moon low in the east-northeast", ev != null && Math.abs(ev.atMs - est(2027, 2, 20, 18, 12)) <= 5 * MIN

@@ -251,27 +251,34 @@ public final class Events {
         return e;
     }
 
+    /** Show me looks no later than this in the evening when it can (10 PM): a time a kid can stay up for. */
+    static final int BEDTIME_HOUR = 22;
+
     /**
      * The best moment to see planet {@code k} on the night of {@code t} (Unix ms): {@code t} itself when it's dark and the
-     * planet is 10° up then, else when it's highest while the Sun is 12° down (or 6°, or at all, if it never is).
+     * planet is 10° up then, else when it's highest while the Sun is 12° down (or 6°, or at all, if it never is): first
+     * from dusk to {@link #BEDTIME_HOUR} if it's 10° up by then, else all night.
      */
     static long bestDark(int k, long t, double latDeg, double lonDeg, TimeZone z) {
         double lat = latDeg * Astro.DEG, lon = lonDeg * Astro.DEG;
         double[] d = Planets.seen(k, tt(t)).dir;
         if (Tonight.sunAlt(t, lat, lon) <= DARK_SUN && Astro.altitude(enu(d, t, latDeg, lonDeg)) / Astro.DEG >= 10) return t;
-        long noon = NightGuide.noonOf(NightGuide.eveningOf(t, z), z);
-        for (double sun : new double[]{-12, DARK_SUN, 90}) {
-            long best = -1;
-            double high = 5;
-            for (long s = noon; s <= noon + DAY; s += 10 * MIN) {
-                if (Tonight.sunAlt(s, lat, lon) > sun) continue;
-                double a = Astro.altitude(enu(d, s, latDeg, lonDeg)) / Astro.DEG;
-                if (a > high) {
-                    high = a;
-                    best = s;
+        String evening = NightGuide.eveningOf(t, z);
+        long noon = NightGuide.noonOf(evening, z), bed = NightGuide.at(evening, BEDTIME_HOUR, 0, z);
+        for (long end : new long[]{bed, noon + DAY}) {
+            for (double sun : end == bed ? new double[]{-12, DARK_SUN} : new double[]{-12, DARK_SUN, 90}) {
+                long best = -1;
+                double high = end == bed ? 10 : 5;
+                for (long s = noon; s <= end; s += 10 * MIN) {
+                    if (Tonight.sunAlt(s, lat, lon) > sun) continue;
+                    double a = Astro.altitude(enu(d, s, latDeg, lonDeg)) / Astro.DEG;
+                    if (a > high) {
+                        high = a;
+                        best = s;
+                    }
                 }
+                if (best >= 0) return best;
             }
-            if (best >= 0) return best;
         }
         return t;
     }

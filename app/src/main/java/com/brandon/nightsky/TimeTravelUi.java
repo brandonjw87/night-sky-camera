@@ -222,7 +222,23 @@ final class TimeTravelUi {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         lp.setMargins(a.dp(12), a.dp(64), a.dp(12), a.dp(150 + Tabs.HEIGHT_DP));
         a.overlay.addView(panel, lp);
+        // fitted again whenever the top bar or the dock changes size (a card closing, the time box opening)
+        View.OnLayoutChangeListener refit = new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (panel.getVisibility() == View.VISIBLE && (t != ot || b != ob)) panel.post(placeTask);
+            }
+        };
+        a.dock.addOnLayoutChangeListener(refit);
+        a.topBar.addOnLayoutChangeListener(refit);
     }
+
+    private final Runnable placeTask = new Runnable() {
+        @Override
+        public void run() {
+            place();
+        }
+    };
 
     /** Opens the list: worked out off the main thread from the window's day, ten weeks on. */
     void open() {
@@ -232,9 +248,11 @@ final class TimeTravelUi {
             return;
         }
         a.closeInView();
+        a.closeCard();
         a.findBox.setVisibility(View.GONE);
         place();
         panel.setVisibility(View.VISIBLE);
+        if (a.lineUp != null) a.lineUp.refresh();
         chipOn(coming, true);
         backOn(true);
         list.removeAllViews();
@@ -266,11 +284,11 @@ final class TimeTravelUi {
         });
     }
 
-    /** The panel between the top and the bottom, wherever they've got to. */
+    /** The panel between the top bar and the dock, wherever they've got to (margins count inside the overlay's padding). */
     private void place() {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        int top = a.topBar != null && a.topBar.getHeight() > 0 ? a.topBar.getBottom() + a.dp(6) : a.dp(64);
-        int bottom = a.dock != null && a.dock.getHeight() > 0 ? a.dock.getHeight() + a.dp(8) : a.dp(150 + Tabs.HEIGHT_DP);
+        int top = a.topMargin(6, 64);
+        int bottom = a.dock.getHeight() > 0 ? a.overlay.getHeight() - a.overlay.getPaddingBottom() - a.dock.getTop() + a.dp(8) : a.dp(150 + Tabs.HEIGHT_DP);
         if (lp.topMargin != top || lp.bottomMargin != bottom) {
             lp.topMargin = top;
             lp.bottomMargin = bottom;
@@ -376,6 +394,7 @@ final class TimeTravelUi {
         panel.setVisibility(View.GONE);
         chipOn(coming, false);
         backOn(false);
+        if (a.lineUp != null) a.lineUp.refresh();
     }
 
     void backOn(boolean on) {

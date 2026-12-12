@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.brandon.nightsky.processing.Astro;
@@ -54,7 +55,7 @@ import java.util.concurrent.TimeUnit;
  * <li>Time travel: under Time, Day ▶ held for a month, to Saturday 20 February at 6:30 PM; the Moon's card says it's in
  * the Earth's outer shadow (the penumbral eclipse) with Mars 6° away.</li>
  * <li>Coming up from tonight: this winter's events (the Moon by Jupiter, both oppositions, the eclipse, Comet Encke, Mercury,
- * the Moon by the Pleiades), Remind me on the eclipse (an alarm at 3:38 PM that day, a notification whose tap opens the
+ * the Moon by the Pleiades), Remind me on the eclipse (an alarm two hours before sunset that day, a notification whose tap opens the
  * window at its moment), Show me on the Moon by Jupiter (the clock at 11:13 PM on 19 February, Find's arrow to the Moon).</li>
  * <li>Line up: the compass 6° off and no star lock; Line up, then a tap on where the Moon truly is: "Lined up on the Moon",
  * every label within 0.3° of the truth, the ring on the Moon; a tap far from anything bright changes nothing.</li>
@@ -315,7 +316,7 @@ public class TimeTravel {
         List<String> titles = new ArrayList<String>();
         for (Events.Event e : a.timeTravel.events) titles.add(Events.day(e.atMs, ET) + " " + e.title);
         say("  " + titles);
-        check("Coming up open, over the sky", a.timeTravel.panel.isShown(), "");
+        check("Coming up open, over the sky, Line up out of its way", a.timeTravel.panel.isShown() && !a.lineUp.button.isShown(), "");
         String all = titles.toString();
         check("this winter's events: the Moon by Jupiter (23 Jan, 19 Feb), the oppositions, the eclipse, Comet Encke, Mercury, the Moon by the Pleiades",
                 all.contains("Sat 23 Jan The Moon meets Jupiter") && all.contains("Fri 19 Feb The Moon meets Jupiter") && all.contains("Wed 10 Feb Jupiter at opposition")
@@ -325,6 +326,14 @@ public class TimeTravel {
         for (Events.Event e : a.timeTravel.events) from &= e.atMs > a.now() - 6 * 3600_000L;
         check("nothing from before tonight", from, "");
         hand.screen("2_coming_up");
+        // the list fills the room between the top bar and the dock, its rows showing (not squeezed to its heading)
+        FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) a.timeTravel.panel.getLayoutParams();
+        android.graphics.Rect seen = new android.graphics.Rect();
+        boolean rows = a.timeTravel.list.getChildCount() > 2 && a.timeTravel.list.getChildAt(1).getGlobalVisibleRect(seen) && seen.height() > a.dp(40);
+        check("the list fills the room between the top and the dock, its rows showing", rows && a.timeTravel.panel.getHeight() > a.overlay.getHeight() * 2 / 5
+                        && a.timeTravel.panel.getBottom() <= a.dock.getTop(),
+                String.format(Locale.US, "panel %d px tall (margins %d, %d), overlay %d, dock %d tall from %d, top bar to %d", a.timeTravel.panel.getHeight(),
+                        plp.topMargin, plp.bottomMargin, a.overlay.getHeight(), a.dock.getHeight(), a.dock.getTop(), a.topBar.getBottom()) + kids(a.bottomBar));
 
         // Remind me on the eclipse
         Events.Event ecl = event("The Moon in the Earth's outer shadow");
@@ -339,7 +348,10 @@ public class TimeTravel {
         }
         check("Remind me on the eclipse: set, its button says so", ecl != null && EventReminders.has(app, ecl.key()) && rm != null
                 && rm.getText().toString().equals("✓ Reminder set"), rm == null ? "no button" : rm.getText().toString());
-        check("the alarm at 3:38 PM on 20 February (two hours before sunset), the toast saying when", Math.abs(due - at(2, 20, 15, 38)) <= 3 * MIN
+        // two hours before that evening's sunset: 3:41 PM by the app's sunset here (5:41 PM), 3:38 PM in the note (5 minutes either way)
+        long want = ecl == null ? 0 : Events.remindAt(ecl, LAT, LON, ET, System.currentTimeMillis());
+        check("the alarm two hours before sunset on 20 February (about 3:40 PM), the toast saying when", Math.abs(due - want) <= MIN
+                && Math.abs(due - at(2, 20, 15, 38)) <= 5 * MIN
                 && String.valueOf(ShadowToast.getTextOfLatestToast()).startsWith("A reminder on Sat 20 Feb at 3:"), when(due) + "; " + ShadowToast.getTextOfLatestToast());
 
         // Show me on the Moon by Jupiter, 19 February
@@ -421,6 +433,16 @@ public class TimeTravel {
         return null;
     }
 
+    /** The heights of a box's parts (for a failure's detail). */
+    static String kids(android.view.ViewGroup g) {
+        StringBuilder b = new StringBuilder(";");
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View k = g.getChildAt(i);
+            if (k.getVisibility() == View.VISIBLE) b.append(' ').append(k.getClass().getSimpleName()).append(' ').append(k.getHeight());
+        }
+        return b.toString();
+    }
+
     static void texts(View v, List<TextView> out) {
         if (v instanceof TextView) out.add((TextView) v);
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) texts(((ViewGroup) v).getChildAt(i), out);
@@ -446,7 +468,8 @@ public class TimeTravel {
         check("the Moon up tonight, a bright light to line up on", moon != null && moon.altDeg > 15, moon == null ? "none" : String.format(Locale.US, "%.0f° up", moon.altDeg));
         if (moon == null) return;
         // held up a little right of and under the Moon, the compass off
-        sensors(Window.hold(moon.azDeg + 7, moon.altDeg - 6, 0), COMPASS_ERR, 30);
+        // (the window follows the compass slowly, 5% a reading, so 150 readings bring all 6° of it)
+        sensors(Window.hold(moon.azDeg + 7, moon.altDeg - 6, 0), COMPASS_ERR, 150);
         hand.idle(1200);
         double before = labelError();
         check("by the compass, the labels 6° off", Math.abs(before - COMPASS_ERR) < 0.6, String.format(Locale.US, "%.2f°", before));
@@ -468,15 +491,17 @@ public class TimeTravel {
         boolean on = tv.project(enuNow(moon), p);
         if (on) tapCatcher(p[0], p[1]);
         hand.idle(200);
+        // the ring shows for 5 seconds after the tap: looked at straight away
+        hand.screen("4_lined_up_on_the_moon");
+        double dx = a.lineUp.ringX - p[0], dy = a.lineUp.ringY - p[1];
+        check("the ring on the Moon (where it truly is on the screen)", Math.hypot(dx, dy) < 4, String.format(Locale.US, "%.1f px off (%s, %d ms left, at %.0f, %.0f)",
+                Math.hypot(dx, dy), a.lineUp.lastAxis == null ? "never drawn" : "drawn", a.lineUp.ringUntil - SystemClock.uptimeMillis(), p[0], p[1]));
         sensors(held, COMPASS_ERR, 10);
         double after = labelError();
         String toast = String.valueOf(ShadowToast.getTextOfLatestToast()), pill = Meteors.text(a.pill);
         check("the tap on the Moon: \"Lined up on the Moon\"", on && toast.equals("Lined up on the Moon") && a.lineUp.held(), toast);
         check("the top: \"◎ Lined up on the Moon · the compass was 6° off\"", pill.startsWith("◎ Lined up on the Moon · the compass was 6° off"), pill);
         check("every label within 0.3° of the truth now", after < 0.3, String.format(Locale.US, "%.3f° (was %.2f°)", after, before));
-        hand.screen("4_lined_up_on_the_moon");
-        double dx = a.lineUp.ringX - p[0], dy = a.lineUp.ringY - p[1];
-        check("the ring on the Moon (where it truly is on the screen)", Math.hypot(dx, dy) < 4, String.format(Locale.US, "%.1f px off", Math.hypot(dx, dy)));
         // still held when the compass wanders (the gyro carries it)
         sensors(held, COMPASS_ERR + 3, 30);
         double wander = labelError();
@@ -515,6 +540,8 @@ public class TimeTravel {
         // the evening comes while the window is open: red by itself within 15 seconds of the Sun 6° down
         clock(1, 20, 21, 0);
         hand.idle(16_000);
+        a.placeSky(); // the sky drawn for 9 PM too (the window does it every 20 seconds)
+        placed();
         b = brightness();
         check("9 PM: red, and at a tenth of the brightness", a.red && a.root.getLayerType() == View.LAYER_TYPE_HARDWARE && b == 0.10f, (a.red ? "red" : "white") + ", " + b);
         hand.screen("6_nine_pm_red");
