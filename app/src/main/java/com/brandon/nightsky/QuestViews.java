@@ -71,8 +71,14 @@ final class QuestViews {
         }
         if (fresh) {
             int done = 0;
-            for (SkyHunt.Mission m : qs) if (m.done) done++;
+            boolean missed = false;
+            for (SkyHunt.Mission m : qs) {
+                if (m.done) done++;
+                else if (m.until > 0 && now >= m.until) missed = true;
+            }
+            // (once one's past its bedtime, "all of them" can't be had today: just how many)
             c.addView(FamilyViews.text(a, done == qs.size() ? "All of today's done: +" + Quests.ALL_DAY_POINTS + " ✓"
+                    : missed ? String.format(Locale.US, "%d of %d done", done, qs.size())
                     : String.format(Locale.US, "%d of %d done · all of them: +%d more", done, qs.size(), Quests.ALL_DAY_POINTS), 13,
                     done == qs.size() ? GREEN : GOLD, false), FamilyViews.gap(a, 8));
         }
@@ -160,7 +166,7 @@ final class QuestViews {
         boolean over = !m.done && m.until > 0 && now >= m.until, early = !m.done && m.from > 0 && now < m.from;
         String sub;
         if (m.done) sub = "+" + m.points + " ✓";
-        else if (over) sub = m.slot == Quests.EVENING ? "Bedtime's past: a new one tomorrow" : "Over: new ones come at 5 AM";
+        else if (over) sub = m.slot == Quests.WEEK ? "Over: new ones come on Monday" : "Bedtime's past: a new one tomorrow";
         else if (m.need > 1) sub = String.format(Locale.US, "%d of %d · +%d", Math.min(Quests.have(h, m), m.need), m.need, m.points);
         else sub = "+" + m.points + (early ? " · from " + Quests.clock(m.from, tz) : "");
         r.addView(FamilyViews.text(a, m.words + "\n" + sub, 14, m.done || over ? GREY : WHITE, false),
