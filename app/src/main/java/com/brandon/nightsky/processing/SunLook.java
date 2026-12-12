@@ -137,6 +137,24 @@ public final class SunLook {
     }
 
     /**
+     * The count, top left under the title, on a picture {@code w} px wide: the headline in gold, then its lines. 3.12:
+     * each made smaller, never larger, to fit (sim/CaptionTest tries the longest).
+     */
+    public static void count(Painter pt, int w, float size, String headline, List<String> lines) {
+        float x = size * 0.8f, y = size * 4.0f;
+        if (headline != null && !headline.isEmpty()) {
+            Captions.line(pt, headline, x, y, size * 1.25f, true, GOLD, w - 2 * x);
+            y += size * 1.1f;
+        }
+        if (lines != null) {
+            for (String s : lines) {
+                Captions.line(pt, s, x, y, size * 0.7f, false, WHITE, w - 2 * x);
+                y += size * 0.9f;
+            }
+        }
+    }
+
+    /**
      * The labels on the photo: the Sun's grid (every 15°, the equator brighter; {@code v} the Sun at the photo's moment,
      * {@code upPa} the photo's up as the spots put it right), each group's brackets and words, the Earth to scale, the
      * count in the top corner ({@code headline} and {@code lines} under it), which way the Sun turns, north and east.
@@ -185,18 +203,7 @@ public final class SunLook {
                 pt.text(EARTH_WORD, ex + er + ss * 0.3f, sy, ss * 0.85f, false, EARTH_BLUE);
             }
         }
-        // the count, top left, under the title
-        float x = size * 0.8f, y = size * 4.0f;
-        if (headline != null && !headline.isEmpty()) {
-            Captions.line(pt, headline, x, y, size * 1.25f, true, GOLD, p.w - 2 * x); // 3.12 captions fit
-            y += size * 1.1f;
-        }
-        if (lines != null) {
-            for (String s : lines) {
-                Captions.line(pt, s, x, y, size * 0.7f, false, WHITE, p.w - 2 * x);
-                y += size * 0.9f;
-            }
-        }
+        count(pt, p.w, size, headline, lines);
         // north and east, bottom left
         if (!Double.isNaN(upPa)) {
             float ox = size * 2.4f, oy = p.h - size * 4.4f, len = size * 1.5f;
