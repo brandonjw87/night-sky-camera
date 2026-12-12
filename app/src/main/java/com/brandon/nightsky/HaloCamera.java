@@ -24,6 +24,8 @@ import android.util.Size;
 import android.util.SizeF;
 import android.view.Surface;
 
+import com.brandon.nightsky.processing.YuvFrame;
+
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
@@ -361,24 +363,8 @@ final class HaloCamera {
         boolean side = sensorOrientation == 90 || sensorOrientation == 270;
         int ow = side ? sh : sw, oh = side ? sw : sh;
         int[] out = new int[ow * oh];
-        for (int j = 0; j < sh; j++) {
-            int sy = wy0 + j * k;
-            for (int i = 0; i < sw; i++) {
-                int sx = wx0 + i * k;
-                int Y = y.get(sy * yRow + sx) & 0xff;
-                int ci = (sy / 2) * uvRow + (sx / 2) * uvPix;
-                int U = (u.get(ci) & 0xff) - 128, V = (v.get(ci) & 0xff) - 128;
-                int r = clamp(Y + (int) (1.402f * V)), g = clamp(Y - (int) (0.344f * U + 0.714f * V)), b = clamp(Y + (int) (1.772f * U));
-                int ox, oy;
-                switch (sensorOrientation) {
-                    case 90: ox = sh - 1 - j; oy = i; break;
-                    case 180: ox = sw - 1 - i; oy = sh - 1 - j; break;
-                    case 270: ox = j; oy = sw - 1 - i; break;
-                    default: ox = i; oy = j; break;
-                }
-                out[oy * ow + ox] = 0xFF000000 | (r << 16) | (g << 8) | b;
-            }
-        }
+        // 3.12: the colours rounded, in processing's YuvFrame (the simulator decodes its frames with it too)
+        YuvFrame.upright(y, yRow, u, v, uvRow, uvPix, wx0, wy0, ww, wh, k, sensorOrientation, out);
         Frame f = new Frame();
         f.argb = out;
         f.w = ow;
@@ -390,10 +376,6 @@ final class HaloCamera {
         f.focusDiopters = focusCalibrated ? lastFocusDiopters : Float.NaN;
         f.focalMm = lastFocalMm;
         listener.onFrame(f);
-    }
-
-    static int clamp(int v) {
-        return v < 0 ? 0 : v > 255 ? 255 : v;
     }
 
     void close() {

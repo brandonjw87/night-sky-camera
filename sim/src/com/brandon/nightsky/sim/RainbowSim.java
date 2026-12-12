@@ -3,7 +3,9 @@ package com.brandon.nightsky.sim;
 import com.brandon.nightsky.processing.HaloOptics;
 import com.brandon.nightsky.processing.RainbowLook;
 import com.brandon.nightsky.processing.RainbowOptics;
+import com.brandon.nightsky.processing.YuvFrame;
 
+import java.nio.ByteBuffer;
 import java.util.Random;
 
 /**
@@ -398,6 +400,45 @@ public final class RainbowSim {
             if (sc.second) shot.peak2 = RainbowLook.peakOf(rb, lb, shot.R2 - 1, shot.R2 + 3, 1);
         }
         return shot;
+    }
+
+    /**
+     * The picture as the phone's camera hands it to the app (3.12): a YUV 4:2:0 frame from a sensor turned a quarter
+     * (the brightness of every pixel, the colours averaged over each 2 x 2, full-range BT.601, rounded to whole levels,
+     * as the Rainbow robot's frames are made), turned back upright by the app's own {@link YuvFrame}.
+     */
+    public static int[] throughCamera(int[] argb, int w, int h) {
+        int W = h, H = w;
+        byte[] y = new byte[W * H], u = new byte[W * H / 4], v = new byte[W * H / 4];
+        for (int j = 0; j < H; j += 2) {
+            for (int i = 0; i < W; i += 2) {
+                int rs = 0, gs = 0, bs = 0;
+                for (int dj = 0; dj < 2; dj++) {
+                    for (int di = 0; di < 2; di++) {
+                        int ii = i + di, jj = j + dj;
+                        // the sensor's (ii, jj) is the upright picture's (H - 1 - jj, ii)
+                        int c = argb[ii * w + (H - 1 - jj)];
+                        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                        y[jj * W + ii] = (byte) level(0.299 * r + 0.587 * g + 0.114 * b);
+                        rs += r;
+                        gs += g;
+                        bs += b;
+                    }
+                }
+                double r = rs / 4.0, g = gs / 4.0, b = bs / 4.0, l = 0.299 * r + 0.587 * g + 0.114 * b;
+                int ci = (j / 2) * (W / 2) + i / 2;
+                u[ci] = (byte) level(128 + (b - l) / 1.772);
+                v[ci] = (byte) level(128 + (r - l) / 1.402);
+            }
+        }
+        int[] out = new int[w * h];
+        YuvFrame.upright(ByteBuffer.wrap(y), W, ByteBuffer.wrap(u), ByteBuffer.wrap(v), W / 2, 1, 0, 0, W, H, 1, 90, out);
+        return out;
+    }
+
+    static int level(double v) {
+        long q = Math.round(v);
+        return (int) Math.max(0, Math.min(255, q));
     }
 
     /** 0 below 0, 1 above {@code soft}, a straight ramp between. */
