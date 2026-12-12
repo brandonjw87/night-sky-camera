@@ -451,18 +451,19 @@ public final class Events {
         return name.startsWith("the ") && name.endsWith("s") ? "are" : "is";
     }
 
-    /** "the full Moon", "a 31%-lit crescent Moon". */
+    /** "the full Moon", "the half Moon", "a 31%-lit crescent Moon". */
     static String moonWords(double lit) {
         if (lit >= 0.97) return "the full Moon";
         if (lit >= 0.85) return "the nearly full Moon";
         if (lit <= 0.03) return "the new Moon";
+        if (Math.abs(lit - 0.5) <= 0.06) return "the half Moon";
         return String.format(Locale.US, "a %d%%-lit %s Moon", Math.round(lit * 100), lit < 0.5 ? "crescent" : "gibbous");
     }
 
-    /** "about 3 Moons wide": the Moon is half a degree across. */
+    /** "a gap of about 3 Moons": the Moon is half a degree across. */
     static String moonWidths(double deg) {
         long n = Math.round(deg / 0.52);
-        return n <= 1 ? "about a Moon's width" : "about " + n + " Moons wide";
+        return n <= 1 ? "a gap of about one Moon" : "a gap of about " + n + " Moons";
     }
 
     static String degrees(double d) {
