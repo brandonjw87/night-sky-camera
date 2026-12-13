@@ -62,6 +62,10 @@
 #   robo/run.sh TimeTravel           the Sky Window's 3.12 upgrades: Day ▶ held to 20 February (the Moon's card: the Earth's outer
 #                                    shadow, Mars 6° away), Coming up with Remind me and Show me, Line up on the Moon with the
 #                                    compass 6° off, Red after dark at 1 PM and 9 PM, White for a minute, White tonight
+#   robo/run.sh WatchCount           the meteor count on the Pixel Watch and the first night right (3.12): the camera check run by
+#                                    itself on the charger, screen-down at night (a camera that cuts to 4 s), the Tonight card's
+#                                    "Ready" line and the meteor plan's; 14 meteors counted on the paired watch (taps, a held
+#                                    fireball, the crown, a swipe) during a rehearsal left undisturbed; the shower picture's card
 #   robo/run.sh DeepSky              the deep sky at its real size and the winter Milky Way (3.12): Taurus at 9 PM on 15 January
 #                                    2027 (the Pleiades' ring f tan(MajAx/2), no band with the Moon up, their card's Where in our
 #                                    galaxy? and Back, Andromeda and the Orion Nebula at 3x, red), then 1:30 AM: the band by the

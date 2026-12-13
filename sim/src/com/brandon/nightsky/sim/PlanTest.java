@@ -1,6 +1,11 @@
 package com.brandon.nightsky.sim;
 
+import com.brandon.nightsky.processing.CameraModel;
+import com.brandon.nightsky.processing.FirstNight;
 import com.brandon.nightsky.processing.MeteorShowers;
+import com.brandon.nightsky.processing.NightGuide;
+import com.brandon.nightsky.processing.Preflight;
+import com.brandon.nightsky.processing.SensorSpec;
 import com.brandon.nightsky.processing.NightPlan;
 import com.brandon.nightsky.processing.ReportCard;
 import com.brandon.nightsky.processing.Tonight;
@@ -42,10 +47,120 @@ public final class PlanTest {
         preview();
         repeat();
         json();
+        readiness();
         // report.json files from ReportTest runs, if given: each must read back as it was written
         for (String a : args) reports(new File(a));
         System.out.println(failures == 0 ? "ALL PASS" : failures + " FAILED");
         if (failures > 0) System.exit(1);
+    }
+
+    /**
+     * 3.12 First night: the meteor night's one line on being ready. Its longest session's storage is worked out as the
+     * session itself does (two bytes a pixel for each 16 s unit, two more, 400 MB), and its verdict against free space
+     * is the check before each session's ({@link Preflight#run}) at every amount of space, the edges too.
+     */
+    static void readiness() {
+        System.out.println("readiness (3.12 First night)");
+        long now = at(2026, 12, 13, 17, 0);
+        Tonight g = Tonight.compute(LAT, LON, now, NY, null, Double.NaN);
+        List<NightPlan.Item> items = NightGuide.meteorNight(g, now);
+        int longest = FirstNight.longestSec(items), byHand = 0;
+        for (NightPlan.Item it : items) byHand = Math.max(byHand, it.durationSec);
+        check(items.size() >= 3 && longest == byHand && longest <= NightPlan.MAX_SESSION_SEC,
+                "the Geminids' night: " + items.size() + " sessions, the longest " + longest / 60 + " min");
+        // the main camera's RAW, 4080 x 3072, in 16 s units
+        int w = 4080, h = 3072;
+        long unit = 16_000_000_000L;
+        long need = FirstNight.needBytes(w, h, longest, unit);
+        long units = Math.round(longest / 16.0);
+        check(need == 2L * w * h * (units + 2) + 400L * 1024 * 1024, String.format(Locale.US,
+                "the longest session needs %.2f GB: %d units of 16 s, two bytes a pixel each, two more, and 400 MB", need / 1e9, units));
+        // the check before a session, on a tiny blank frame (only its storage line matters here)
+        SensorSpec spec = new SensorSpec();
+        spec.width = 256;
+        spec.height = 192;
+        spec.model = CameraModel.nominal(256, 192, 200);
+        short[] raw = new short[256 * 192];
+        java.util.Arrays.fill(raw, (short) 64);
+        double[] shares = {0, 0.5, 0.999, 1.0, 1.001, 1.5, 1.999, 2.0, 2.001, 3, 10};
+        boolean same = true;
+        StringBuilder seen = new StringBuilder();
+        for (double k : shares) {
+            long free = Math.round(need * k);
+            Preflight.Input in = new Preflight.Input();
+            in.raw = raw;
+            in.spec = spec;
+            in.exposureS = 1;
+            in.iso = 800;
+            in.planExposureS = 16;
+            in.planIso = 800;
+            in.sessionSeconds = longest;
+            in.freeBytes = free;
+            in.needBytes = need;
+            Preflight.Level pf = null;
+            for (Preflight.Item it : Preflight.run(in).items) if (it.key.equals("storage")) pf = it.level;
+            FirstNight.Readiness r = FirstNight.readiness(items, "", w, h, unit, free, 80, false);
+            same &= pf != null && pf == r.storage && r.needBytes == need;
+            seen.append(k).append("x:").append(r.storage).append(pf == r.storage ? "" : "/" + pf).append(' ');
+        }
+        check(same, "the plan's verdict for its longest session is the check's at every free space: " + seen.toString().trim());
+        long measured = at(2026, 12, 12, 22, 40);
+        String ready = FirstNight.readyLine(16_000_000_000L, 0, measured, now, NY);
+        FirstNight.Readiness r = FirstNight.readiness(items, ready, w, h, unit, 40_000_000_000L, 90, false);
+        System.out.println("  " + r.line);
+        check(ready.equals("Ready: frames up to 16 s measured last night") && r.line.startsWith(ready + ".")
+                && r.line.contains("Space: 40.0 GB free, the longest session needs") && r.plugIn && r.storage == Preflight.Level.OK
+                && Math.abs(r.usePct - (20 * 1.5 * FirstNight.totalSec(items) / 3600.0 + 3 * items.size())) < 1e-9,
+                "the line: frames measured last night, room, and a cold night's battery (plug in)");
+        String cut = FirstNight.readyLine(16_000_000_000L, 4_000_000_000L, now - 3600_000L, now, NY);
+        FirstNight.Readiness rc = FirstNight.readiness(items, cut, w, h, unit, 40_000_000_000L, 90, true);
+        check(cut.equals("Ready: frames up to 4 s (the camera's limit) measured tonight") && !rc.plugIn && rc.line.contains("on the charger"),
+                cut + " / charging");
+        check(FirstNight.readyLine(0, 0, 0, now, NY).isEmpty() && FirstNight.readiness(items, "", w, h, unit, -1, -1, false).line.startsWith("Frames: not measured yet"),
+                "before the camera's measured: no Ready line, and the plan says how to measure it");
+        // when it runs by itself: the charger, screen-down, still 20 s, after dark, nothing else going
+        FirstNight.Input in = new FirstNight.Input();
+        in.charging = true;
+        in.gravityZ = -9.8;
+        in.stillMs = 25_000;
+        in.sunAltDeg = -14;
+        in.nowMs = now;
+        boolean runs = FirstNight.decide(in).verdict == FirstNight.Verdict.RUN;
+        in.stillMs = 5_000;
+        FirstNight.Decision soon = FirstNight.decide(in);
+        in.stillMs = 25_000;
+        in.gravityZ = 9.8;
+        boolean up = FirstNight.decide(in).verdict == FirstNight.Verdict.WAIT;
+        in.gravityZ = -9.8;
+        in.sunAltDeg = -3;
+        boolean dusk = FirstNight.decide(in).verdict == FirstNight.Verdict.WAIT;
+        in.sunAltDeg = -14;
+        in.charging = false;
+        boolean battery = FirstNight.decide(in).verdict == FirstNight.Verdict.WAIT;
+        in.charging = true;
+        in.lastTryMs = now - 10 * 60_000L;
+        boolean retry = FirstNight.decide(in).verdict == FirstNight.Verdict.WAIT;
+        in.lastTryMs = now - 31 * 60_000L;
+        boolean later = FirstNight.decide(in).verdict == FirstNight.Verdict.RUN;
+        in.measured = true;
+        boolean never = FirstNight.decide(in).verdict == FirstNight.Verdict.NEVER;
+        check(runs && soon.verdict == FirstNight.Verdict.WAIT && soon.soon && up && dusk && battery && retry && later && never,
+                "it runs by itself only on the charger, screen-down, still, after dark (and once)");
+        // after dark from the place in degrees, as the phone keeps it: Saturday 12 December in Philadelphia, the Sun
+        // worked out here (its height at noon is 90 - latitude + its declination, -23.1 degrees that day)
+        double noon = FirstNight.sunAltDeg(at(2026, 12, 12, 12, 0), LAT, LON), dark = FirstNight.sunAltDeg(at(2026, 12, 12, 21, 0), LAT, LON),
+                dusk2 = FirstNight.sunAltDeg(at(2026, 12, 12, 17, 0), LAT, LON);
+        in.measured = false;
+        in.lastTryMs = 0;
+        in.stillMs = 25_000;
+        in.sunAltDeg = noon;
+        boolean noonWaits = "not night yet".equals(FirstNight.decide(in).why);
+        in.sunAltDeg = dusk2;
+        boolean duskWaits = "not night yet".equals(FirstNight.decide(in).why);
+        in.sunAltDeg = dark;
+        boolean darkRuns = FirstNight.decide(in).verdict == FirstNight.Verdict.RUN;
+        check(Math.abs(noon - (90 - LAT - 23.1)) < 1.0 && dark < -30 && dusk2 > FirstNight.SUN_DEG && noonWaits && duskWaits && darkRuns,
+                String.format(Locale.US, "the Sun from the place in degrees: %.1f at noon, %.1f at 5 PM (waits), %.1f at 9 PM (runs)", noon, dusk2, dark));
     }
 
     static long at(int y, int mo, int d, int h, int mi) {

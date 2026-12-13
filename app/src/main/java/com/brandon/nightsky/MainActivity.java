@@ -172,6 +172,8 @@ public final class MainActivity extends Activity {
     private FocusCalibrator calibrator;
     /** The camera check while it runs on its page (null otherwise). */
     private CameraCheck cameraCheck;
+    /** 3.12 First night: the camera check that runs by itself (on the charger, screen-down, in the dark, on the home page). */
+    private FirstNightCheck firstNight;
     private static String focusCamera;
     /** The home screen's scroll view, and its presets card (filled again when a setting changes). */
     private ScrollView homeScroll;
@@ -364,6 +366,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        firstNight().resume(); // 3.12 First night
         // the next space station alert, from the orbits as they are now (3.6)
         PassAlerts.planSoon(this);
         main.post(poll);
@@ -406,6 +409,7 @@ public final class MainActivity extends Activity {
         stopSong();
         stopCalibrator();
         stopCameraCheck();
+        firstNight().pause(); // 3.12 First night
         // the screen was turned on for the tile once; not again
         setTurnScreenOn(false);
         // settings or the plan may have changed: the widget and the shortcuts follow
@@ -884,7 +888,8 @@ public final class MainActivity extends Activity {
             card.addView(text("Before your first night: check the camera", 16, RED, true));
             card.addView(text("Up to three minutes, indoors, with the camera against a table. It finds whether this phone's camera "
                     + "gives the night's long exposures in full and keeps going frame after frame, and sessions plan with what it "
-                    + "finds.", 13, RED_DIM, false), gap(4));
+                    + "finds. Or leave Night Sky open this evening and lay the phone screen-down on its charger in a dark room: it "
+                    + "checks by itself.", 13, RED_DIM, false), gap(4)); // 3.12 First night: the last sentence
             LinearLayout row = row();
             Button go = button("Check the camera", true);
             go.setTextSize(15);
@@ -2166,6 +2171,9 @@ public final class MainActivity extends Activity {
             shownForecastMs = t.hasForecast ? now - t.forecastAgeMs : 0;
             c.addView(text(t.headline, 17, RED, true));
             for (String l : skyLines(t, 0, 3)) c.addView(text(l, 14, RED_DIM, false), gap(3));
+            // 3.12 First night: the camera measured (by itself, or the check), for three nights after
+            String ready = FirstNightCheck.readyLine(this, prefs, now);
+            if (!ready.isEmpty()) c.addView(text(ready, 14, RED_DIM, false), gap(3));
             // the next big meteor shower (3.6), shown below with its plan: tonight's line for it isn't repeated here
             final NightGuide.ShowerAhead ahead = NightGuide.nextShower(now, place.latDeg, place.lonDeg, TimeZone.getDefault(), 21, siteSky(place));
             int others = 0;
@@ -2568,6 +2576,10 @@ public final class MainActivity extends Activity {
         if (t != null && !armed) {
             for (String l : skyLines(t, 1, 2)) col.addView(text(l, 13, RED_DIM, false), gap(2));
             for (Tonight.ShowerNight sn : t.showers) col.addView(text(sn.line, 13, RED_DIM, false), gap(2));
+        }
+        // 3.12 First night: a meteor night's one line on being ready (frames, room for its longest session, the battery)
+        if (!armed && FirstNightCheck.meteors(p)) {
+            col.addView(text(FirstNightCheck.readiness(this, prefs, p.items, place, now).line, 13, RED, false), gap(10));
         }
 
         if (armed) {
@@ -6020,6 +6032,31 @@ public final class MainActivity extends Activity {
             return "Not checked yet: about three minutes indoors finds what this phone's camera really does with long exposures.";
         }
         return "Last checked " + CameraFacts.ago(System.currentTimeMillis() - f.timeMs) + ": " + f.headline() + ".";
+    }
+
+    /** 3.12 First night: the camera check that runs by itself, only on the home page with nothing else going. */
+    FirstNightCheck firstNight() {
+        if (firstNight == null) {
+            firstNight = new FirstNightCheck(this, prefs, main, new FirstNightCheck.Host() {
+                @Override
+                public boolean busy() {
+                    PlanRunner runner = service != null ? service.plans() : null;
+                    return page != PAGE_HOME || cameraCheck != null || shownPhase != null && shownPhase != SessionController.Phase.IDLE
+                            || runner != null && runner.armed();
+                }
+
+                @Override
+                public void measured(CameraFacts f) {
+                    if (page == PAGE_HOME) rebuildHome();
+                }
+
+                @Override
+                public void keepAwake(boolean on) {
+                    getWindow().getDecorView().setKeepScreenOn(on);
+                }
+            });
+        }
+        return firstNight;
     }
 
     private void stopCameraCheck() {

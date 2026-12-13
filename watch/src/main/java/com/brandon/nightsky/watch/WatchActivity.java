@@ -53,6 +53,9 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
     private long startedAt;
     /** The Moon screen (3.0): on, and whether Back put it away while the phone's Moonshot stays open. */
     private boolean moonOn, moonAuto, moonDismissed;
+    /** 3.12 Watch count: counting meteors, and whether it opened by itself for this session (it doesn't again). */
+    private MeteorCount count;
+    private boolean countAutoDone;
     private static final long SKY_HINT_MS = 12_000L;
 
     @Override
@@ -62,6 +65,7 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
         dial = new DialView(this);
         dial.setActions(this);
         setContentView(dial);
+        count = new MeteorCount(this);
         sky = new SkyScreen(this, client, new Runnable() {
             @Override
             public void run() {
@@ -109,6 +113,8 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
         visible = false;
         h.removeCallbacks(clock);
         sky.stop();
+        // 3.12 Watch count: off the screen, the looking stops (the tally goes now)
+        if (count.on) count.close(System.currentTimeMillis(), client);
         client.unlisten(this);
         if (!pick.isEmpty()) {
             // the crown's choice goes now rather than never
@@ -137,6 +143,7 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
             if (sky.idle(now)) sky.close();
             JsonTree.Obj s = client.status();
             MoonFace.tick(WatchActivity.this, s != null ? s.obj("moon") : null, now);
+            count.tick(client, now);
             refresh();
             // a countdown's last seconds: the screen's clock to the quarter second
             long at = MoonFace.target(s != null ? s.obj("moon") : null, now);
@@ -174,7 +181,8 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
         // the screen stays on through the countdown, so the button to press is still there, and while the arm points
         JsonTree.Obj s = client.status();
         boolean keepOn = sky.on || s != null && "countdown".equals(s.str("state", "")) && client.fresh()
-                || moonOn && MoonFace.target(s != null ? s.obj("moon") : null, System.currentTimeMillis()) > 0;
+                || moonOn && MoonFace.target(s != null ? s.obj("moon") : null, System.currentTimeMillis()) > 0
+                || count.on;
         if (keepOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -187,6 +195,8 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
             pairing(f, now);
         } else if (now < client.checkUntil && !client.check.isEmpty()) {
             check(f);
+        } else if (countShown(now)) {
+            count.face(f, client, now);
         } else if (sky.on) {
             sky.face(f, now);
             skyNews(f, now);
@@ -238,6 +248,24 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
             moonAuto = true;
         }
         return moonOn && s != null;
+    }
+
+    /**
+     * 3.12 Watch count: whether the count shows: opened, or by itself once while the phone takes a Meteors session on a
+     * shower's dark night (Back puts it away for that session).
+     */
+    private boolean countShown(long now) {
+        JsonTree.Obj s = client.status();
+        String state = s != null && !client.via().isEmpty() ? s.str("state", "") : "";
+        JsonTree.Obj c = s != null && !client.via().isEmpty() ? s.obj("count") : null;
+        if (!active(state)) {
+            countAutoDone = false;
+        } else if (!count.on && !countAutoDone && c != null && c.bool("auto", false) && "capturing".equals(state)
+                && !more && !moonOn && !sky.on) {
+            countAutoDone = true;
+            count.open(now);
+        }
+        return count.on;
     }
 
     /** The Moon screen's button. */
@@ -317,6 +345,8 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
         f.line2 = "Internet: " + (client.relayUp() ? "connected" : "not connected");
         f.big = "";
         f.buttons.add(new DialView.Button("back", "Back", true));
+        // 3.12 Watch count
+        f.buttons.add(new DialView.Button("count", "Meteors", false));
         boolean sure = "unpair".equals(confirm);
         f.buttons.add(new DialView.Button("unpair", sure ? "Sure?" : "Unpair", sure));
         f.toast = "Check digits " + client.checkDigits() + ", as on the phone";
@@ -381,6 +411,11 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
         boolean muted = s.bool("muted", false);
         f.buttons.add(new DialView.Button(muted ? "unmute" : "mute", muted ? "Sound" : "Mute", false));
         if (now - startedAt < SKY_HINT_MS) f.toast = "Tap the middle for the Sky Pointer";
+        // 3.12 Watch count: on a shower's dark night, a hold in the middle counts meteors
+        if (s.obj("count") != null) {
+            f.holds = true;
+            if (now - startedAt < SKY_HINT_MS) f.toast = "Tap the middle: Sky Pointer. Hold it: count meteors";
+        }
     }
 
     /** Ready, done or failed: Start (or Again), with the crown to pick the setup. */
@@ -466,6 +501,11 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
     public void action(String id) {
         long now = System.currentTimeMillis();
         JsonTree.Obj s = client.status();
+        // 3.12 Watch count: while counting, every tap is a meteor (it buzzes its own way)
+        if (count.on && count.action(id, now, client)) {
+            refresh();
+            return;
+        }
         if (sky.on && sky.action(id)) {
             if (!"tap".equals(id)) Buzz.tick(this);
             refresh();
@@ -480,6 +520,13 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
                 break;
             case "more":
                 more = true;
+                break;
+            case "count":
+            case "hold":
+                // 3.12 Watch count: the Meteors button, or a hold in the middle while the phone shoots
+                more = false;
+                moonOn = false;
+                count.open(now);
                 break;
             case "sky":
                 more = false;
@@ -552,6 +599,12 @@ public final class WatchActivity extends Activity implements WatchClient.Listene
 
     @Override
     public void rotate(int steps) {
+        // 3.12 Watch count: the crown says whether the last meteor came from the radiant
+        if (count.on) {
+            count.rotate(steps, System.currentTimeMillis());
+            refresh();
+            return;
+        }
         if (sky.on) {
             sky.rotate(steps);
             if (!sky.finding().isEmpty()) Buzz.tick(this);

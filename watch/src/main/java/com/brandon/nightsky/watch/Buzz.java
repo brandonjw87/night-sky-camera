@@ -59,6 +59,18 @@ final class Buzz {
         else buzz(c, "transit-now", new long[]{0, 600});
     }
 
+    /**
+     * 3.12 Watch count, felt without looking up: a meteor (a tap), a fireball (long), "from the radiant" (one) or "a lone
+     * one" (two), and a tap it couldn't take (three quick ones).
+     */
+    static void count(Context c, String what) {
+        if ("fireball".equals(what)) buzz(c, "count-fireball", new long[]{0, 300});
+        else if ("radiant".equals(what)) buzz(c, "count-radiant", new long[]{0, 60});
+        else if ("lone".equals(what)) buzz(c, "count-lone", new long[]{0, 50, 90, 50});
+        else if ("no".equals(what)) buzz(c, "count-no", new long[]{0, 30, 60, 30, 60, 30});
+        else buzz(c, "count-meteor", new long[]{0, 30});
+    }
+
     private static void buzz(Context c, String what, long[] pattern) {
         count++;
         last = what;
