@@ -11,6 +11,7 @@ import com.brandon.nightsky.processing.Refraction;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.Sunbeams;
+import com.brandon.nightsky.processing.TradingCards;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -307,8 +308,13 @@ public final class SunbeamTest {
         Sunbeams.Verdict miss = Sunbeams.judge(exact(HaloOptics.enu(-6.2, 250), 4), S, false);
         check("not found, or refused: no cards", Sunbeams.cards(miss, now, now).isEmpty()
                 && Sunbeams.cards(Sunbeams.judge(randomCircles(5, new Random(3)), S, false), now, now).isEmpty(), "");
-        check("the card's note: \"Sun found 0.4° off\" (with a lock), \"Sun found 0.3° off in height\" (without)", "Sun found 0.4° off".equals(Sunbeams.note(lock))
-                && "Sun found 0.3° off in height".equals(Sunbeams.note(set)), Sunbeams.note(lock) + " / " + Sunbeams.note(set));
+        String nLock = Sunbeams.note(lock), nSet = Sunbeams.note(set), nUp = Sunbeams.note(up), nAnti = Sunbeams.note(anti);
+        check("the card's back: \"Sun 3.1° down, found 0.4° off\" (with a lock), \"... 0.3° off in height\" (without), \"Sun found\" with it up, "
+                + "\"Opposite point found\", none unless found; never over 60 letters", "Sun 3.1° down, found 0.4° off".equals(nLock)
+                && "Sun 3.1° down, found 0.3° off in height".equals(nSet) && nUp.startsWith("Sun found ") && nUp.endsWith("° off in height")
+                && nAnti.startsWith("Opposite point found ") && Sunbeams.note(miss).isEmpty() && TradingCards.clean(nSet).equals(nSet)
+                && Math.max(Math.max(nLock.length(), nSet.length()), Math.max(nUp.length(), nAnti.length())) <= TradingCards.NOTE_MAX,
+                nLock + " / " + nSet + " / " + nUp + " / " + nAnti);
 
         // the deck
         BrightStars stars = SimRunner.loadCatalog();

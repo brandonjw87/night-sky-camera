@@ -70,6 +70,10 @@
 #                                    2027 (the Pleiades' ring f tan(MajAx/2), no band with the Moon up, their card's Where in our
 #                                    galaxy? and Back, Andromeda and the Orion Nebula at 3x, red), then 1:30 AM: the band by the
 #                                    anticentre, "The Milky Way" in the caption, the edge's card and map, red
+#   robo/run.sh Cards                trading cards and the Family Album (3.12): Dad and Sam's week of 11 January 2027, Sam's card
+#                                    opened (his name in his colour) and turned over (his measurement, a bronze ribbon), Share
+#                                    (asked first, saved with no Exif, the share sheet's JPEG; names hidden), Show my cards (the
+#                                    rarest first, Dad's foil), Make the album page, Our winter on 21 March
 #   robo/run.sh Sunbeams             the Sunbeam Finder and Good right now (3.12): the Sun 3° down, rays swiped through it (found on
 #                                    the height, then with a Sun lock to under 1°), refusals, the point opposite, Snap, the
 #                                    Finder's own Sun lock; the Day tab's chips through thirteen skies, dawn to dusk, each opening

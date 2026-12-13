@@ -48,6 +48,7 @@ import com.brandon.nightsky.processing.Refraction;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
 import com.brandon.nightsky.processing.Tonight;
+import com.brandon.nightsky.processing.TradingCards;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -817,7 +818,7 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
         String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(r.ms));
         saveJpeg(bm, "Rainbow_" + stamp, what, r.ms, share);
         addDiary(r.ms, what);
-        catches(new ArrayList<String>(r.cards), square(bm));
+        catches(new ArrayList<String>(r.cards), square(bm), TradingCards.rainbowNote(index(r), r.fog, r.peak)); // 3.12 trading cards: on its back
     }
 
     /** Water's index as measured: "1.333 ± 0.003" (to four places from a double bow's gap). */
@@ -960,7 +961,7 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
     }
 
     /** The Sky Hunt cards earned (off the main thread), with {@code snap} (theirs to recycle), a chime and a line for the new ones. */
-    private void catches(final List<String> ids, final Bitmap snap) {
+    private void catches(final List<String> ids, final Bitmap snap, final String note) {
         if (ids.isEmpty()) {
             if (snap != null) snap.recycle();
             return;
@@ -972,7 +973,7 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
                 final List<String> lines = new ArrayList<String>();
                 SkyHunt.Outcome best = null;
                 for (String id : ids) {
-                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap);
+                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap, note);
                     BothSaw.afterCatch(RainbowActivity.this, o, snap); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                     if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) continue;
                     lines.addAll(o.lines());

@@ -114,6 +114,18 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
+        <!-- 3.12 trading cards: Show my cards, and the Family Album -->
+        <activity
+            android:name=".CardsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+        <activity
+            android:name=".AlbumActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- the Day tab (3.7): today's Sun, the Sunshot, the Halo & Rainbow Hunter, Venus by day -->
         <activity
             android:name=".DayActivity"

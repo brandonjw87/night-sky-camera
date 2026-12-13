@@ -362,10 +362,14 @@ public final class Sunbeams {
         return v != null && v.anti ? "ray:crep" : "ray:anti";
     }
 
-    /** A note for the album's card: "Sun found 0.4° off" (or, judged on the height alone, "0.4° off in height"). */
+    /**
+     * The measurement for a caught card's back (at most 60 letters): "Sun found 0.4° off", with a set Sun how far down it
+     * was ("Sun 3.1° down, found 0.4° off"), judged on the height alone "... off in height", or "Opposite point found
+     * 0.4° off"; "" unless found.
+     */
     public static String note(Verdict v) {
-        if (v == null || !v.ok()) return "";
-        String what = v.anti ? "Opposite point" : "Sun";
+        if (v == null || !v.ok() || !v.found) return "";
+        String what = v.anti ? "Opposite point" : v.sunAltDeg < SET_DEG ? String.format(Locale.US, "Sun %.1f° down,", -v.sunAltDeg) : "Sun";
         return v.locked ? String.format(Locale.US, "%s found %.1f° off", what, v.offDeg)
                 : String.format(Locale.US, "%s found %.1f° off in height", what, Math.abs(v.heightOffDeg));
     }

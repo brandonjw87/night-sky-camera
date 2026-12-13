@@ -523,6 +523,7 @@ public final class SunbeamActivity extends Activity implements HaloCamera.Listen
     private void catches(final Sunbeams.Verdict v) {
         final Context app = getApplicationContext();
         final Bitmap snap = picture(Hunt.SNAP, Hunt.SNAP * 4 / 3, false);
+        final String note = Sunbeams.note(v);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -535,7 +536,7 @@ public final class SunbeamActivity extends Activity implements HaloCamera.Listen
                     synchronized (caughtNow) {
                         if (!caughtNow.add(id)) continue;
                     }
-                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap); // 3.12 Sunbeams NOTE: the card's note, Sunbeams.note(v) ("Sun found 0.4° off"), goes here once catchDay takes one
+                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap, note); // 3.12 Sunbeams: where the rays met ("Sun found 0.4° off"), for the card's back
                     BothSaw.afterCatch(SunbeamActivity.this, o, snap); // Family Hunt: "Both saw it?" for the other hunters
                     if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) continue;
                     lines.addAll(o.lines());

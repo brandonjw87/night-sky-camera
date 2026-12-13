@@ -352,6 +352,7 @@ public final class SkyHuntActivity extends Activity {
 
         // 3.12 Sky Quests: today's quests, the stamps and the clear-sky streak, this week's (in place of tonight's missions)
         QuestViews.add(this, col);
+        CardViews.add(this, col); // 3.12 trading cards: Show my cards, the Family Album
         col.addView(new View(this), gap(12));
         col.addView(text("How to play: hold the middle of the Sky Window on something in the sky for a second to catch it. New cards earn "
                 + "points, and double when the stars check the catch (after dark, once the labels lock onto the stars); a card caught "
@@ -575,9 +576,9 @@ public final class SkyHuntActivity extends Activity {
         });
         LinearLayout box = card();
         int side = Math.min(getResources().getDisplayMetrics().widthPixels - dp(80), dp(300));
-        ImageView iv = new ImageView(this);
-        iv.setImageBitmap(HuntArt.card(c, true, k.locked, Hunt.snap(this, k, Hunt.SNAP), side, south));
-        box.addView(FoilArt.inCard(this, iv, k), new LinearLayout.LayoutParams(side, side)); // foils (3.11): the sheen moves as the phone tilts
+        // 3.12 trading cards: its trading card, turned over by a tap (a foil's sheen still moves as the phone tilts)
+        View opened = CardViews.opened(this, c, k, side);
+        box.addView(opened, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         box.addView(text(SkyWindowActivity.cap(c.title()), 22, GOLD, true), gap(10));
         if (!c.about.isEmpty() && c.set != SkyHunt.Set.CONSTELLATIONS && c.set != SkyHunt.Set.SOLAR) {
             box.addView(text(SkyWindowActivity.cap(c.about), 15, WHITE, false), gap(4));
@@ -586,6 +587,7 @@ public final class SkyHuntActivity extends Activity {
         box.addView(text(String.format(Locale.US, "Caught %s%s · %d points%s", when, k.times > 1 ? " · seen " + k.times + " times" : "", k.points,
                 k.locked ? "\n★ Checked by the stars: the camera had locked onto them" : ""), 14, GREY, false), gap(8));
         box.addView(text(Foils.cardWords(c, k), 14, Foils.tier(c).colour, false), gap(6)); // foils (3.11): its rarity, its foil
+        box.addView(CardViews.shareButton(this, opened), gap(10)); // 3.12 trading cards: Share this card
         LinearLayout br = new LinearLayout(this);
         br.setOrientation(LinearLayout.HORIZONTAL);
         if (!findName(c).isEmpty()) {

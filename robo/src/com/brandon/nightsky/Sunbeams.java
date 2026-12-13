@@ -263,6 +263,9 @@ public class Sunbeams {
         SkyHunt album = Hunt.load(app);
         check("caught: Crepuscular rays and Rays from a set Sun (not the hidden Sun to 1°: no Sun lock)", album.has("ray:crep") && album.has("ray:set")
                 && !album.has("ray:found") && !album.has("ray:anti"), album.caught.keySet().toString());
+        String setNote = album.has("ray:set") ? album.caught.get("ray:set").note : null;
+        check("the card's back: where the rays met (\"Sun 2.9° down, found 0.0° off in height\")", setNote != null
+                && setNote.matches("Sun \\d+\\.\\d° down, found \\d+\\.\\d° off in height"), String.valueOf(setNote));
         fld.waitFor(() -> a.cardsHead.getText().toString().startsWith("2 of"), 5000);
         String toast = Field.toastWith(0, "Rays from a set Sun");
         check("the banner, and the cards list ✓ them", toast != null && toast.startsWith("Sky Hunt: ") && a.cardsHead.getText().toString().equals("2 of the five caught.")
@@ -314,6 +317,9 @@ public class Sunbeams {
                 a.lockLine.getText().toString());
         fld.waitFor(() -> Hunt.load(app).has("ray:found"), 10_000);
         check("caught: The hidden Sun found to 1°", Hunt.load(app).has("ray:found"), "");
+        String foundNote = Hunt.load(app).has("ray:found") ? Hunt.load(app).caught.get("ray:found").note : null;
+        check("its back: \"Sun 2.9° down, found 0.0° off\" (the whole place, not just the height)", foundNote != null
+                && foundNote.matches("Sun \\d+\\.\\d° down, found \\d+\\.\\d° off"), String.valueOf(foundNote));
         Bitmap ov2 = overlay();
         check("drawn: the Sun's ring on the meeting point now", near(ov2, p[0], p[1], 32, 0xFFFFB300) > 30, "");
         Window.screenOf(a, "5_locked");
@@ -340,6 +346,9 @@ public class Sunbeams {
         album = Hunt.load(app);
         check("caught: Anticrepuscular rays, Both ends (rays to the Sun minutes ago), and the Parallel Light badge", album.has("ray:anti")
                 && album.has("ray:both") && album.badges.containsKey("parallel"), album.caught.keySet() + " " + album.badges.keySet());
+        String antiNote = album.has("ray:anti") ? album.caught.get("ray:anti").note : null;
+        check("its back: \"Opposite point found 0.0° off\"", antiNote != null && antiNote.matches("Opposite point found \\d+\\.\\d° off"),
+                String.valueOf(antiNote));
         fld.waitFor(() -> a.cardsHead.getText().toString().equals("All five caught!"), 5000);
         check("all five caught", a.cardsHead.getText().toString().equals("All five caught!"), a.cardsHead.getText().toString());
         Window.screenOf(a, "6_opposite");

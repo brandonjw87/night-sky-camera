@@ -36,6 +36,7 @@ import com.brandon.nightsky.processing.Eratosthenes;
 import com.brandon.nightsky.processing.HaloFinder;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
+import com.brandon.nightsky.processing.TradingCards;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -458,10 +459,12 @@ public final class EarthActivity extends Activity implements HaloCamera.Listener
     private void catchCard(final String id) {
         final Context app = getApplicationContext();
         final Bitmap pic = texture.isAvailable() ? texture.getBitmap(Hunt.SNAP, Hunt.SNAP * 4 / 3) : null;
+        final Eratosthenes.Result r = result; // 3.12 trading cards: your Earth's size on the card's back
+        final String note = r == null || !r.ok ? null : TradingCards.earthNote(r.circumferenceKm, r.percentOff);
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic);
+                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic, note);
                 BothSaw.afterCatch(EarthActivity.this, o, pic); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (pic != null) pic.recycle();
                 main.post(new Runnable() {

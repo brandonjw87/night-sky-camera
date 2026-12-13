@@ -37,6 +37,7 @@ import com.brandon.nightsky.processing.HaloFinder;
 import com.brandon.nightsky.processing.Rot;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
+import com.brandon.nightsky.processing.TradingCards;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -609,10 +610,12 @@ public final class CloudActivity extends Activity implements HaloCamera.Listener
     private void catchCard(final String id) {
         final Context app = getApplicationContext();
         final Bitmap pic = texture.isAvailable() ? texture.getBitmap(Hunt.SNAP, Hunt.SNAP * 4 / 3) : null;
+        final CloudLook.Look l = look; // 3.12 trading cards: the cyanometer (or the cloud's cover) on the card's back
+        final String note = l == null ? null : TradingCards.cloudNote(l.cyan, l.cover);
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic);
+                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic, note);
                 BothSaw.afterCatch(CloudActivity.this, o, pic); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (pic != null) pic.recycle();
                 main.post(new Runnable() {

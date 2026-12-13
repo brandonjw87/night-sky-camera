@@ -48,6 +48,7 @@ import com.brandon.nightsky.processing.SunGeo;
 import com.brandon.nightsky.processing.SunsetForecast;
 import com.brandon.nightsky.processing.SunsetLook;
 import com.brandon.nightsky.processing.Tonight;
+import com.brandon.nightsky.processing.TradingCards;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -904,7 +905,8 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         if (got && look.ratio <= FLAT) ids.add("sunset:flat");
         if (got && rimSeen(look)) ids.add("sunset:greenrim");
         if (got && am && app <= SUNRISE_DEG) ids.add("sunset:sunrise");
-        catches(ids, shown == null ? null : Bitmap.createScaledBitmap(shown, Hunt.SNAP, Hunt.SNAP, true));
+        catches(ids, shown == null ? null : Bitmap.createScaledBitmap(shown, Hunt.SNAP, Hunt.SNAP, true),
+                got ? TradingCards.squashNote(look.ratio, app) : null); // 3.12 trading cards: the squash on its back
         if (live != null) onLive(live);
     }
 
@@ -1288,6 +1290,11 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
 
     /** The Sky Hunt cards earned (off the main thread), with {@code snap} (theirs to recycle), a chime and a line for the new ones. */
     private void catches(final List<String> ids, final Bitmap snap) {
+        catches(ids, snap, null);
+    }
+
+    /** 3.12 trading cards: {@link #catches(List, Bitmap)} with your measurement for the cards' backs. */
+    private void catches(final List<String> ids, final Bitmap snap, final String note) {
         if (ids.isEmpty()) {
             if (snap != null) snap.recycle();
             return;
@@ -1299,7 +1306,7 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
                 final List<String> lines = new ArrayList<String>();
                 SkyHunt.Outcome best = null;
                 for (String id : ids) {
-                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap);
+                    SkyHunt.Outcome o = Hunt.catchDay(app, id, snap, note);
                     BothSaw.afterCatch(SunsetActivity.this, o, snap); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                     if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) continue;
                     lines.addAll(o.lines());

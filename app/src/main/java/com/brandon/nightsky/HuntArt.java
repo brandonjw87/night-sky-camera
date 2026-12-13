@@ -133,6 +133,18 @@ final class HuntArt {
         return b;
     }
 
+    /**
+     * 3.12 trading cards: card {@code c}'s trading card, its face ({@code snap} its snapshot) or its back, {@code f} saying
+     * what's on it, drawn 1080 × 1512 into {@code reuse} when that's still the right size (else a new bitmap): {@link CardArt}.
+     */
+    static Bitmap tradingCard(SkyHunt.Card c, com.brandon.nightsky.processing.TradingCards.Face f, Bitmap snap, boolean back, boolean south,
+                              Bitmap reuse) {
+        Bitmap b = CardArt.card(reuse);
+        if (back) CardArt.back(new Canvas(b), c, f);
+        else CardArt.front(new Canvas(b), c, f, snap, south);
+        return b;
+    }
+
     /** A badge: a round patch in its colour (grey until earned), the emblem in the middle. */
     static Bitmap badge(SkyHunt.Badge g, boolean earned, int px) {
         Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
