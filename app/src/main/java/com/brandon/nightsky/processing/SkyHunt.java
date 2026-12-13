@@ -800,6 +800,12 @@ public final class SkyHunt {
         /** foils (3.11): why it's a foil ({@link Foils#KINDS}; "" none) and when it turned foil. */
         public String foil = "";
         public long foilMs;
+        /**
+         * 3.12 trading cards ({@link TradingCards}): your own measurement for its back ("" none), and the different days
+         * it's been seen on, with the last one counted (0 and "": an album from before 3.12, counted from its first day).
+         */
+        public String note = "", lastDay = "";
+        public int days;
     }
 
     /** One of a night's missions. */
@@ -1027,6 +1033,7 @@ public final class SkyHunt {
             gain += take(ph, nowMs, locked, po);
         }
         gain += Foils.take(this, c, ph, nowMs, o); // foils (3.11): a card caught in a rare sky turns foil
+        TradingCards.seen(this, c, ph, nowMs, tz); // 3.12 trading cards: one more day it's been seen on, for its ribbons
         if (locked) lockedCatches++;
         String today = nightOf(nowMs, tz);
         gain += Quests.onCatch(this, c, ph, nowMs, tz, o); // 3.12 Sky Quests: the quests done, the day's stamp, the clear-sky streak
@@ -1266,6 +1273,7 @@ public final class SkyHunt {
             j.obj().put("id", k.id).put("first", k.firstMs).put("last", k.lastMs).put("times", k.times).put("pts", k.points)
                     .put("lock", k.locked).put("snap", k.snap);
             if (Foils.isFoil(k)) j.put("foil", k.foil).put("foilAt", k.foilMs); // foils (3.11)
+            TradingCards.toJson(j, k); // 3.12 trading cards: its measurement and days (left out while none)
             j.end();
         }
         j.end();
@@ -1310,6 +1318,7 @@ public final class SkyHunt {
                 k.snap = e.str("snap", "");
                 k.foil = e.str("foil", ""); // foils (3.11): none in older albums
                 k.foilMs = e.lng("foilAt", 0);
+                TradingCards.fromJson(e, k); // 3.12 trading cards: none in older albums
                 h.caught.put(k.id, k);
             }
             for (JsonTree.Obj e : o.objs("missions")) {
