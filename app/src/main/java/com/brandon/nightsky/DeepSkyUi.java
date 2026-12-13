@@ -540,13 +540,14 @@ final class DeepSkyUi {
         final float dens;
         final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), arm = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG),
                 line = new Paint(Paint.ANTI_ALIAS_FLAG), dash = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** The four arms as filled shapes, made when the map's size changes. */
+        final Path[] arms = {new Path(), new Path(), new Path(), new Path()};
+        final float[] midX = new float[ARM_STEPS + 1], midY = new float[ARM_STEPS + 1], backX = new float[ARM_STEPS + 1], backY = new float[ARM_STEPS + 1];
 
         GalaxyMap(Context c) {
             super(c);
             dens = c.getResources().getDisplayMetrics().density;
-            arm.setStyle(Paint.Style.STROKE);
-            arm.setStrokeCap(Paint.Cap.BUTT);
-            arm.setColor(0xFFB0C4FF);
+            arm.setStyle(Paint.Style.FILL);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(1.6f * dens);
             dash.setStyle(Paint.Style.STROKE);
@@ -574,6 +575,40 @@ final class DeepSkyUi {
             float r = radius(wd, ht);
             glow.setShader(new RadialGradient(wd / 2f, ht / 2f, Math.max(1, r), new int[]{0x80FFF1D0, 0x38B0C4FF, 0x14B0C4FF, 0x00B0C4FF},
                     new float[]{0, 0.18f, 0.7f, 1}, Shader.TileMode.CLAMP));
+            // the arms: nothing by the bar, brightest from 17,000 light years out, gone by 47,000
+            arm.setShader(new RadialGradient(wd / 2f, ht / 2f, Math.max(1, r), new int[]{0x00B0C4FF, 0x00B0C4FF, 0x66B0C4FF, 0x4CB0C4FF, 0x00B0C4FF},
+                    new float[]{0, 0.2f, 0.34f, 0.62f, 0.94f}, Shader.TileMode.CLAMP));
+            if (r > 10) arms(wd / 2f, ht / 2f, (float) (r / RADIUS_LY));
+        }
+
+        /**
+         * Four spiral arms, trailing as the galaxy turns (clockwise, seen from this side): each one turn long, from the bar's
+         * ends out to 45,600 light years, and thinner going out. Each is a filled shape: out along one side, back along the
+         * other. The Sun sits between two of them.
+         */
+        void arms(float cx, float cy, float s) {
+            for (int j = 0; j < 4; j++) {
+                for (int k = 0; k <= ARM_STEPS; k++) {
+                    double r = ARM_FROM_LY * Math.exp(PITCH * 2 * Math.PI * k / ARM_STEPS);
+                    double phi = Math.PI - j * Math.PI / 2 + Math.log(r / 22500) / PITCH;
+                    midX[k] = sx(cx, s, r * Math.cos(phi), r * Math.sin(phi));
+                    midY[k] = sy(cy, s, r * Math.cos(phi));
+                }
+                Path p = arms[j];
+                p.rewind();
+                for (int k = 0; k <= ARM_STEPS; k++) {
+                    int a = Math.max(0, k - 1), b = Math.min(ARM_STEPS, k + 1);
+                    float tx = midX[b] - midX[a], ty = midY[b] - midY[a], tl = (float) Math.max(1e-3, Math.hypot(tx, ty));
+                    float half = Math.max(0.75f * dens, (float) ((1700 - 1050 * k / (double) ARM_STEPS) * s));
+                    float nx = -ty / tl * half, ny = tx / tl * half;
+                    if (k == 0) p.moveTo(midX[k] + nx, midY[k] + ny);
+                    else p.lineTo(midX[k] + nx, midY[k] + ny);
+                    backX[k] = midX[k] - nx;
+                    backY[k] = midY[k] - ny;
+                }
+                for (int k = ARM_STEPS; k >= 0; k--) p.lineTo(backX[k], backY[k]);
+                p.close();
+            }
         }
 
         float radius(int wd, int ht) {
@@ -594,25 +629,7 @@ final class DeepSkyUi {
             fill.setColor(0x55FFE9C4);
             c.drawOval(cx - 4000 * s, cy - 13000 * s, cx + 4000 * s, cy + 13000 * s, fill);
             c.restore();
-            // four spiral arms, trailing as the galaxy turns (clockwise, seen from this side): each one turn long, from the
-            // bar's ends out to 45,600 light years, thinner and fainter as it goes. The Sun sits between two of them.
-            for (int j = 0; j < 4; j++) {
-                float px = 0, py = 0;
-                for (int k = 0; k <= ARM_STEPS; k++) {
-                    double r = ARM_FROM_LY * Math.exp(PITCH * 2 * Math.PI * k / ARM_STEPS);
-                    double phi = Math.PI - j * Math.PI / 2 + Math.log(r / 22500) / PITCH;
-                    float x = sx(cx, s, r * Math.cos(phi), r * Math.sin(phi)), y = sy(cy, s, r * Math.cos(phi));
-                    if (k > 0) {
-                        double m = (k - 0.5) / ARM_STEPS;
-                        double fade = m < 0.12 ? m / 0.12 : Math.pow((1 - m) / 0.88, 1.2);
-                        arm.setAlpha((int) Math.round(0x58 * fade));
-                        arm.setStrokeWidth(Math.max(1.5f * dens, (float) ((3200 - 2000 * m) * s)));
-                        c.drawLine(px, py, x, y, arm);
-                    }
-                    px = x;
-                    py = y;
-                }
-            }
+            for (int j = 0; j < arms.length; j++) c.drawPath(arms[j], arm);
             // the middle and the Sun
             fill.setColor(Color.WHITE);
             c.drawCircle(cx, cy, 3 * dens, fill);
