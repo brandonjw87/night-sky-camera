@@ -62,6 +62,9 @@ public final class DayActivity extends Activity {
     private TextView sunsetLine, sunsetColourLine, snowLine, earthLine;
     /** The Rainbow Lab's line (3.10). */
     private TextView rainbowLine;
+    /** 3.12 Sunbeams: "Good right now" under the date, and the Sunbeam Finder's card. */
+    private GoodNowChips goodNow;
+    private LinearLayout sunbeamCard;
     /** Planets and stars by day's lines, in Venus's card (3.11). */
     private DayTargetActivity.DayLines dayStars;
     private SunPathView pathView;
@@ -119,6 +122,7 @@ public final class DayActivity extends Activity {
         col.addView(ui.text("Day", 32, DayUi.INK, true));
         dateLine = ui.text("", 14, DayUi.SUB, false);
         col.addView(dateLine, ui.gap(2));
+        col.addView(goodNow = new GoodNowChips(this, ui), ui.gap(10)); // 3.12 Sunbeams: "Good right now"
 
         // today's Sun: the numbers, the shadow, the path
         LinearLayout sun = ui.card();
@@ -212,6 +216,7 @@ public final class DayActivity extends Activity {
         });
         halo.addView(hunt, ui.gap(10));
         col.addView(halo, ui.gap(14));
+        col.addView(sunbeamCard = SunbeamActivity.dayCard(this, ui), ui.gap(14)); // 3.12 Sunbeams: under the Halo & Rainbow Hunter
 
         // the Rainbow Lab (3.10)
         LinearLayout bow = ui.card();
@@ -574,6 +579,8 @@ public final class DayActivity extends Activity {
             earthLine.setText(earthWords(Eratosthenes.advice(place.latDeg, place.lonDeg, now, tz), tz));
         }
         rainbowLine.setText(RainbowActivity.dayWords(this, place, now, tz)); // the Rainbow Lab (3.10)
+        goodNow.fill(place); // 3.12 Sunbeams: "Good right now"
+        SunbeamActivity.fillCard(sunbeamCard, this, place, now); // 3.12 Sunbeams
         dayStars.fill(this, place); // planets and stars by day (3.11)
         huntWords();
         if (sunshotLine.getText().length() == 0) sunshotWords(SolarReport.kept(this));
