@@ -325,6 +325,14 @@ public final class DayGuide {
         return m;
     }
 
+    /**
+     * 3.12 Sunbeams: "Good right now", the Day tab's two or three chips under the date ({@link GoodNow}: the Sun, the Moon,
+     * Venus and the hour's forecast, which may be null).
+     */
+    public static List<GoodNow.Pick> goodNow(double lat, double lon, long utcMs, QuestSky.Weather forecast) {
+        return GoodNow.picks(lat, lon, utcMs, forecast);
+    }
+
     /** "a waxing crescent", "a half Moon (first quarter)", "a waning gibbous Moon", "a full Moon", "a new Moon". */
     public static String moonPhaseWords(double illum, boolean waxing) {
         if (illum < 0.03) return "a new Moon";
