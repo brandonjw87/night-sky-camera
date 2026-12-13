@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory;
 import com.brandon.nightsky.processing.BrightStars;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SkyWindow;
+import com.brandon.nightsky.processing.TradingCards;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -91,6 +92,14 @@ final class Hunt {
      * Null if there's no such card or the stars can't be read.
      */
     static SkyHunt.Outcome catchDay(Context c, String id, Bitmap snap) {
+        return catchDay(c, id, snap, null);
+    }
+
+    /**
+     * 3.12 trading cards: {@link #catchDay(Context, String, Bitmap)} with your own measurement for the card's back
+     * ("Water's index 1.334 ± 0.003", up to {@link TradingCards#NOTE_MAX} letters; null or "" keeps the one it has).
+     */
+    static SkyHunt.Outcome catchDay(Context c, String id, Bitmap snap, String note) {
         SkyHunt.Deck d = deck(c);
         if (d == null) return null;
         SkyHunt.Card card = d.get(id);
@@ -100,6 +109,7 @@ final class Hunt {
             // 3.12 Sky Quests: today's quests first, so the catch counts for them (and its stamp)
             QuestBook.ensure(c, h, Locator.best(c, new Prefs(c)), QuestBook.now());
             SkyHunt.Outcome o = h.caught(d, card, QuestBook.now(), false, TimeZone.getDefault(), null);
+            TradingCards.note(h.caught.get(card.id), note); // 3.12 trading cards: your measurement, for its back
             if (snap != null) {
                 SkyHunt.Caught k = h.caught.get(card.id);
                 if (k != null && (o.fresh || k.snap.isEmpty())) {

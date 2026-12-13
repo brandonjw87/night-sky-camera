@@ -29,6 +29,7 @@ import com.brandon.nightsky.processing.Chimes;
 import com.brandon.nightsky.processing.SkyHunt;
 import com.brandon.nightsky.processing.SnowLook;
 import com.brandon.nightsky.processing.Snowflakes;
+import com.brandon.nightsky.processing.TradingCards;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -490,10 +491,12 @@ public final class SnowActivity extends Activity implements HaloCamera.Listener 
     private void catchCard(final String id) {
         final Context app = getApplicationContext();
         final Bitmap pic = texture.isAvailable() ? texture.getBitmap(Hunt.SNAP, Hunt.SNAP * 4 / 3) : null;
+        final SnowLook.Look l = look; // 3.12 trading cards: the crystal's size on the card's back
+        final String note = l == null || !l.found ? null : TradingCards.snowNote(l.sizeMm, scaleKnown);
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic);
+                final SkyHunt.Outcome o = Hunt.catchDay(app, id, pic, note);
                 BothSaw.afterCatch(SnowActivity.this, o, pic); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
                 if (pic != null) pic.recycle();
                 main.post(new Runnable() {
