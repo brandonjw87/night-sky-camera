@@ -43,7 +43,9 @@ public final class DayHunt {
         /** The Plane Transit Hunter. */
         TRANSITS,
         /** The Moonshot: a space station across the Moon. */
-        MOONSHOT
+        MOONSHOT,
+        /** 3.12 Sunbeams: the Sunbeam Finder. */
+        SUNBEAMS
     }
 
     /** The daytime sky's cards the Sunshot catches, and the Halo & Rainbow Hunter's ({@link SkyHunt#dayCard}). */
@@ -69,6 +71,7 @@ public final class DayHunt {
                 for (String x : HALO_IDS) if (x.equals(id)) return Tool.HALO;
                 if ("day:venus".equals(id)) return Tool.VENUS;
                 if (id.startsWith("day:earth")) return Tool.EARTH;
+                if (id.startsWith("ray:")) return Tool.SUNBEAMS; // 3.12 Sunbeams
                 return null;
             case PLANES:
                 return Tool.PLANES;

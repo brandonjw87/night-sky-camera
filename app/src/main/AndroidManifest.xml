@@ -134,6 +134,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+        <!-- 3.12 Sunbeams: the Sunbeam Finder, rays traced on the wide camera's picture and where they meet -->
+        <activity
+            android:name=".SunbeamActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
 
         <!-- Venus by day (3.7): the 5x finds the planet in the blue sky -->
         <activity

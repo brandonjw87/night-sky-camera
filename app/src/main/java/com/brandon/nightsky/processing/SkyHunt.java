@@ -314,7 +314,7 @@ public final class SkyHunt {
             d.add(c);
         }
         MeteorWatch.addCards(d); // 3.10 Meteor Watch: the meteors you swiped
-        for (String[] dc : DAYTIME) {
+        for (String[] dc : dayCards(Set.DAY)) { // 3.12 Sunbeams: the Sunbeam Finder's cards too
             Card c = new Card(dc[0], dc[1], Set.DAY, Integer.parseInt(dc[3]));
             c.about = dc[2];
             d.add(c);
@@ -580,6 +580,17 @@ public final class SkyHunt {
             {"day:earth2", "The Earth to 2%", "measured within 2% of its real size, 40,000 km round", "150"},
     };
 
+    /** 3.12 Sunbeams: the Sunbeam Finder's cards ({@link Sunbeams#CARDS}), in the Day set after the daytime sky's. */
+    public static final String[][] SUNBEAM_CARDS = Sunbeams.CARDS;
+    private static final String[][] DAY_ALL = join(DAYTIME, SUNBEAM_CARDS);
+
+    private static String[][] join(String[][] a, String[][] b) {
+        String[][] out = new String[a.length + b.length][];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
     /** The daytime card for a halo or rainbow feature of {@link HaloOptics} ("halo22", "sundog-left", ...), or null. */
     public static String dayCard(String featureId) {
         if (featureId == null) return null;
@@ -600,7 +611,7 @@ public final class SkyHunt {
     public static String[][] dayCards(Set s) {
         switch (s) {
             case DAY:
-                return DAYTIME;
+                return DAY_ALL; // 3.12 Sunbeams: the daytime sky's cards, then the Sunbeam Finder's
             case PLANES:
                 return PLANE_CARDS;
             case CLOUDS:
@@ -884,6 +895,9 @@ public final class SkyHunt {
                     "transit"),
             // planets and stars by day (3.11)
             new Badge("daylight", "Daylight Planets", "Catch Venus, Jupiter and Mars in the daytime sky.", 0xFF4FC3F7, "planet"),
+            // 3.12 Sunbeams
+            new Badge("parallel", "Parallel Light", "Trace sunbeams to the Sun and to the point opposite it, and find the hidden Sun to 1°.",
+                    0xFFFFCC80, "rays"),
     };
 
     public final Map<String, Caught> caught = new LinkedHashMap<String, Caught>();
@@ -1108,6 +1122,7 @@ public final class SkyHunt {
         if ("descartes".equals(id)) return all("bow:index", "bow:second"); // the Rainbow Lab (3.10)
         if ("young".equals(id)) return all("bow:super", "bow:fog"); // the Rainbow Lab (3.10)
         if ("daylight".equals(id)) return all("day:venus", "day:jupiter", "day:mars"); // planets and stars by day (3.11)
+        if ("parallel".equals(id)) return all("ray:crep", "ray:anti", "ray:found"); // 3.12 Sunbeams
         if ("nakaya".equals(id)) return (has("snow:plate") || has("snow:sectored") || has("snow:stellarplate"))
                 && (has("snow:column") || has("snow:needle") || has("snow:capped")) && (has("snow:dendrite") || has("snow:fern") || has("snow:twelve"));
         // the Sun's spin (3.11)

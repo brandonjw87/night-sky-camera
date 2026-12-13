@@ -538,6 +538,8 @@ public final class SkyHuntActivity extends Activity {
                 return new Intent(ctx, PlaneTransitActivity.class);
             case MOONSHOT:
                 return new Intent(ctx, MoonActivity.class);
+            case SUNBEAMS:
+                return new Intent(ctx, SunbeamActivity.class); // 3.12 Sunbeams
             default:
                 return null;
         }

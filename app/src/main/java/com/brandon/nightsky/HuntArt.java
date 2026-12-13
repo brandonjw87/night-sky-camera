@@ -559,6 +559,27 @@ final class HuntArt {
             p.setShader(null);
             p.setColor(col);
             cv.drawCircle(hx, hy, hr, p);
+        } else if ("rays".equals(shape)) {
+            // 3.12 Sunbeams: beams fanning down from a Sun hidden behind a cloud (parallel light, seen in perspective)
+            float sy = cy - r * 0.45f;
+            int a = p.getAlpha();
+            p.setAlpha(Math.max(60, a * 2 / 3));
+            for (int k = -2; k <= 2; k++) {
+                double t0 = Math.PI / 2 + k * 0.36 - 0.07, t1 = Math.PI / 2 + k * 0.36 + 0.07;
+                Path b = new Path();
+                b.moveTo(cx, sy);
+                b.lineTo(cx + (float) Math.cos(t0) * r * 1.45f, sy + (float) Math.sin(t0) * r * 1.45f);
+                b.lineTo(cx + (float) Math.cos(t1) * r * 1.45f, sy + (float) Math.sin(t1) * r * 1.45f);
+                b.close();
+                cv.drawPath(b, p);
+            }
+            p.setAlpha(a);
+            Path cl = new Path();
+            cl.addCircle(cx - r * 0.42f, sy + r * 0.05f, r * 0.3f, Path.Direction.CW);
+            cl.addCircle(cx + r * 0.02f, sy - r * 0.2f, r * 0.4f, Path.Direction.CW);
+            cl.addCircle(cx + r * 0.45f, sy + r * 0.05f, r * 0.28f, Path.Direction.CW);
+            cl.addRect(cx - r * 0.72f, sy + r * 0.02f, cx + r * 0.73f, sy + r * 0.33f, Path.Direction.CW);
+            cv.drawPath(cl, p);
         } else {
             // a meteor: a streak and its head
             p.setStyle(Paint.Style.STROKE);
