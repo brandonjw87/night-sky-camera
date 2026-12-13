@@ -1272,7 +1272,7 @@ public final class SpinTest {
         public final List<Long> spinDays = new ArrayList<Long>();
         final Lane lane;
         /** The diary's tracks, for their sightings: the truth's line goes through where the drawn groups really were then. */
-        final SunSpin.Report report;
+        public final SunSpin.Report report; // 3.12: the robot checks its Galileo and race cards against it
         final Map<SunSpin.Track, Integer> whose = new IdentityHashMap<SunSpin.Track, Integer>();
 
         Robot(Lane lane) {
