@@ -341,7 +341,7 @@ public final class SunbeamTest {
         boolean got = false;
         for (SkyHunt.Badge b : o3.badges) got |= "parallel".equals(b.id) && "Parallel Light".equals(b.name);
         check("Parallel Light: not for crepuscular and anticrepuscular rays alone; earned with the hidden Sun found to 1°", o1.fresh && o2.fresh
-                && before && got && h.badges.containsKey("parallel"), o3.badges.toString());
+                && before && got && h.badges.containsKey("parallel"), h.badges.keySet().toString());
     }
 
     // ------------------------------------------------------------------------------------------------
