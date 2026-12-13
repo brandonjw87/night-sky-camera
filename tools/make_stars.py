@@ -80,6 +80,10 @@ def spectral(t):
     return t.replace(',', ' ').strip()
 
 
+# Stars the catalogue lists at an outburst's brightness, far brighter than they are (HR numbers): T CrB.
+NOT_THERE = {'5958'}
+
+
 def main():
     stars = json.load(open(sys.argv[1], encoding='utf-8'))
     bvs, types = colours(sys.argv[2]) if len(sys.argv) > 2 else ({}, {})
@@ -87,6 +91,10 @@ def main():
     out = []
     for s in stars:
         if 'RA' not in s or 'Dec' not in s or 'V' not in s:
+            continue
+        # (3.11) HR 5958 is T Coronae Borealis, the Blaze Star, listed at its 1866 outburst's 2.0: between outbursts
+        # it's about 10th magnitude, so it would be a bright star that isn't there (the Demon Star watches it itself)
+        if str(s.get('HR', '')) in NOT_THERE:
             continue
         ra, dec, v = angle(s['RA'], True), angle(s['Dec'], False), float(s['V'])
         b = s.get('B', '')

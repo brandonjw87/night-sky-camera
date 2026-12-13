@@ -41,6 +41,8 @@ public final class Tonight {
     public static final class Forecast {
         public long[] ms = new long[0];
         public double[] cloud, low, mid, high, rh, dew, temp, wind, vis;
+        /** The air's pressure at the ground (hPa, 3.9: the Sunset Lab's refraction; NaN where the forecast is older). */
+        public double[] pressure;
         public long fetchedMs;
         public double latDeg = Double.NaN, lonDeg = Double.NaN;
 
@@ -63,6 +65,7 @@ public final class Tonight {
             f.temp = field(h, "temperature_2m", t.length);
             f.wind = field(h, "wind_speed_10m", t.length);
             f.vis = field(h, "visibility", t.length);
+            f.pressure = field(h, "surface_pressure", t.length);
             f.latDeg = o.num("latitude", Double.NaN);
             f.lonDeg = o.num("longitude", Double.NaN);
             f.fetchedMs = fetchedMs;

@@ -96,6 +96,37 @@ public final class MoonSim {
         }
     }
 
+    /** A round body's face drawn into a T x T square, its radius {@code scale} samples: {r, g, b}. */
+    public interface Face {
+        float[][] draw(int T, double scale);
+    }
+
+    /**
+     * Any round body {@code rPx} sensor pixels in radius, drawn by {@code face} (3.7: the Sun through a filter, for the
+     * Sunshot's tests), taken by the same camera: the same lens, blurs and noise.
+     */
+    public MoonSim(double rPx, double upPa, int os, double arcsecPerPx, Face face) {
+        this.earthshine = 0;
+        this.earthTint = null;
+        this.litShare = Double.NaN;
+        this.beacons = null;
+        view = null;
+        this.upPa = upPa;
+        this.os = os;
+        this.rPx = rPx;
+        T = 2 * (int) Math.ceil(os * rPx * 1.12) + 2;
+        truth = face.draw(T, os * rPx);
+        satTruth = new double[3][];
+        for (int c = 0; c < 3; c++) satTruth[c] = summed(truth[c], T);
+        double lensSigma = 18.0 / 2.355 / arcsecPerPx;
+        sat = new double[blurs.length][][];
+        for (int b = 0; b < blurs.length; b++) {
+            double s = Math.sqrt(lensSigma * lensSigma + blurs[b] * blurs[b]) * os;
+            sat[b] = new double[3][];
+            for (int c = 0; c < 3; c++) sat[b][c] = summed(blur(truth[c], T, s), T);
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------
     // the Moon's face
 

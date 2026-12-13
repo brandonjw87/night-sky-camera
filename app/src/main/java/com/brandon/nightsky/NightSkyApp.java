@@ -8,5 +8,6 @@ public final class NightSkyApp extends Application {
     public void onCreate() {
         super.onCreate();
         StopRecorder.install(this);
+        CometData.install(this); // 3.12 Comet: the comets the window, Tonight and the Comet preset know
     }
 }

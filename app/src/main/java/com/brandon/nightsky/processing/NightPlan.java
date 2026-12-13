@@ -95,6 +95,8 @@ public final class NightPlan {
         /** "5-minute stack" or "Star trails". */
         public String what() {
             if (trails) return endMs > 0 ? "Star trails" : "Star trails, " + minutes(durationSec);
+            // a meteor night's session (3.6): the Meteors preset, which keeps them in the photo
+            if (Preset.METEORS.equals(preset)) return minutes(durationSec) + " meteor watch";
             return minutes(durationSec) + " stack";
         }
 

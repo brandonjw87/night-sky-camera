@@ -90,6 +90,8 @@ import java.util.concurrent.TimeUnit;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 37, qualifiers = "w412dp-h915dp-port-xhdpi", shadows = {FakeMoonCamera.class})
 public class Moon {
+    /** When the staged station crosses the Moon: this long into the transit's burst (ms). */
+    static final long CROSS_IN_MS = 4000;
     static int failed;
     static File out;
     static Application app;
@@ -231,8 +233,14 @@ public class Moon {
                 return s == MoonCamera.Stage.READY;
             }
         });
-        check("found the Moon in the whole 12-megapixel frame, where it is", firstFound[0] >= 0 && firstFound[0] <= 3 && foundOff[0] < 0.3 * sim.rPx,
-                String.format(Locale.US, "frame %d, %.1f px off", firstFound[0], foundOff[0]));
+        // the finder gives the lit part's middle (the middle of its extent): off the disk's middle by half the radius
+        // for a crescent, by r(1 - k) for a gibbous Moon k lit (less where earthshine or a bright first exposure shows
+        // the dark part too)
+        double litK = Double.isNaN(sim.litShare) ? sim.view.illum : sim.litShare;
+        double litOff = sim.rPx * (litK <= 0.5 ? 0.5 : 1 - litK);
+        check("found the Moon in the whole 12-megapixel frame, where it is", firstFound[0] >= 0 && firstFound[0] <= 3
+                && foundOff[0] < litOff + 0.3 * sim.rPx, String.format(Locale.US, "frame %d, %.1f px off (the lit part's middle: up to %.1f)",
+                firstFound[0], foundOff[0], litOff));
         check("went through looking, metering and focusing to ready", seen.contains(MoonCamera.Stage.METERING) && seen.contains(MoonCamera.Stage.FOCUSING)
                 && cam.stage == MoonCamera.Stage.READY, seen.toString());
         check("ready within 15 seconds of frames", toReady > 0 && toReady <= 450, toReady + " frames");
@@ -240,7 +248,7 @@ public class Moon {
         check("metered: the bright parts at the target, nothing clipped", cam.spot != null && Math.abs(cam.spot.level / MoonMeter.TARGET - 1) < 0.2
                 && cam.spot.clipped <= 0.003, cam.spot == null ? "none" : String.format(Locale.US, "level %.3f (target %.2f), clipped %.4f, %s", cam.spot.level,
                 MoonMeter.TARGET, cam.spot.clipped, cam.exposure));
-        check("focused where the lens is sharpest", Math.abs(cam.focus - SimTele.BEST_FOCUS) <= 0.015,
+        check("focused where the lens is sharpest", Math.abs(cam.focus - SimTele.BEST_FOCUS) <= 0.01,
                 String.format(Locale.US, "%.3f (sharpest %.2f)", cam.focus, SimTele.BEST_FOCUS));
         frames(10, null);
         Button shutter = (Button) field(a, "shutter");
@@ -452,10 +460,12 @@ public class Moon {
                 }
                 if (cam.burst != null && tele.crossNs == Long.MIN_VALUE) {
                     burstAt[0] = cam.burst.startMs;
-                    // the station crosses at that moment in the frames from here on: the next frame (taken now, on the
-                    // frames' clock) is the burst's first
-                    tele.crossNs = android.os.SystemClock.elapsedRealtimeNanos() + (when - cam.burst.startMs) * 1_000_000L;
-                    say(String.format(Locale.US, "  the burst started %.2f s before the crossing", (when - burstAt[0]) / 1000.0));
+                    // the station crosses four seconds into the burst, on the frames' clock (the next frame, taken now, is
+                    // the burst's first), and the hand is the same from here every run (3.4): what is judged doesn't
+                    // change with how the real clock's countdown fell on the frames
+                    tele.steady(41);
+                    tele.crossNs = android.os.SystemClock.elapsedRealtimeNanos() + CROSS_IN_MS * 1_000_000L;
+                    say(String.format(Locale.US, "  the burst started %.2f s before the crossing was due", (when - burstAt[0]) / 1000.0));
                 }
                 return tele.crossNs != Long.MIN_VALUE;
             }
@@ -496,8 +506,8 @@ public class Moon {
         if (c != null) {
             check("in the frames where the station was over the lit Moon", c.frames.length >= 0.6 * tele.stationFrames && c.frames.length <= tele.stationFrames + 3,
                     c.frames.length + " of " + tele.stationFrames);
-            long mid = burstAt[0] + Math.round((c.firstS + c.lastS) / 2 * 1000);
-            check("at the moment it was due", Math.abs(mid - when) < 600, (mid - when) + " ms off");
+            long mid = Math.round((c.firstS + c.lastS) / 2 * 1000);
+            check("at the moment it crossed", Math.abs(mid - CROSS_IN_MS) < 600, (mid - CROSS_IN_MS) + " ms off");
         }
         check("named: the ISS", "ISS".equals(field(a, "crossingLabel")), String.valueOf(field(a, "crossingLabel")));
         title = firstText((ViewGroup) field(a, "resultBox"));
@@ -545,6 +555,7 @@ public class Moon {
             check("Shoot again: back to the live picture, ready to shoot", box.getVisibility() == View.GONE && shutter.isEnabled(),
                     status.getText().toString());
         }
+        tele.steady(43);
         ((Button) field(a, "refocus")).performClick();
         int k = frames(900, new Until() {
             @Override
@@ -552,7 +563,7 @@ public class Moon {
                 return cam.stage == MoonCamera.Stage.READY;
             }
         });
-        check("Focus again: focused again", k > 0 && Math.abs(cam.focus - SimTele.BEST_FOCUS) < 0.02,
+        check("Focus again: focused again", k > 0 && Math.abs(cam.focus - SimTele.BEST_FOCUS) <= 0.01,
                 String.format(Locale.US, "%d frames, focus %.3f", k, cam.focus));
 
         earthsGlow(upPa, simMs, shutter, status);

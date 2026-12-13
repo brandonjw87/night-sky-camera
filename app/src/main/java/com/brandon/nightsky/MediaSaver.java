@@ -352,8 +352,9 @@ final class MediaSaver {
         x.setAttribute(ExifInterface.TAG_MAKE, e.make);
         x.setAttribute(ExifInterface.TAG_MODEL, e.model);
         x.setAttribute(ExifInterface.TAG_SOFTWARE, "Night Sky Camera");
-        x.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, e.description);
-        x.setAttribute(ExifInterface.TAG_USER_COMMENT, e.description);
+        // (3.11 robot fix) EXIF keeps these words as ASCII: "41.6°" and "± 0.0002" were saved as "41.6?" and "? 0.0002"
+        x.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, exifAscii(e.description));
+        x.setAttribute(ExifInterface.TAG_USER_COMMENT, exifAscii(e.description));
         if (e.exposureSeconds > 0) x.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, String.format(Locale.US, "%.1f", e.exposureSeconds));
         if (e.iso > 0) x.setAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS, Integer.toString(e.iso));
         if (e.fNumber > 0) x.setAttribute(ExifInterface.TAG_F_NUMBER, String.format(Locale.US, "%.2f", e.fNumber));
@@ -362,6 +363,14 @@ final class MediaSaver {
         }
         x.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(ExifInterface.ORIENTATION_NORMAL));
         x.saveAttributes();
+    }
+
+    /** (3.11 robot fix) Words as EXIF's ASCII holds them: degrees, plus-minus, dots and dashes spelled out, accents dropped. */
+    static String exifAscii(String s) {
+        if (s == null) return null;
+        s = s.replace("°", " deg").replace("±", "+/-").replace("×", "x").replace("·", "-").replace("−", "-").replace("–", "-").replace("—", "-")
+                .replace("’", "'").replace("‘", "'").replace("“", "\"").replace("”", "\"").replace("…", "...");
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
     }
 
     private static void copy(File f, OutputStream os) throws IOException {

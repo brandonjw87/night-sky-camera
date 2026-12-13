@@ -402,6 +402,27 @@ final class WatchClient {
         changed();
     }
 
+    /**
+     * 3.12 Watch count: a message the phone keeps without answering (the meteor count's tally): no "Sending...", nothing
+     * waited for, and the phone's session left alone. Bluetooth when it's up, else the internet.
+     */
+    void sendQuiet(final String js) {
+        final LinkKeys k = keys;
+        if (k == null) return;
+        final BtConn c = conn;
+        try {
+            net.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (c != null && c.authed && c.send(Frames.SEALED, k.seal(LinkKeys.WATCH, js))) return;
+                    publish(k.watchTopic(), k.sealText(LinkKeys.WATCH, js));
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // closing: the next tally carries it
+        }
+    }
+
     /** Whether a command is on its way (its answer hasn't come). */
     boolean waiting() {
         return !waitingFor.isEmpty();

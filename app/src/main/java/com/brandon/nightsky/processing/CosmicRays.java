@@ -1273,9 +1273,10 @@ public final class CosmicRays {
         String sub = r.hits.isEmpty() ? "No particles caught this time"
                 : r.hits.size() == 1 ? "1 particle from space went through your camera's chip"
                 : r.hits.size() + " particles from space went through your camera's chip";
-        p.text(sub, 62 * u, 158 * u, 28 * u, false, 0xFFFFC27A);
-        p.text(expectedWords(r) + (r.hits.size() > SHOWN ? "; the " + SHOWN + " brightest are here" : ""), 62 * u, 198 * u, 22 * u,
-                false, 0xFFCDB8A0);
+        // 3.12 captions fit: a big count and a long night's words stay on the picture
+        Captions.line(p, sub, 62 * u, 158 * u, 28 * u, false, 0xFFFFC27A, l.w - 124 * u);
+        Captions.line(p, expectedWords(r) + (r.hits.size() > SHOWN ? "; the " + SHOWN + " brightest are here" : ""), 62 * u, 198 * u, 22 * u,
+                false, 0xFFCDB8A0, l.w - 124 * u);
         List<Hit> sh = shown(r);
         float size = Math.min(21 * u, l.cellW * 0.075f);
         for (int k = 0; k < sh.size(); k++) {

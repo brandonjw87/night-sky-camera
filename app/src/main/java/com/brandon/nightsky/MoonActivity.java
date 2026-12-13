@@ -134,6 +134,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     };
     private boolean firedArmed;
     private boolean askedPrecise, askedFix;
+    /** Whether the camera was asked for on this visit. */
+    private boolean askedCamera;
     private String countdownWords;
     /** The last whole second the countdown beeped at (one beep a second, ten to five). */
     private long beepedAt = -1;
@@ -354,13 +356,16 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         current = this;
         boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (!cam || (!fine && !askedPrecise)) {
-            // the precise place for the Transit Hunter, asked once a visit with the camera (Android wants both location kinds asked together)
+        if (!cam && !askedCamera || !fine && !askedPrecise) {
+            // the precise place for the Transit Hunter, asked once a visit with the camera (Android wants both location kinds asked
+            // together); the camera once a visit too: turned down for good it answers at once, and asking again would loop
             askedPrecise = true;
+            askedCamera = true;
             requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_CAMERA);
             return;
         }
+        if (!cam) return;
         startCamera();
         freshPlace();
     }
@@ -484,15 +489,17 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     @Override
     public void onBurst(final MoonCamera.Burst b) {
         clicks.play(MediaActionSound.STOP_VIDEO_RECORDING);
+        TransitFinder.Transit shotFor = null;
         if (transitShot && armed != null) {
             catchIt.setText("Caught " + armed.name + "'s crossing: stacking");
+            shotFor = armed;
             armed = null;
         }
         if (b.frames.size() < 12) {
             say("The Moon slipped out of the picture: only " + b.frames.size() + " frames. Try again, braced against something.");
             return;
         }
-        stack(b);
+        stack(b, shotFor);
     }
 
     /** The Moon ringed on the telephoto's picture (the frame turned as the screen shows it). */
@@ -526,7 +533,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
     // ------------------------------------------------------------------------------------------------
     // the stack
 
-    private void stack(final MoonCamera.Burst b) {
+    /** Stacks a burst; {@code due} is the crossing it was shot for (null: an ordinary shot). */
+    private void stack(final MoonCamera.Burst b, final TransitFinder.Transit due) {
         if (job != null) return;
         shutter.setEnabled(false);
         bar.setVisibility(View.VISIBLE);
@@ -552,6 +560,11 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
                     o.expectedRadius = b.rExp;
                     // always looked for: a crossing nobody waited for (a plane, a bird, a satellite) is a catch too
                     o.transit = true;
+                    // the crossing this burst was shot for (3.4): a short one is looked for too, near its time and speed
+                    if (due != null) {
+                        o.crossDueS = (Transits.when(due) - t) / 1000.0;
+                        if (due.durationS > 0) o.crossSpeed = 2 / due.durationS;
+                    }
                     o.brightLimbPa = v.chi;
                     // the sky's up at the top where it is known; else north up, as astronomers have it
                     o.outUpPa = pl != null ? v.q : 0;
@@ -663,6 +676,8 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         resultBox.setVisibility(View.VISIBLE);
         bringIntoView(resultBox);
         nameCrossing(r, b);
+        // the Plane Transit Hunter (3.11): a station named crossing the Moon is the Sky Hunt's "space station across the Moon"
+        if ("ISS".equals(crossingLabel) || "Tiangong".equals(crossingLabel)) catchStation(p);
         // the crossing just shot is over: the list again without it (no Catch for it on the screen or the watch)
         if (transitShot) showTransits();
         String what = r.crossing != null ? "Your Moon, with " + crossingLabel + " crossing it" : glowPic != null ? "Your Moon, with the Earth's glow"
@@ -798,6 +813,39 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         }
         if (labelLevel == MoonLook.LABELS_NONE) return lead + "Choose Landings or Moon map to see what's where.";
         return lead + "Tap a landing site for its story.";
+    }
+
+    /** The Sky Hunt card "A space station across the Moon" (3.11, the Plane Transit Hunter's set), the photo its snapshot. Off the main thread. */
+    private void catchStation(final MoonLook.Picture p) {
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Bitmap snap = null;
+                try {
+                    Bitmap full = Bitmap.createBitmap(p.argb, p.w, p.h, Bitmap.Config.ARGB_8888);
+                    snap = Bitmap.createScaledBitmap(full, Hunt.SNAP, Hunt.SNAP, true);
+                    if (snap != full) full.recycle();
+                } catch (RuntimeException | OutOfMemoryError e) {
+                    android.util.Log.w("NightSky", "station snapshot", e);
+                }
+                final com.brandon.nightsky.processing.SkyHunt.Outcome o = Hunt.catchDay(app, "transit:station", snap);
+                BothSaw.afterCatch(MoonActivity.this, o, snap, true); // Family Hunt off the Sky tab (3.11): "Both saw it?" for the other hunters
+                if (snap != null) snap.recycle();
+                if (o == null || !(o.fresh || !o.badges.isEmpty() || !o.rankUp.isEmpty())) return;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        HuntSounds.play(MoonActivity.this, com.brandon.nightsky.processing.Chimes.forCatch(o));
+                        StringBuilder sb = new StringBuilder("Sky Hunt: ");
+                        List<String> lines = o.lines();
+                        for (int i = 0; i < lines.size(); i++) sb.append(i == 0 ? "" : " · ").append(lines.get(i));
+                        toast(sb.toString());
+                    }
+                });
+            }
+        }, "moonshot-station").start();
     }
 
     /** What crossed: the station that was due then (from the Transit Hunter's list), else a mystery flyer. */
@@ -1006,6 +1054,16 @@ public final class MoonActivity extends Activity implements MoonCamera.Listener 
         mapIt = button("", false);
         mapIt.setVisibility(View.GONE);
         transitBox.addView(mapIt, gap(8));
+        // the Plane Transit Hunter (3.11): airliners across the Moon, predicted from their radio broadcasts
+        Button planes = button("Planes across the Moon", false);
+        planes.setTag("moon:planetransit");
+        planes.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MoonActivity.this, PlaneTransitActivity.class).putExtra(PlaneTransitActivity.EXTRA_BODY, "moon"));
+            }
+        });
+        transitBox.addView(planes, gap(8));
         final Locator.Place pl = place;
         new Thread(new Runnable() {
             @Override

@@ -19,11 +19,24 @@ public final class PointFinder {
     /** The most bright samples followed up, and the most places measured closely. */
     static final int MAX_BRIGHT = 60_000, MAX_CANDIDATES = 24;
 
+    /** By day (3.7): the blocks each sample's own sky is the median of (px). */
+    static final int DAY_BLOCK = 64;
+
     /**
      * The brightest small light over the whole frame ({@code near} null) or within {@code reach} px of where it was.
      * {@code rowStride} in samples.
      */
     public static MoonFinder.Spot find(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, MoonFinder.Spot near, int reach) {
+        return find(raw, rowStride, w, h, spec, near, reach, false);
+    }
+
+    /**
+     * As above; with {@code daySky} (3.7, Venus by day) the sky is bright and uneven (the lens's vignetting, the glow
+     * toward the Sun), so each sample is measured over its own neighbourhood's sky (the median of its
+     * {@link #DAY_BLOCK}-pixel block), not the whole frame's, which would hide a point a little brighter than the sky.
+     */
+    public static MoonFinder.Spot find(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, MoonFinder.Spot near, int reach,
+                                       boolean daySky) {
         MoonFinder.Spot s = new MoonFinder.Spot();
         int gp = MoonFinder.greenPlane(spec), gx = gp & 1, gy = gp >> 1;
         float black = spec.black[gp], range = Math.max(1, spec.white - black);
@@ -36,6 +49,32 @@ public final class PointFinder {
         }
         if (x1 - x0 < 8 || y1 - y0 < 8) return s;
         int sx0 = (x0 & ~1) + gx, sy0 = (y0 & ~1) + gy;
+        // by day: each block's own sky
+        float[] bg = null;
+        int bw = 0, bh = 0;
+        if (daySky) {
+            bw = (x1 - x0) / DAY_BLOCK + 1;
+            bh = (y1 - y0) / DAY_BLOCK + 1;
+            bg = new float[bw * bh];
+            float[] tmp = new float[(DAY_BLOCK / 4 + 1) * (DAY_BLOCK / 4 + 1)];
+            for (int bj = 0; bj < bh; bj++) {
+                for (int bi = 0; bi < bw; bi++) {
+                    int n = 0;
+                    int xa = sx0 + bi * DAY_BLOCK, ya = sy0 + bj * DAY_BLOCK;
+                    for (int y = ya; y < Math.min(y1, ya + DAY_BLOCK) && n < tmp.length; y += 4) {
+                        for (int x = xa; x < Math.min(x1, xa + DAY_BLOCK) && n < tmp.length; x += 4) {
+                            tmp[n++] = (raw.get(y * rowStride + x) & 0xffff) - black;
+                        }
+                    }
+                    if (n == 0) {
+                        bg[bj * bw + bi] = bi > 0 ? bg[bj * bw + bi - 1] : bj > 0 ? bg[(bj - 1) * bw] : 0;
+                        continue;
+                    }
+                    Arrays.sort(tmp, 0, n);
+                    bg[bj * bw + bi] = tmp[n / 2];
+                }
+            }
+        }
         // the sky: a sparse sample's median and spread
         float[] sm = new float[2048];
         int m = 0;
@@ -45,7 +84,8 @@ public final class PointFinder {
         long stepS = Math.max(1, total / sm.length);
         for (long k = 0; k < total && m < sm.length; k += stepS) {
             int j = (int) (k / nx), i = (int) (k % nx);
-            sm[m++] = (raw.get((sy0 + 2 * j) * rowStride + sx0 + 2 * i) & 0xffff) - black;
+            int sxx = sx0 + 2 * i, syy = sy0 + 2 * j;
+            sm[m++] = (raw.get(syy * rowStride + sxx) & 0xffff) - black - (bg != null ? bg[block(sxx, syy, sx0, sy0, bw, bh)] : 0);
         }
         Arrays.sort(sm, 0, m);
         float sky = sm[m / 2];
@@ -53,7 +93,8 @@ public final class PointFinder {
         Arrays.sort(sm, 0, m);
         float sigma = Math.max(0.5f, 1.4826f * sm[m / 2]);
         // every green sample well over the sky: a first threshold, raised if too many (a lit cloud, the Moon)
-        float t = sky + Math.max(12 * sigma, 0.006f * range);
+        // (by day, where the sky's own patch is taken away first, a point needs less over it: Venus in a hazy sky is faint against it)
+        float t = sky + Math.max((daySky ? 8 : 12) * sigma, 0.006f * range);
         int[] bright = new int[MAX_BRIGHT];
         int nb;
         while (true) {
@@ -62,7 +103,7 @@ public final class PointFinder {
             for (int y = sy0; y < y1 && !full; y += 2) {
                 int row = y * rowStride;
                 for (int x = sx0; x < x1; x += 2) {
-                    if ((raw.get(row + x) & 0xffff) - black > t) {
+                    if ((raw.get(row + x) & 0xffff) - black - (bg != null ? bg[block(x, y, sx0, sy0, bw, bh)] : 0) > t) {
                         if (nb == MAX_BRIGHT) {
                             full = true;
                             break;
@@ -98,7 +139,7 @@ public final class PointFinder {
                 }
             }
             if (!peak) continue;
-            float fv = v - black;
+            float fv = v - black - (bg != null ? bg[block(x, y, sx0, sy0, bw, bh)] : 0);
             if (nc < MAX_CANDIDATES) {
                 cand[nc] = bright[b];
                 candV[nc++] = fv;
@@ -115,7 +156,7 @@ public final class PointFinder {
         MoonFinder.Spot best = null;
         double bestFlux = 0;
         for (int c = 0; c < nc; c++) {
-            MoonFinder.Spot p = measure(raw, rowStride, w, h, spec, cand[c] % w, cand[c] / w);
+            MoonFinder.Spot p = measure(raw, rowStride, w, h, spec, cand[c] % w, cand[c] / w, daySky);
             if (p == null) continue;
             if (p.samples > bestFlux) {
                 bestFlux = p.samples;
@@ -125,11 +166,17 @@ public final class PointFinder {
         return best != null ? best : s;
     }
 
+    /** The day background's block holding (x, y). */
+    static int block(int x, int y, int sx0, int sy0, int bw, int bh) {
+        int bi = Math.max(0, Math.min(bw - 1, (x - sx0) / DAY_BLOCK)), bj = Math.max(0, Math.min(bh - 1, (y - sy0) / DAY_BLOCK));
+        return bj * bw + bi;
+    }
+
     /**
      * The light round (px, py) measured: null if it isn't a small light (a broad patch, a hot pixel, too faint).
      * {@code samples} carries its light (counts over the sky, green), for choosing.
      */
-    static MoonFinder.Spot measure(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, int px, int py) {
+    static MoonFinder.Spot measure(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, int px, int py, boolean day) {
         if (px < SKY1 || py < SKY1 || px >= w - SKY1 || py >= h - SKY1) return null;
         int gp = MoonFinder.greenPlane(spec);
         float[] skyV = new float[(2 * SKY1 + 1) * (2 * SKY1 + 1)];
@@ -184,8 +231,9 @@ public final class PointFinder {
             }
         }
         // bright enough to be Jupiter's (forty times the sky's noise in its middle, even when the first exposure is far
-        // too short), small (little light in the ring), and not one pixel alone (a hot pixel has its light on one green)
-        if (core < 40 * sigma || maxG < 8 * sigma) return null;
+        // too short; Venus by day, 3.7, against a bright sky: twenty-five), small (little light in the ring), and not one
+        // pixel alone (a hot pixel has its light on one green)
+        if (core < (day ? 25 : 40) * sigma || maxG < (day ? 6 : 8) * sigma) return null;
         if (ring > 0.6 * core) return null;
         if (maxG > 0.8 * core && clipped < 2) return null;
         if (clipped > 0.8 * coreN) return null;

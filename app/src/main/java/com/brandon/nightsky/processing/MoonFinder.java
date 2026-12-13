@@ -159,6 +159,53 @@ public final class MoonFinder {
         return s;
     }
 
+    /**
+     * The bright parts' level and clipped share for one colour of the sensor's pattern ({@code colour}: 0 red, 1 green,
+     * 2 blue) over a spot found by {@link #find}: {level, clipped}, as {@link Spot#level} and {@link Spot#clipped} are
+     * for green (3.9: the low Sun is far redder than the Sun at noon, so its red is what burns white first).
+     */
+    public static double[] level(ShortBuffer raw, int rowStride, int w, int h, SensorSpec spec, Spot s, int colour) {
+        int pl = 0;
+        for (int p = 0; p < 4; p++) {
+            if (spec.cfa[p] == colour) {
+                pl = p;
+                break;
+            }
+        }
+        int px = pl & 1, py = pl >> 1;
+        float black = spec.black[pl], range = Math.max(1, spec.white - black);
+        int pStep = Math.max(2, (int) (s.r / 60) * 2);
+        int bx0 = Math.max(0, (int) (s.x - s.r - pStep)), bx1 = Math.min(w, (int) (s.x + s.r + pStep));
+        int by0 = Math.max(0, (int) (s.y - s.r - pStep)), by1 = Math.min(h, (int) (s.y + s.r + pStep));
+        // the threshold: a third of the way from the box's darkest to its brightest sample of the colour
+        float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+        for (int y = (by0 & ~1) + py; y < by1; y += pStep) {
+            int row = y * rowStride;
+            for (int x = (bx0 & ~1) + px; x < bx1; x += pStep) {
+                float v = ((raw.get(row + x) & 0xffff) - black) / range;
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+        }
+        if (hi <= lo) return new double[]{0, 0};
+        float t = lo + 0.3f * (hi - lo);
+        float[] lit = new float[((bx1 - bx0) / pStep + 2) * ((by1 - by0) / pStep + 2)];
+        int nl = 0, clipped = 0, satAt = (int) spec.white - 2;
+        for (int y = (by0 & ~1) + py; y < by1; y += pStep) {
+            int row = y * rowStride;
+            for (int x = (bx0 & ~1) + px; x < bx1; x += pStep) {
+                int raw16 = raw.get(row + x) & 0xffff;
+                float v = (raw16 - black) / range;
+                if (v <= t) continue;
+                if (nl < lit.length) lit[nl++] = v;
+                if (raw16 >= satAt) clipped++;
+            }
+        }
+        if (nl < 4) return new double[]{0, 0};
+        Arrays.sort(lit, 0, nl);
+        return new double[]{lit[Math.min(nl - 1, (int) Math.round(0.997 * (nl - 1)))], clipped / (double) nl};
+    }
+
     /** A crop of the RAW frame (w x h at x0, y0: even, so its colours line up), copied out. */
     public static short[] crop(ShortBuffer raw, int rowStride, int fw, int fh, int x0, int y0, int w, int h) {
         short[] out = new short[w * h];

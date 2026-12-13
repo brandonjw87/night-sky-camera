@@ -112,6 +112,8 @@ public final class SatSky {
         public boolean sunlit;
         /** Sun-satellite-observer angle (degrees) and the estimated magnitude (99 in shadow). */
         public double phaseDeg, mag = 99;
+        /** Its height above the ground (km, over the ellipsoid, near enough) and its speed (km/s, round the Earth's middle). */
+        public double heightKm = Double.NaN, speedKmS = Double.NaN;
     }
 
     /** The moment {@code jdUtc} at geodetic latitude and east longitude (radians) and height (km). */
@@ -137,6 +139,9 @@ public final class SatSky {
     public static boolean look(Sgp4 s, double stdMag, Moment m, Look out) {
         double[] r = new double[3], v = new double[3];
         if (!s.at(m.jdUtc, r, v)) return false;
+        double rr = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]), sinLat = rr > 0 ? r[2] / rr : 0;
+        out.heightKm = rr - Astro.EARTH_RADIUS_KM * (1 - sinLat * sinLat / 298.257223563);
+        out.speedKmS = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         double cg = Math.cos(m.gmst), sg = Math.sin(m.gmst);
         // TEME -> Earth-fixed: the frame turned by GMST; the velocity only for the light time, so no Earth-rotation term
         double x = cg * r[0] + sg * r[1], y = -sg * r[0] + cg * r[1], z = r[2];

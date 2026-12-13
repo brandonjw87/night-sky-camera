@@ -38,7 +38,8 @@ public final class NightWidget extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context c) {
-        SkyJob.cancel(c);
+        // the job also keeps the space station alerts going (3.6)
+        if (!new Prefs(c).stationAlerts()) SkyJob.cancel(c);
     }
 
     /** Redraws every Night Sky widget with what {@code g} says (nothing happens if there are none). */

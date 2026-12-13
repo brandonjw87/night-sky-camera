@@ -127,7 +127,7 @@ final class Locator {
         return cancel;
     }
 
-    private static Place of(Location l, String source) {
+    static Place of(Location l, String source) {
         Place p = new Place();
         p.latDeg = l.getLatitude();
         p.lonDeg = l.getLongitude();

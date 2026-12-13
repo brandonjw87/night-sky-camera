@@ -368,6 +368,67 @@ public final class Master {
         }
     }
 
+    /** A square cut from a master's picture (3.12 Mars goes backwards). */
+    public static final class Crop {
+        /** The square (its own x0..y1 are its whole), and where its top left pixel is in the picture. */
+        public RgbImage image;
+        public int ox, oy;
+        /** The picture's size, and its good part (the stack's crop), in the picture's pixels. */
+        public int width, height, goodX0, goodY0, goodX1, goodY1;
+    }
+
+    /**
+     * A square of the picture round (cx, cy), {@code half} pixels each way, cut to the picture: one spot measured without
+     * reading the whole picture (nor checking its hash). Null if it can't be read.
+     */
+    public static Crop readCrop(File f, int cx, int cy, int half) {
+        if (!f.isFile()) return null;
+        try {
+            RandomAccessFile raf = new RandomAccessFile(f, "r");
+            try {
+                ByteBuffer head = ByteBuffer.allocate(4 * HEADER_INTS).order(ByteOrder.LITTLE_ENDIAN);
+                raf.readFully(head.array());
+                if (head.getInt() != MAGIC || head.getInt() != FORMAT) return null;
+                int w = head.getInt(), h = head.getInt();
+                if (w <= 0 || h <= 0 || (long) w * h > 200_000_000L) return null;
+                Crop c = new Crop();
+                c.width = w;
+                c.height = h;
+                c.goodX0 = head.getInt();
+                c.goodY0 = head.getInt();
+                c.goodX1 = head.getInt();
+                c.goodY1 = head.getInt();
+                if (c.goodX1 <= c.goodX0 || c.goodY1 <= c.goodY0) {
+                    c.goodX0 = c.goodY0 = 0;
+                    c.goodX1 = w;
+                    c.goodY1 = h;
+                }
+                int ax = Math.max(0, cx - half), ay = Math.max(0, cy - half), bx = Math.min(w, cx + half + 1), by = Math.min(h, cy + half + 1);
+                if (bx - ax < 3 || by - ay < 3) return null;
+                RgbImage img = new RgbImage(bx - ax, by - ay);
+                c.image = img;
+                c.ox = ax;
+                c.oy = ay;
+                byte[] row = new byte[2 * img.width];
+                ByteBuffer rb = ByteBuffer.wrap(row).order(ByteOrder.LITTLE_ENDIAN);
+                for (int ch = 0; ch < 3; ch++) {
+                    float[] p = img.channel(ch);
+                    for (int y = ay; y < by; y++) {
+                        raf.seek(4L * HEADER_INTS + 2L * ((long) ch * w * h + (long) y * w + ax));
+                        raf.readFully(row);
+                        rb.clear();
+                        for (int x = 0; x < img.width; x++) p[(y - ay) * img.width + x] = Half.toFloat(rb.getShort());
+                    }
+                }
+                return c;
+            } finally {
+                raf.close();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** The masters of a session folder (descriptions only), newest first. */
     public static List<Meta> list(File sessionDir) {
         List<Meta> out = new ArrayList<Meta>();

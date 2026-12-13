@@ -68,6 +68,16 @@ final class MotionMonitor implements SensorEventListener {
         screenUp = up;
     }
 
+    /**
+     * 3.12 Comet: the phone propped or on a tripod, aimed at something low (a comet) rather than lying face up: taken as
+     * "screen-down" whichever way it faces, so it starts, focuses and captures once it's still. Set before {@link #start}.
+     */
+    private volatile boolean aimed;
+
+    void setAimed(boolean a) {
+        aimed = a;
+    }
+
     boolean screenUp() {
         return screenUp;
     }
@@ -119,7 +129,7 @@ final class MotionMonitor implements SensorEventListener {
             g[1] = e.values[1];
             g[2] = f * e.values[2];
             haveGravity = true;
-            if (g[2] > FACE_DOWN_Z) lastDisturbNs = t;
+            if (!aimed && g[2] > FACE_DOWN_Z) lastDisturbNs = t;
         } else if (type == Sensor.TYPE_ROTATION_VECTOR) {
             try {
                 SensorManager.getRotationMatrixFromVector(rot, e.values);
@@ -151,7 +161,7 @@ final class MotionMonitor implements SensorEventListener {
                 g[1] += a * (y - g[1]);
                 g[2] += a * (z - g[2]);
                 haveGravity = true;
-                if (g[2] > FACE_DOWN_Z) lastDisturbNs = t;
+                if (!aimed && g[2] > FACE_DOWN_Z) lastDisturbNs = t;
             }
             if (haveGravity) {
                 float dx = x - g[0], dy = y - g[1], dz = z - g[2];
@@ -174,7 +184,7 @@ final class MotionMonitor implements SensorEventListener {
 
     /** Screen facing the ground, back camera facing the sky (in a rehearsal: screen-up, camera against the table). */
     boolean faceDown() {
-        return haveGravity && g[2] < FACE_DOWN_Z;
+        return haveGravity && (aimed || g[2] < FACE_DOWN_Z); // 3.12 Comet: aimed, any way up
     }
 
     /** How long the phone has been screen-down and motionless, in ns (0 if it is not screen-down). */

@@ -122,6 +122,21 @@ public final class FocusSweep {
 
     private static final int COARSE = 0, FINE = 1, AROUND = 2, CHECK = 3, ZERO = 4, DONE = 5;
 
+    /** Frames scored at each setting when the phone is held in the hand (the Moonshot, Jupiter's moons). */
+    public static final int HAND_FRAMES = 5;
+
+    /**
+     * A hand-held setting's value from its frames' sharpness (3.4): the sharpest of them. The hand's shake only ever
+     * blurs a frame, so the sharpest of a few is the nearest to what the lens alone gives. The Moon's middle one of
+     * three (3.0 to 3.3) kept the shake's spread: over 200 simulated hands the focus landed up to 0.033 diopters off,
+     * and past 0.02 for one hand in 13; the sharpest of five, 0.010 at most (MoonFocusTest).
+     */
+    public static double handHeld(List<Double> sharpness) {
+        double best = 0;
+        for (double s : sharpness) if (s > best) best = s;
+        return best;
+    }
+
     public final Kind kind;
     public final Lens lens;
     /** What kind of sweep, and why it was chosen. */

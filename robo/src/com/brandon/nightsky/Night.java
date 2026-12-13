@@ -1450,6 +1450,17 @@ public class Night {
         // and the table, in Documents/NightSky for Excel
         String log = d == null ? "" : read(new File(d, "log.txt"));
         if (!log.contains("meteors: the list saved in Documents/NightSky as ")) Monkey.problem(scenario + ": the meteor table wasn't saved");
+        // the meteor highlights (3.6): the kept meteors cut out of the photo, a tile each, and on the result screen to share
+        File reel = null;
+        File[] fs = d == null ? null : d.listFiles();
+        if (fs != null) for (File x : fs) if (x.getName().endsWith("_meteors.jpg")) reel = x;
+        String reelLine = "";
+        for (String l : log.split("\n")) if (l.contains("Meteor highlights: ") || l.contains("no meteor highlights") || l.contains("no Meteor highlights")) reelLine = l.trim();
+        Monkey.say("  highlights: " + (reel == null ? "no picture" : reel.getName() + ", " + reel.length() + " bytes") + " | " + reelLine);
+        if (reel == null || !reelLine.contains("2 tiles")) Monkey.problem(scenario + ": no meteor highlights of the 2 kept meteors (" + reelLine + ")");
+        else if (reelLine.contains("in the gallery as") && findLabel("Share the meteors") == null) {
+            Monkey.problem(scenario + ": the result screen has no Share the meteors");
+        }
         Monkey.idle();
         run(500);
         // as the app comes again

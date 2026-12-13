@@ -1,5 +1,6 @@
 package com.brandon.nightsky.sim;
 
+import com.brandon.nightsky.processing.MoonFinder;
 import com.brandon.nightsky.processing.MoonGeo;
 import com.brandon.nightsky.processing.MoonLook;
 import com.brandon.nightsky.processing.MoonStack;
@@ -18,7 +19,8 @@ import java.util.Locale;
  * (its truss, arrays and modules, 2.4 px per 100 m, as at 500 km on the telephoto). The stack must find the station
  * in the frames where it is against the lit Moon, put it where it really was to a fraction of a pixel, keep those
  * frames out of the merge and lay each silhouette on the photo, leaving the rest of the photo as it was; and must
- * find nothing in the same burst without the station.
+ * find nothing in the same burst without the station. Since 3.4 also the robot's crossings and short crossings over a
+ * crescent, found when the Transit Hunter has one due.
  * <p>
  * Usage: TransitShotTest [out dir]
  */
@@ -32,6 +34,105 @@ public final class TransitShotTest {
 
     static double truthLum(MoonSim sim, double x, double y) {
         return 0.2126 * sim.truth(0, x, y) + 0.7152 * sim.truth(1, x, y) + 0.0722 * sim.truth(2, x, y);
+    }
+
+    /**
+     * The robot's crossings (3.4): its smaller Moon (the robot's telephoto), 9 s of frames, the station crossing 4 s in,
+     * tilted 20°. Two of these hands (107 on a gibbous Moon, 117 on a half) once lost the faint silhouette in their blurred
+     * frames; it is now followed along its track through them. And without the station, nothing.
+     */
+    static void robotCrossings(SensorSpec spec) {
+        int frames = 270;
+        double[][] lits = {{0.85, 0.99}, {0.40, 0.60}};
+        int[][] hands = {{107, 112}, {117, 103}};
+        int found = 0, tried = 0, made = 0;
+        StringBuilder log = new StringBuilder();
+        for (int l = 0; l < lits.length; l++) {
+            long t = MoonshotTest.find(MoonshotTest.utc(2026, 12, 1, 0, 0), lits[l][0], lits[l][1], 30);
+            MoonGeo.View v0 = MoonGeo.view(t, MoonshotTest.LAT, MoonshotTest.LON);
+            MoonSim sim = new MoonSim(t, MoonshotTest.LAT, MoonshotTest.LON, MoonshotTest.SCALE, v0.q, 4);
+            double r = sim.rPx, a = Math.toRadians(20), speed = 2 * r / 0.65, mid = frames / 30.0 * 0.45;
+            MoonStack.Options opt = new MoonStack.Options();
+            opt.expectedRadius = r;
+            opt.outUpPa = v0.q;
+            opt.brightLimbPa = v0.chi;
+            opt.transit = true;
+            for (int seed : hands[l]) {
+                sim.station = new double[]{-Math.sin(a) * 0.2 * r - speed * Math.cos(a) * mid, Math.cos(a) * 0.2 * r - speed * Math.sin(a) * mid,
+                        speed * Math.cos(a), speed * Math.sin(a), 28, 2.4};
+                MoonStack.Result res = MoonStack.stack(MoonshotTest.shoot(sim, frames, MoonFinder.side(r), seed, 0).frames, spec, opt, Progress.NONE);
+                tried++;
+                if (res.crossing != null) found++;
+                log.append(String.format(Locale.US, "%.0f%% lit, hand %d: %s; ", v0.illum * 100, seed, res.crossing == null ? "missed"
+                        : res.crossing.frames.length + " frames"));
+            }
+            sim.station = null;
+            MoonStack.Result none = MoonStack.stack(MoonshotTest.shoot(sim, frames, MoonFinder.side(r), 200 + l, 3 * l).frames, spec, opt, Progress.NONE);
+            if (none.crossing != null) made++;
+        }
+        System.out.println("== the robot's crossings: " + log);
+        check("the robot's crossings, blurred frames and all: every one found", found == tried, found + " of " + tried);
+        check("and without the station, nothing", made == 0, made + " made up");
+    }
+
+    /**
+     * Short crossings (3.4): a 38%-lit crescent crossed in eight directions, a fifth, nearly half and three fifths of a
+     * radius from the middle, the station over the lit part for 4 to 17 frames (the robot's Moonshot once missed one
+     * of 7). With the Transit Hunter's crossing due (when and how fast), a track through three candidates is followed
+     * when its frames show the station in one run; 3.3's search needed five candidates and missed 5 of these 14. Then
+     * bursts with a crossing due and no station: nothing made up.
+     */
+    static void shortCrossings(SensorSpec spec) {
+        int frames = 270;
+        long t = MoonshotTest.find(MoonshotTest.utc(2026, 12, 1, 0, 0), 0.30, 0.42, 30);
+        MoonGeo.View v0 = MoonGeo.view(t, MoonshotTest.LAT, MoonshotTest.LON);
+        MoonSim sim = new MoonSim(t, MoonshotTest.LAT, MoonshotTest.LON, MoonshotTest.SCALE, v0.q, 4);
+        double r = sim.rPx, cross = 0.65, speed = 2 * r / cross, mid = 4.0;
+        MoonStack.Options opt = new MoonStack.Options();
+        opt.expectedRadius = r;
+        opt.outUpPa = v0.q;
+        opt.brightLimbPa = v0.chi;
+        opt.transit = true;
+        opt.crossDueS = mid;
+        opt.crossSpeed = 2 / cross;
+        int tried = 0, found = 0, short5 = 0, foundShort5 = 0;
+        StringBuilder log = new StringBuilder();
+        for (int ai = 0; ai < 8; ai++) {
+            for (double off : new double[]{0.2, -0.45, 0.6}) {
+                double a = Math.toRadians(20 + 45 * ai);
+                sim.station = new double[]{-Math.sin(a) * off * r - speed * Math.cos(a) * mid, Math.cos(a) * off * r - speed * Math.sin(a) * mid,
+                        speed * Math.cos(a), speed * Math.sin(a), 28, 2.4};
+                // the frames with its middle over the lit Moon, as the robot counts them
+                int lit = 0;
+                for (int i = 0; i < frames; i++) {
+                    double tt = i / 30.0, sx = sim.station[0] + sim.station[2] * tt, sy = sim.station[1] + sim.station[3] * tt;
+                    if (Math.hypot(sx, sy) < 0.97 * r && sim.truth(1, sx, sy) > 0.05) lit++;
+                }
+                if (lit < 4) continue;
+                MoonStack.Result res = MoonStack.stack(MoonshotTest.shoot(sim, frames, MoonFinder.side(r), 1000 + ai * 10 + (int) (off * 10), 0).frames,
+                        spec, opt, Progress.NONE);
+                tried++;
+                boolean ok = res.crossing != null;
+                if (ok) found++;
+                if (lit >= 5 && lit <= 8) {
+                    short5++;
+                    if (ok) foundShort5++;
+                }
+                log.append(String.format(Locale.US, "%d° %+.2f: %d over the lit part, %s; ", 20 + 45 * ai, off, lit,
+                        ok ? res.crossing.frames.length + " found" : "missed"));
+            }
+        }
+        System.out.println(String.format(Locale.US, "== short crossings over a %.0f%% lit crescent: %s", v0.illum * 100, log));
+        check("crossings of 5 to 8 frames over the lit part: every one found", foundShort5 == short5, foundShort5 + " of " + short5);
+        check("all of them, down to 4 frames: 12 or more of 14", found >= 12 && tried == 14, found + " of " + tried);
+        sim.station = null;
+        int made = 0, bursts = 0;
+        for (int seed = 400; seed < 412; seed++) {
+            MoonStack.Result none = MoonStack.stack(MoonshotTest.shoot(sim, frames, MoonFinder.side(r), seed, seed % 3).frames, spec, opt, Progress.NONE);
+            bursts++;
+            if (none.crossing != null) made++;
+        }
+        check("a crossing due, no station: nothing made up", made == 0, made + " of " + bursts + " bursts");
     }
 
     public static void main(String[] args) throws Exception {
@@ -144,6 +245,8 @@ public final class TransitShotTest {
         MoonshotTest.Burst nb2 = MoonshotTest.shoot(sim, 180, 160, 23, 3);
         MoonStack.Result none2 = MoonStack.stack(nb2.frames, spec, opt, Progress.NONE);
         check("nor with clouds passing and another hand", none2.crossing == null, none2.crossing == null ? "" : none2.crossing.toString());
+        robotCrossings(spec);
+        shortCrossings(spec);
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }

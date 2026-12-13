@@ -14,6 +14,8 @@ import java.util.Locale;
  */
 public final class Preset {
     public static final String BACKYARD = "backyard", DARK = "dark", CLOUDY = "cloudy", QUICK = "quick", METEORS = "meteors";
+    /** 3.12 Comet: the phone propped or on a tripod, aimed at a comet with the Sky tab's Find. */
+    public static final String COMET = "comet";
 
     /** "backyard", "dark", "cloudy", "quick", "meteors", or "u" and a number for Brandon's own. */
     public String id = "";
@@ -99,6 +101,13 @@ public final class Preset {
         m.durationMin = 30;
         m.keepMeteors = true;
         l.add(m);
+        // 3.12 Comet: aimed low with Find, not lying face up; the usual star-aligned stack (a comet moves about a degree a
+        // day: in 4 minutes less than a pixel of the main camera), 4 minutes, frames of 4 s at most (the session's)
+        Preset k = new Preset();
+        k.id = COMET;
+        k.name = "Comet";
+        k.durationMin = 4;
+        l.add(k);
         for (Preset p : l) p.builtIn = true;
         return l;
     }
@@ -136,6 +145,7 @@ public final class Preset {
         if (keepSatellites) sb.append(", satellites and meteors kept");
         else if (keepMeteors) sb.append(", meteors kept");
         if (!"AUTO".equalsIgnoreCase(rejection)) sb.append(", rejection ").append(rejection.toLowerCase(Locale.US).replace('_', ' '));
+        if (COMET.equals(id)) sb.append(", the phone propped and aimed at the comet with Find, frames of 4 s at most"); // 3.12 Comet
         return sb.toString();
     }
 

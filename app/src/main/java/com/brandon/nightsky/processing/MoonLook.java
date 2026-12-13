@@ -882,15 +882,9 @@ public final class MoonLook {
     public static void captions(Painter p, Picture pic, String title, String caption, float size) {
         p.gradient(0, 0, pic.w, size * 2.6f, 0xC0000000, 0x00000000);
         p.gradient(0, pic.h - size * 2.6f, pic.w, pic.h, 0x00000000, 0xC0000000);
-        float tw = p.width(title, size * 1.15f, true);
-        p.text(title, (pic.w - tw) / 2f, size * 1.6f, size * 1.15f, true, 0xFFFFFFFF);
-        float cw = p.width(caption, size * 0.78f, false);
-        float cs = size * 0.78f;
-        if (cw > pic.w - 2 * size) {
-            cs *= (pic.w - 2 * size) / cw;
-            cw = p.width(caption, cs, false);
-        }
-        p.text(caption, (pic.w - cw) / 2f, pic.h - size * 1.0f, cs, false, 0xFFCFD8DC);
+        // 3.12 captions fit: the title too (only the caption was made smaller), each measured again at its new size
+        Captions.centred(p, title, pic.w / 2f, size * 1.6f, size * 1.15f, true, 0xFFFFFFFF, pic.w - 2 * size);
+        Captions.centred(p, caption, pic.w / 2f, pic.h - size * 1.0f, size * 0.78f, false, 0xFFCFD8DC, pic.w - 2 * size);
     }
 
     /** The caption under the photo: what it is, when, where from, how many frames. */

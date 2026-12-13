@@ -138,7 +138,7 @@ final class TrackPainter {
                 c.drawLine(x, y + 1.15f * r, x, y + 1.6f * r, dia);
                 text.setColor(0xFF9CFFC8);
                 String n = it.note.isEmpty() ? it.name : it.name + " · " + it.note;
-                c.drawText(n, x + 1.6f * r + 3 * unit, y + size * 0.35f, text);
+                c.drawText(n, CanvasPainter.beside(text, n, x, 1.6f * r + 3 * unit, w, 4 * unit), y + size * 0.35f, text); // 3.12 captions fit
                 continue;
             }
             if ("dwarf planet".equals(it.kind)) {
@@ -149,15 +149,17 @@ final class TrackPainter {
                 c.drawCircle(x, y, r, dash);
                 text.setColor(0xFFFFE6B8);
                 String n = it.note.isEmpty() ? it.name : it.name + " · " + it.note;
-                c.drawText(n, x + r + 3 * unit, y + size * 0.35f, text);
+                c.drawText(n, CanvasPainter.beside(text, n, x, r + 3 * unit, w, 4 * unit), y + size * 0.35f, text); // 3.12 captions fit
                 continue;
             }
             boolean mine = "mine".equals(it.kind);
             // a star named by you (2.3): in pink, with a heart
             ring.setColor(mine ? 0xE0FF8FC6 : 0xC0B8D8FF);
             c.drawCircle(x, y, r, ring);
-            text.setColor(mine ? 0xFFFF8FC6 : "planet".equals(it.kind) || "moon".equals(it.kind) ? 0xFFFFE6B8 : 0xFFC8E0FF);
-            c.drawText(mine ? "\u2665 " + it.name : it.name, x + r + 3 * unit, y + size * 0.35f, text);
+            text.setColor(mine ? 0xFFFF8FC6 : "planet".equals(it.kind) || "moon".equals(it.kind) ? 0xFFFFE6B8
+                    : "comet".equals(it.kind) ? 0xFF8CF5D2 : 0xFFC8E0FF); // 3.12 Comet: in the Sky Window's comet green
+            String n = mine ? "\u2665 " + it.name : it.name; // 3.12 captions fit: before the ring when it's near the right edge
+            c.drawText(n, CanvasPainter.beside(text, n, x, r + 3 * unit, w, 4 * unit), y + size * 0.35f, text);
         }
     }
     /**

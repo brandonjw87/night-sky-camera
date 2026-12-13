@@ -113,6 +113,13 @@ public final class BrightStars {
         return "";
     }
 
+    /** The 88 constellations' IAU abbreviations, in the order of their names. */
+    public static String[] abbreviations() {
+        String[] out = new String[CONSTELLATIONS.length];
+        for (int i = 0; i < out.length; i++) out[i] = CONSTELLATIONS[i][0];
+        return out;
+    }
+
     /** Full constellation name of an IAU abbreviation, or the abbreviation itself. */
     public static String constellation(String abbr) {
         String[] e = find(abbr);

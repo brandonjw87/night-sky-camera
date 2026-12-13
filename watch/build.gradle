@@ -11,8 +11,8 @@ android {
         applicationId 'com.brandon.nightsky.watch'
         minSdk 30
         targetSdk 34
-        versionCode 22
-        versionName '3.3'
+        versionCode 31
+        versionName '3.12'
     }
 
     sourceSets {

@@ -35,6 +35,7 @@ public final class SettingsFile {
             {"autoSite", "b"}, {"collectClear", "b"}, {"blend", "b"}, {"quick", "b"}, {"focusAssist", "b"},
             {"keepFramesGb", "i"}, {"remoteKey", "b"}, {"photoVideo", "b"}, {"hdrPhotos", "b"},
             {"intro", "i"}, {"earth", "b"}, {"brackets", "b"}, {"timelapse", "b"}, {"lapseStyle", "s"},
+            {"stationAlerts", "b"}, {"huntSounds", "b"},
     };
     /** What the app learned about the camera: keys starting with these (camera and system build follow), or equal. */
     static final String[][] LEARNED = {
@@ -47,6 +48,10 @@ public final class SettingsFile {
             "placeAlt", "placeAccuracy", "placeTime", "handPickedMs", "settingsMigrated", VERSION_KEY, PRESETS_KEY, SITES_KEY,
             // the paired watch (2.5): its key never leaves the phone, not even in a settings file
             "watch.key", "watch.name", "watch.pairedMs", "watch.relay",
+            // the space station alerts (3.6): the last one given and the next one set
+            "alertedPass", "nextAlertNorad", "nextAlertMs",
+            // the meteor shower night's reminder (3.6)
+            "showerReminder", "showerReminderAt",
     };
 
     private SettingsFile() {}

@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "about": "Comets worth looking for, from their orbits (J2000 ecliptic). T is the perihelion (JD, TT); H and K the brightness law m = H + 5 log(distance from us) + K log(distance from the Sun); shown from/to the evenings (local dates) the Sky Window draws it; gone the date Tonight says it's gone by.",
+  "sources": "Orbit: JPL's solution for 2P/Encke (epoch 2025 May 5; NASA, public domain), perihelion 2027 Feb 10.2 from the BAA's 2027 predictions (J. Shanklin, 12 Nov 2026); brightness law fitted to the BAA-based predictions (7.9 on 16 Jan, 6.4 on 25 Jan, 5.4 on 29 Jan, 4.2 on 1 Feb).",
+  "comets": [
+    {
+      "id": "encke",
+      "name": "Comet Encke",
+      "designation": "2P/Encke",
+      "T": 2461446.7,
+      "q": 0.339,
+      "e": 0.84711,
+      "i": 11.344,
+      "node": 334.01,
+      "peri": 187.28,
+      "H": 10.8,
+      "K": 14.2,
+      "from": "2027-01-10",
+      "to": "2027-02-02",
+      "gone": "2027-02-01",
+      "sizeKm": 4.8,
+      "story": "A ball of ice and dust about 5 km across that goes round the Sun every 3.3 years, the shortest of any known comet. Its crumbs are the Taurid meteors you see in November."
+    }
+  ]
+}

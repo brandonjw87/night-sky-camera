@@ -57,6 +57,8 @@ public final class StarLock {
         public long utcMs;
         /** The frame's own solution (camera bearings to J2000). */
         public SkySolver.Solution solution;
+        /** By day (3.7): the Sun set it ({@link SunLock}), not the stars; it has no solution and no stars. */
+        public boolean sun;
 
         /** "23 stars; the compass was 7° off". */
         public String describe() {

@@ -21,7 +21,7 @@ public final class SkyGuide {
     public static final class Item {
         /**
          * "constellation", "star", "planet", "moon", "object", "milky way", "mine" (a star named by you, 2.3), "spacecraft"
-         * (one of those leaving the Solar System, or L2) or "dwarf planet" (Pluto) (2.4).
+         * (one of those leaving the Solar System, or L2) or "dwarf planet" (Pluto) (2.4); "comet" (3.12).
          */
         public String kind, name;
         /** What its label adds to its name ("173 AU"), "" for nothing (2.4). */
@@ -314,6 +314,7 @@ public final class SkyGuide {
             }
             jupiterMoons(f, jdTt);
             deepSpace(f, jdTt);
+            comets(f, jdTt); // 3.12 Comet
             moon(f, jdUtc, sky);
         }
 
@@ -501,6 +502,24 @@ public final class SkyGuide {
      * The spacecraft leaving the Solar System, L2 (Webb's home) and Pluto (2.4), when they're in the picture: each named
      * where it is, with how far.
      */
+    /** 3.12 Comet: a comet bright enough to photograph (magnitude 9 or brighter) in the picture: ringed and named. */
+    private void comets(Frame f, double jdTt) {
+        for (Comets.Comet c : Comets.all()) {
+            Comets.Seen s = Comets.seen(c, jdTt);
+            if (s.mag > 9) continue;
+            double[] uv = f.near(s.dir);
+            if (uv == null || !inside(uv)) continue;
+            Item it = new Item("comet", c.name);
+            it.mag = s.mag;
+            it.x = uv[0];
+            it.y = uv[1];
+            it.where = where(uv[0], uv[1]);
+            items.add(it);
+            lines.add(c.name + " is in the picture (" + brightness(s.mag) + ", " + spot(uv[0], uv[1]) + "): a comet, its tail pointing "
+                    + "away from the Sun.");
+        }
+    }
+
     private void deepSpace(Frame f, double jdTt) {
         List<String> craft = new ArrayList<String>();
         for (Probes.Seen s : Probes.all(jdTt)) {
