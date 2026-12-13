@@ -66,6 +66,10 @@
 #                                    itself on the charger, screen-down at night (a camera that cuts to 4 s), the Tonight card's
 #                                    "Ready" line and the meteor plan's; 14 meteors counted on the paired watch (taps, a held
 #                                    fireball, the crown, a swipe) during a rehearsal left undisturbed; the shower picture's card
+#   robo/run.sh Cards                trading cards and the Family Album (3.12): Dad and Sam's week of 11 January 2027, Sam's card
+#                                    opened (his name in his colour) and turned over (his measurement, a bronze ribbon), Share
+#                                    (asked first, saved with no Exif, the share sheet's JPEG; names hidden), Show my cards (the
+#                                    rarest first, Dad's foil), Make the album page, Our winter on 21 March
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

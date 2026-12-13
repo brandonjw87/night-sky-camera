@@ -295,7 +295,7 @@ public final class AlbumPages {
         for (int i = 0; i < all.size() && i < WINTER; i++) p.best.add(all.get(i));
         p.together = all.size();
         p.line = "Our winter · " + p.together + (p.together == 1 ? " card" : " different cards") + (p.family ? " between you" : "")
-                + (p.best.isEmpty() ? "" : " · the best " + (p.best.size() == WINTER ? "twelve" : String.valueOf(p.best.size())));
+                + (p.together > WINTER ? " · the best twelve" : "");
         return p;
     }
 

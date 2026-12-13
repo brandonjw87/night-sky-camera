@@ -615,7 +615,7 @@ final class CardArt {
         page(cv, pg.dates.hashCode(), p);
         head(cv, pg.title, pg.dates, p);
         String line = pg.together + (pg.together == 1 ? " card" : " different cards") + (pg.family ? " between you" : "")
-                + (pg.best.size() >= AlbumPages.WINTER ? " · the best twelve" : "");
+                + (pg.together > AlbumPages.WINTER ? " · the best twelve" : "");
         words(p, 40, true, Color.WHITE);
         p.setTextAlign(Paint.Align.CENTER);
         CanvasPainter.fit(p, line, PAGE_W - 120);
