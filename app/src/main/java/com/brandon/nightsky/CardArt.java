@@ -258,19 +258,19 @@ final class CardArt {
         words(p, 36, false, SOFT);
         CanvasPainter.fit(p, f.days, W - 160);
         cv.drawText(f.days, 80, y, p);
-        float ry = y + 150;
+        float ry = y + 136;
         for (int i = 0; i < 3; i++) {
             float rx = W / 2f + (i - 1) * 300;
-            rosette(cv, rx, ry, 84, TradingCards.RIBBON_COLOURS[i], i < f.ribbons, String.valueOf(TradingCards.RIBBON_DAYS[i]), p);
+            rosette(cv, rx, ry, 76, TradingCards.RIBBON_COLOURS[i], i < f.ribbons, String.valueOf(TradingCards.RIBBON_DAYS[i]), p);
             words(p, 30, i < f.ribbons, i < f.ribbons ? Color.WHITE : FAINT);
             p.setTextAlign(Paint.Align.CENTER);
-            cv.drawText(TradingCards.RIBBON_DAYS[i] + " days", rx, ry + 168, p);
+            cv.drawText(TradingCards.RIBBON_DAYS[i] + " days", rx, ry + 182, p);
             p.setTextAlign(Paint.Align.LEFT);
         }
         words(p, 36, true, f.ribbons >= 3 ? TradingCards.RIBBON_COLOURS[2] : GOLD);
         p.setTextAlign(Paint.Align.CENTER);
         CanvasPainter.fit(p, f.next, W - 160);
-        cv.drawText(f.next, W / 2f, ry + 236, p);
+        cv.drawText(f.next, W / 2f, ry + 240, p);
         p.setTextAlign(Paint.Align.LEFT);
         // whose, and where it's from
         stroke(p, 2, 0x40FFFFFF);
@@ -627,13 +627,16 @@ final class CardArt {
             cv.drawText("No catches between 21 December and 20 March", PAGE_W / 2f, 700, p);
             p.setTextAlign(Paint.Align.LEFT);
         }
-        float tileS = 270, gapX = (PAGE_W - 120 - 3 * tileS) / 2f, rowH = 362, top = 420;
+        float tileS = 270, gapX = (PAGE_W - 120 - 3 * tileS) / 2f, rowH = 362;
+        // fewer than four rows: in the middle of the room for four
+        int rows = (Math.min(pg.best.size(), AlbumPages.WINTER) + 2) / 3;
+        float top = 420 + (4 - Math.max(1, rows)) * rowH / 2f;
         for (int i = 0; i < pg.best.size() && i < AlbumPages.WINTER; i++) {
             AlbumPages.Slot s = pg.best.get(i);
             float x = 60 + (i % 3) * (tileS + gapX), ty = top + (i / 3) * rowH;
             RectF box = new RectF(x, ty, x + tileS, ty + tileS);
             Bitmap sn = snapOf(ctx, albums, s.hunter, s.card.id);
-            tile(cv, box, s, sn, south, p);
+            tile(cv, box, s, sn, south, false, p);
             if (sn != null) sn.recycle();
             words(p, 30, true, Color.WHITE);
             p.setTextAlign(Paint.Align.CENTER);
@@ -672,6 +675,11 @@ final class CardArt {
 
     /** One catch on a page: its picture, its gem, "NEW" the week it was first caught, "BOTH SAW IT" across its foot. */
     static void tile(Canvas cv, RectF box, AlbumPages.Slot s, Bitmap snap, boolean south, Paint p) {
+        tile(cv, box, s, snap, south, true, p);
+    }
+
+    /** {@link #tile}, "NEW" left off when {@code marked} is false (Our winter: every card's new to it). */
+    static void tile(Canvas cv, RectF box, AlbumPages.Slot s, Bitmap snap, boolean south, boolean marked, Paint p) {
         Foils.Tier t = Foils.tier(s.card);
         float r = box.width() * 0.08f;
         picture(cv, box, r, s.card, t.colour, s.foil, snap, south, p);
@@ -680,7 +688,7 @@ final class CardArt {
         boolean two = t == Foils.Tier.RARE;
         cv.drawRoundRect(new RectF(box.left + g * 0.6f, box.top + g * 0.6f, box.left + g * (two ? 3.9f : 2.8f), box.top + g * 2.8f), g * 1.1f, g * 1.1f, p);
         gem(cv, t, box.left + g * 1.7f, box.top + g * 1.7f, g * 0.75f, t.colour, p);
-        if (s.fresh) {
+        if (s.fresh && marked) {
             words(p, box.width() * 0.085f, true, 0xFF1A1A1A);
             float nw = p.measureText("NEW") + g * 1.2f;
             RectF nb = new RectF(box.right - g * 0.6f - nw, box.top + g * 0.6f, box.right - g * 0.6f, box.top + g * 2.4f);
@@ -698,8 +706,8 @@ final class CardArt {
             cv.save();
             cv.clipPath(clip);
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom, new int[]{0x00FF4081, 0x40FF4081, 0x40FFEB3B, 0x4069F0AE,
-                    0x4040C4FF, 0x40B388FF, 0x00B388FF}, null, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom, new int[]{0x00FF4081, 0x30FF4081, 0x30FFEB3B, 0x3069F0AE,
+                    0x3040C4FF, 0x30B388FF, 0x00B388FF}, null, Shader.TileMode.CLAMP));
             cv.drawRect(box, p);
             p.setShader(null);
             cv.restore();
