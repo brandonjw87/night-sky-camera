@@ -172,8 +172,9 @@ public final class MeteorReel {
     public static Drawn paint(Painter p, Layout l, String title, TimeZone z) {
         Drawn d = new Drawn();
         float big = 58, small = l.size >= 500 ? 30 : l.size >= 400 ? 26 : 22;
-        p.text(title, PAD * 2, 84, big, true, 0xFFFFFFFF);
-        p.text(summary(l.tiles, z), PAD * 2, 130, 30, false, 0xFFB0BEC5);
+        // 3.12 captions fit: the night's title and its count, however long, across the reel
+        Captions.line(p, title, PAD * 2, 84, big, true, 0xFFFFFFFF, l.w - PAD * 4);
+        Captions.line(p, summary(l.tiles, z), PAD * 2, 130, 30, false, 0xFFB0BEC5, l.w - PAD * 4);
         for (Tile t : l.tiles) {
             d.tiles++;
             float x = t.px, y = t.py, s = t.size;

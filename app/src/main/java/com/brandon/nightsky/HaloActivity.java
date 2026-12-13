@@ -593,12 +593,14 @@ public final class HaloActivity extends Activity implements HaloCamera.Listener,
                 c.drawCircle((float) p[0], (float) p[1], 16 * d, sunP);
                 word.setColor(0xFFFFD54F);
                 word.setTextSize(13 * d);
-                c.drawText(locked ? "Sun (locked)" : "Sun", (float) p[0] + 20 * d, (float) p[1] + 5 * d, word);
+                String sun = locked ? "Sun (locked)" : "Sun"; // 3.12 captions fit: before the ring when the Sun is near the right edge
+                c.drawText(sun, CanvasPainter.beside(word, sun, (float) p[0], 20 * d, w, 4 * d), (float) p[1] + 5 * d, word);
             }
             if (caption) {
                 word.setTextSize(16 * d);
                 word.setColor(Color.WHITE);
                 String t = "Halo & Rainbow Hunter · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date());
+                CanvasPainter.fit(word, t, w - 24 * d); // 3.12 captions fit: on a narrow phone it ran off the right
                 c.drawText(t, 12 * d, h - 14 * d, word);
             }
         }

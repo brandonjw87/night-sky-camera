@@ -7334,11 +7334,18 @@ final class SessionController {
                 small.setShadowLayer(size / 6f, 0, 0, 0xC0000000);
             }
             b.setPixels(argb, 0, w, 0, 0, w, h);
+            // 3.12 captions fit: each frame from the full size, made smaller only if it would run off (a tall video's
+            // "+12 h 05 min   359.9°" at a seventeenth of its height didn't fit its width)
+            big.setTextSize(Math.max(14f, h / 17f));
+            small.setTextSize(big.getTextSize() * 0.62f);
             float pad = big.getTextSize() * 0.6f;
             int mins = (int) Math.round(minutes);
             String time = mins >= 60 ? String.format(Locale.US, "+%d h %02d min", mins / 60, mins % 60) : String.format(Locale.US, "+%d min", mins);
+            String line = String.format(Locale.US, "%s   %.1f\u00b0", time, degrees);
+            CanvasPainter.fit(big, line, w - 2 * pad);
+            CanvasPainter.fit(small, "THE EARTH'S TURN", w - 2 * pad);
             c.drawText("THE EARTH'S TURN", pad, h - pad - big.getTextSize() * 1.15f, small);
-            c.drawText(String.format(Locale.US, "%s   %.1f\u00b0", time, degrees), pad, h - pad, big);
+            c.drawText(line, pad, h - pad, big);
             b.getPixels(argb, 0, w, 0, 0, w, h);
         }
     }
@@ -7487,6 +7494,8 @@ final class SessionController {
                 small.setShadowLayer(size / 6f, 0, 0, 0xC0000000);
             }
             b.setPixels(argb, 0, w, 0, 0, w, h);
+            big.setTextSize(Math.max(14f, h / 17f)); // 3.12 captions fit, as the Earth's turn's
+            small.setTextSize(big.getTextSize() * 0.62f);
             float pad = big.getTextSize() * 0.6f;
             String time;
             if (wallMs > 0) {
@@ -7496,6 +7505,8 @@ final class SessionController {
                 time = mins >= 60 ? String.format(Locale.US, "+%d h %02d min", mins / 60, mins % 60) : String.format(Locale.US, "+%d min", mins);
             }
             String top = speedUp >= 1.5 ? String.format(Locale.US, "TIME LAPSE \u00b7 %d\u00d7 FASTER", Math.round(speedUp)) : "TIME LAPSE";
+            CanvasPainter.fit(big, time, w - 2 * pad);
+            CanvasPainter.fit(small, top, w - 2 * pad);
             c.drawText(top, pad, h - pad - big.getTextSize() * 1.15f, small);
             c.drawText(time, pad, h - pad, big);
             b.getPixels(argb, 0, w, 0, 0, w, h);

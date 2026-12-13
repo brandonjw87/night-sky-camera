@@ -897,12 +897,18 @@ public final class PlaneActivity extends Activity implements HaloCamera.Listener
                 c.drawRect(x - half, y - half, x + half, y + half, box);
                 String l1 = t.name;
                 String l2 = t.about.replaceFirst(", [0-9,]+ miles away$", "");
-                float lx = Math.min(w - word.measureText(l2) - 6 * d, x - half);
-                lx = Math.max(6 * d, lx);
+                // 3.12 captions fit: both lines made smaller if need be, and the wider kept on the picture
+                CanvasPainter.fit(word, l1, w - 12 * d);
+                float f1 = word.getTextSize(), w1 = word.measureText(l1);
+                word.setTextSize(12 * d);
+                CanvasPainter.fit(word, l2, w - 12 * d);
+                float f2 = word.getTextSize(), w2 = word.measureText(l2);
+                float lx = Math.max(6 * d, Math.min(w - Math.max(w1, w2) - 6 * d, x - half));
                 float ly = y + half + 18 * d;
                 if (ly > h - 40 * d) ly = y - half - 26 * d;
+                word.setTextSize(f1);
                 c.drawText(l1, lx, ly, word);
-                word.setTextSize(12 * d);
+                word.setTextSize(f2);
                 c.drawText(l2, lx, ly + 16 * d, word);
                 word.setTextSize(14 * d);
                 return;
@@ -929,7 +935,11 @@ public final class PlaneActivity extends Activity implements HaloCamera.Listener
                         c.drawPath(a, arrow);
                     }
                 }
-                c.drawText(t.name + " should be here", (float) p[0] - 70 * d, (float) p[1] + rr + 20 * d, word);
+                String here = t.name + " should be here"; // 3.12 captions fit: kept on the picture near either edge
+                CanvasPainter.fit(word, here, w - 12 * d);
+                float hw = word.measureText(here);
+                c.drawText(here, Math.max(6 * d, Math.min(w - hw - 6 * d, (float) p[0] - 70 * d)), (float) p[1] + rr + 20 * d, word);
+                word.setTextSize(14 * d);
                 return;
             }
             // off the picture: an arrow at the edge, pointing the way

@@ -72,6 +72,9 @@ public final class SpinTest {
         movie(out, hg);
         fullLane(out, hg);
         hunt(hg);
+        edge();
+        nearby();
+        comeBack();
         System.out.println(String.format(Locale.US, "  [%.0f s]", (System.currentTimeMillis() - t0) / 1000.0));
         System.out.println(failed == 0 ? "ALL PASS" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
@@ -1117,6 +1120,148 @@ public final class SpinTest {
     // for the robots (robo/Spin: the screen itself)
 
     /** The robots' fortnight: the diary as the Sunshot keeps it, each day's spin frame, and what was drawn. */
+    // ------------------------------------------------------------------------------------------------
+    // 3.12: near the edge, a turned picture
+
+    /**
+     * The Spin robot's fortnight from 2 January 2027, where 3.11 left the 5° group's last sighting as a group of its own:
+     * 67° out on a day the picture was turned 3.6° (the gravity sensor's error), it read 1.5°, 4.3° from the day before.
+     * Each track one drawn group and each drawn group one track (the -12° group's two turns apart), that sighting on the
+     * 5° group's track, and its turn still within 2% of the truth.
+     */
+    static void edge() {
+        System.out.println("== near the edge: the robot's fortnight from 2 January 2027 (a picture turned 3.6°)");
+        long keep = T0;
+        Robot rb = robotFortnight(MoonshotTest.utc(2027, 1, 2, 15, 0));
+        Map<String, Integer> tracksOf = new HashMap<String, Integer>();
+        boolean each = true;
+        String names = "";
+        for (SunSpin.Track k : rb.report.tracks) {
+            String g = rb.groupName(k.name());
+            names += k.name() + " (" + (g.isEmpty() ? "?" : g) + ", " + k.seen.size() + " seen) ";
+            if (g.isEmpty()) each = false;
+            else tracksOf.put(g, (tracksOf.containsKey(g) ? tracksOf.get(g) : 0) + 1);
+        }
+        for (Map.Entry<String, Integer> e : tracksOf.entrySet()) each &= e.getValue() == (e.getKey().equals("-12°") ? 2 : 1);
+        check("each track one drawn group, each group one track (the -12° group's two turns)", each && tracksOf.size() == 5, names);
+        SunSpin.Track five = null;
+        for (SunSpin.Track k : rb.report.tracks) if (rb.groupName(k.name()).equals("5°")) five = k;
+        SunSpin.Sighting far = five == null ? null : five.last();
+        double[] truth = far == null ? null : rb.where(five.name(), far.ms);
+        double turn = far == null ? Double.NaN : rb.lane.upErr.get(far.day);
+        check("  the 5° group's last sighting, 60° or more out and read 2.5° or more off by a turned picture, on its own track", far != null
+                        && far.cmd > 60 && Math.abs(far.lat - truth[0]) > 2.5,
+                far == null ? "no 5° track" : String.format(Locale.US, "%.1f° out, read %.2f° (truly %.2f°) on a day turned %.1f°", far.cmd, far.lat, truth[0], turn));
+        double want = five == null || five.fit == null ? Double.NaN : rb.trueSyn(five.name());
+        check("  its turn within 2% of the truth", five != null && five.fit != null && Math.abs(five.fit.tSyn / want - 1) <= 0.02,
+                five == null || five.fit == null ? "no fit" : String.format(Locale.US, "%.2f days against %.2f", five.fit.tSyn, want));
+        // the truth's sums read the fortnight's day 0: put back the rest of the test's
+        T0 = keep;
+    }
+
+    /**
+     * The Spin robot's fortnight on 12 December 2026, where the -12° group's turn before (seen on three days only) was
+     * measured 0.6° a day fast and carried 13° past where it came back round, so it wasn't "back from the far side": its
+     * own turn and the law's, each counted by how sure it is, bring it within the 12°.
+     */
+    static void comeBack() {
+        System.out.println("== back round the far side: the robot's fortnight on 12 December 2026 (a turn measured over three days)");
+        long keep = T0;
+        Robot rb = robotFortnight(MoonshotTest.utc(2026, 12, 12, 17, 11));
+        SunSpin.Track before = null, now = null;
+        for (SunSpin.Track k : rb.report.tracks) {
+            if (!rb.groupName(k.name()).equals("-12°")) continue;
+            if (rb.last(k.name()) < rb.t0 - 10 * DAY) before = k;
+            else now = k;
+        }
+        double fast = before == null || before.fit == null ? Double.NaN : before.fit.omega - SunSpin.law(before.lat());
+        check("the -12° group's turn before: seen over three days, measured 0.4° a day or more off the law", before != null && before.fit != null
+                && before.fit.span < 4 && Math.abs(fast) >= 0.4, String.format(Locale.US, "%+.2f° a day", fast));
+        check("  its track now back from it, and the card", before != null && now != null && now.back == before && rb.report.has("day:return"),
+                now == null ? "no track" : now.back == null ? "not linked" : "from " + now.back.name());
+        T0 = keep;
+    }
+
+    /**
+     * Two real groups at nearby latitudes (5° apart, 6-10° apart in longitude) crossing the disk side by side with no
+     * NOAA numbers, each day's picture turned by the gravity sensor's error (1.5°), 400 fortnights both living and 400
+     * with the leading one dying on the way: a track must not mix them (a sighting turned toward its neighbour's
+     * latitude near the edge went to the neighbour's track 14 times in 400 in 3.11, which ranked by the angle alone), nor
+     * a group be split.
+     */
+    static void nearby() {
+        System.out.println("== two groups at nearby latitudes, pictures turned");
+        for (boolean dies : new boolean[]{false, true}) {
+            int merged = 0, split = 0, n = 400;
+            for (int tr = 0; tr < n; tr++) {
+                int[] r = pair(new Random(7000 + tr), dies, 5);
+                if (r[0] > 0) merged++;
+                if (r[1] > 0) split++;
+            }
+            check(dies ? "  the leading one dying on the way: kept apart, and the other one track" : "two groups 5° apart, side by side: kept apart, each one track",
+                    merged <= n / 100 && split <= n / 40, String.format(Locale.US, "mixed in %d of %d fortnights, one split in %d", merged, n, split));
+        }
+    }
+
+    /** One fortnight of the two groups: {tracks mixing them, groups split into more than one track}. */
+    static int[] pair(Random rnd, boolean dies, double sep) {
+        double latP = 4 + 16 * rnd.nextDouble(), dLon = 6 + 4 * rnd.nextDouble();
+        double[] lat = {latP, latP + sep}, cmd0 = {-72, -72 - dLon};
+        double rate = SunSpin.law(latP + sep / 2), dieAt = dies ? 5 + 3 * rnd.nextDouble() : 1e9;
+        double[] wl = new double[2], wb = new double[2];
+        List<SunDiary.Entry> d = new ArrayList<SunDiary.Entry>();
+        List<int[]> who = new ArrayList<int[]>();
+        for (int day = 0; day < 15; day++) {
+            for (int g = 0; g < 2; g++) {
+                wl[g] += 0.45 * rnd.nextGaussian();
+                wb[g] += 0.2 * rnd.nextGaussian();
+            }
+            if (rnd.nextDouble() > 0.7) continue;
+            double t = day + 0.1 * rnd.nextGaussian(), turn = 1.5 * rnd.nextGaussian() * DEG;
+            SunDiary.Entry e = new SunDiary.Entry();
+            e.ms = MC_BASE + Math.round(t * DAY);
+            e.day = "t" + e.ms;
+            e.p = 0;
+            e.b0 = MC_B0;
+            e.l0 = MoonGeo.norm360(-(SunGeo.CARRINGTON_RATE - MC_DETA) * t);
+            List<Integer> ids = new ArrayList<Integer>();
+            for (int g = 0; g < 2; g++) {
+                if (g == 0 && t >= dieAt) continue;
+                double cmd = cmd0[g] + (rate - MC_DETA) * t + wl[g], la = lat[g] + wb[g];
+                double[] mid = turned(la, cmd, turn, rnd), lead = turned(la - 0.3, cmd + 2.6, turn, rnd);
+                // SunSpots looks out to 0.94 of the radius (70°)
+                if (mid == null || mid[2] < 0.342) continue;
+                e.regions.add(new double[]{0, mid[0], MoonGeo.norm360(e.l0 + mid[1]), mid[2], 480 + 20 * rnd.nextGaussian(), 2, 8 + 0.5 * rnd.nextGaussian(),
+                        lead == null ? Double.NaN : lead[0], lead == null ? Double.NaN : MoonGeo.norm360(e.l0 + lead[1])});
+                ids.add(g);
+            }
+            if (e.regions.isEmpty()) continue;
+            d.add(e);
+            int[] a = new int[ids.size()];
+            for (int i = 0; i < a.length; i++) a[i] = ids.get(i);
+            who.add(a);
+        }
+        SunSpin.Report rep = SunSpin.report(d);
+        int mixed = 0;
+        int[] tracks = new int[2];
+        for (SunSpin.Track k : rep.tracks) {
+            Set<Integer> s = new HashSet<Integer>();
+            for (SunSpin.Sighting x : k.seen) s.add(who.get(x.day)[x.group]);
+            if (s.size() > 1) mixed++;
+            for (int g : s) tracks[g]++;
+        }
+        return new int[]{mixed, (tracks[0] > 1 ? 1 : 0) + (tracks[1] > 1 ? 1 : 0)};
+    }
+
+    /** A place on the Sun as a picture turned by {@code turn} (radians) sees it, placed to 0.0033 radii: {lat, cmd, mu}; null if behind. */
+    static double[] turned(double lat, double cmd, double turn, Random rnd) {
+        double[] p = toDisk(lat, cmd, MC_B0);
+        if (p[2] <= 0) return null;
+        double x = p[0] * Math.cos(turn) - p[1] * Math.sin(turn) + rnd.nextGaussian() * 0.0033;
+        double y = p[0] * Math.sin(turn) + p[1] * Math.cos(turn) + rnd.nextGaussian() * 0.0033;
+        return fromDisk(x, y, MC_B0);
+    }
+
     public static final class Robot {
         /** The diary as the Sunshot's preferences keep it (version 2, newest first). */
         public final String diary;
@@ -1127,7 +1272,7 @@ public final class SpinTest {
         public final List<Long> spinDays = new ArrayList<Long>();
         final Lane lane;
         /** The diary's tracks, for their sightings: the truth's line goes through where the drawn groups really were then. */
-        final SunSpin.Report report;
+        public final SunSpin.Report report; // 3.12: the robot checks its Galileo and race cards against it
         final Map<SunSpin.Track, Integer> whose = new IdentityHashMap<SunSpin.Track, Integer>();
 
         Robot(Lane lane) {

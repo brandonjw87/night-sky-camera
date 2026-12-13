@@ -1197,6 +1197,7 @@ public final class RainbowActivity extends Activity implements HaloCamera.Listen
                 word.setTextSize(16 * d);
                 word.setColor(Color.WHITE);
                 String t = "Rainbow Lab · " + new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(new Date());
+                CanvasPainter.fit(word, t, w - 24 * d); // 3.12 captions fit
                 c.drawText(t, 12 * d, h - 14 * d, word);
             }
         }

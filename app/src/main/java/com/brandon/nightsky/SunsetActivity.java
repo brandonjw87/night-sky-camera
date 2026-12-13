@@ -943,10 +943,14 @@ public final class SunsetActivity extends Activity implements MoonCamera.Listene
         t.setTextSize(40);
         t.setShadowLayer(4, 0, 0, Color.BLACK);
         t.setTextAlign(Paint.Align.CENTER);
-        c.drawText(String.format(Locale.US, "%.0f%% squashed", 100 * (1 - look.ratio)), p.w / 2f, p.h - 60, t);
+        String squashed = String.format(Locale.US, "%.0f%% squashed", 100 * (1 - look.ratio));
+        CanvasPainter.fit(t, squashed, p.w - 20); // 3.12 captions fit: a small picture keeps its words
+        c.drawText(squashed, p.w / 2f, p.h - 60, t);
         if (!Double.isNaN(look.predictedRatio)) {
             t.setTextSize(30);
-            c.drawText(String.format(Locale.US, "the textbook: %.0f%%", 100 * (1 - look.predictedRatio)), p.w / 2f, p.h - 20, t);
+            String book = String.format(Locale.US, "the textbook: %.0f%%", 100 * (1 - look.predictedRatio));
+            CanvasPainter.fit(t, book, p.w - 20);
+            c.drawText(book, p.w / 2f, p.h - 20, t);
         }
         return bm;
     }

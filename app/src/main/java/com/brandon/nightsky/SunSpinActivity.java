@@ -517,8 +517,14 @@ public final class SunSpinActivity extends Activity {
         Bitmap draw(int[] frame, String caption) {
             bm.eraseColor(Color.BLACK);
             bm.setPixels(frame, 0, SIDE, 0, 0, SIDE, SIDE);
+            // 3.12 captions fit: each line made smaller, never larger, if it would run off the frame
+            String north = "North up · the spots ride left to right as the Sun turns";
+            big.setTextSize(26);
+            CanvasPainter.fit(big, caption, SIDE - 16);
             cv.drawText(caption, SIDE / 2f, SIDE + 28, big);
-            cv.drawText("North up · the spots ride left to right as the Sun turns", SIDE / 2f, SIDE + 52, small);
+            small.setTextSize(16);
+            CanvasPainter.fit(small, north, SIDE - 16);
+            cv.drawText(north, SIDE / 2f, SIDE + 52, small);
             return bm;
         }
 

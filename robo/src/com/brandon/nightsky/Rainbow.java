@@ -432,6 +432,8 @@ public class Rainbow {
     /** What the screen showed for a measure: the headline, the line under it, the story, and the picture. */
     static final class Shown {
         String head = "", sub = "", story = "", kicker = "";
+        /** The Lab's log line for this measure (its numbers to two places). */
+        String log = "";
         Bitmap picture;
         RainbowActivity.Chart chart;
         Button share, again;
@@ -454,9 +456,11 @@ public class Rainbow {
         boolean working = bar.getVisibility() == View.VISIBLE && !mb.isEnabled() && ShadowMediaActionSound.getPlayCount(MediaActionSound.SHUTTER_CLICK) == clicks + 1;
         long t0 = System.currentTimeMillis();
         fld.waitFor(() -> Moon.field(a, "job") == null && rb.getChildCount() > 0 && rb.getChildAt(0) != before, 180_000);
-        say(String.format(Locale.US, "  (%s measured in %.1f s) %s", what, (System.currentTimeMillis() - t0) / 1000.0, lastLog()));
+        String log = lastLog();
+        say(String.format(Locale.US, "  (%s measured in %.1f s) %s", what, (System.currentTimeMillis() - t0) / 1000.0, log));
         check(what + ": Measure on, tapped: the click, the bar, the button off while it works", on && working, bar.getText().toString());
         Shown s = new Shown();
+        s.log = log;
         List<TextView> tv = new ArrayList<TextView>();
         collect(rb, tv);
         if (tv.size() > 0) s.head = tv.get(0).getText().toString();
@@ -535,11 +539,12 @@ public class Rainbow {
         check("  from the gap: within 0.002; the gap Descartes's for that index, and within 0.15° of the drawn water's", Math.abs(gap[1] - WATER_D) < 0.002
                 && Math.abs(gap[0] - gapAtN) < 0.08 && Math.abs(gap[0] - gapDrawn) < 0.15,
                 String.format(Locale.US, "%.1f°: %.4f (Descartes's gap there %.3f°, the drawn water's %.3f°)", gap[0], gap[1], gapAtN, gapDrawn));
-        // the second bow's flat top, measured on the camera's YUV frames, comes out ~0.2° in (probed on this scene straight
-        // from RainbowSim: 51.61°; through the YUV frame's round trip: 51.40°; drawn 51.67°): within 0.35°
+        // the second bow from the camera's YUV frames: 3.11 found it at 51.40° against 51.67° drawn (the camera's colours
+        // cut toward zero, and its top looked for with the sky in it); 3.12: within 0.1°, as the words give it
         double[] second = nums(s.story, "The second bow is ([0-9.]+)° out \\(the textbook's: ([0-9.]+)°\\), with its colours the other way round");
-        check("  the second bow within 0.35° of the drawn one's, the textbook's within 0.15°, its colours turned round", Math.abs(second[0] - shot.peak2) < 0.35
-                && Math.abs(second[1] - shot.peak2) < 0.15, String.format(Locale.US, "%.1f° (the textbook's %.1f°) against %.3f°", second[0], second[1], shot.peak2));
+        check("  the second bow within 0.1° of the drawn one's (as the words round it), the textbook's too, its colours turned round",
+                Math.abs(second[0] - shot.peak2) < 0.1 + 0.05 && Math.abs(second[1] - shot.peak2) < 0.1 + 0.05 && Math.abs(secondPeak(s) - shot.peak2) < 0.1,
+                String.format(Locale.US, "%.1f° (the textbook's %.1f°; %.3f° before rounding) against %.3f°", second[0], second[1], secondPeak(s), shot.peak2));
         double[] spread = nums(s.story, "Red is on the outside and blue inside, ([0-9.]+)° apart; the textbook's are ([0-9.]+)° apart\\.");
         check("  red outside, blue inside, spread half a degree or more", spread[0] >= 0.5 && spread[1] >= 0.5, s.story.contains("Red is on the outside") ? "" : "not said");
         check("  Alexander's dark band", s.story.contains("% darker than inside the main bow: Alexander's dark band"), "");
@@ -1144,6 +1149,12 @@ public class Rainbow {
         Set<String> s = new HashSet<String>();
         for (String k : h.caught.keySet()) if (k.startsWith("bow:") || k.startsWith("day:")) s.add(k);
         return s.toString();
+    }
+
+    /** The second bow's brightest ring as the Lab logged it (to two places; NaN if none). */
+    static double secondPeak(Shown s) {
+        Matcher m = Pattern.compile(" second ([0-9.]+) gap-n ").matcher(s.log);
+        return m.find() ? Double.parseDouble(m.group(1)) : Double.NaN;
     }
 
     static String lastLog() {

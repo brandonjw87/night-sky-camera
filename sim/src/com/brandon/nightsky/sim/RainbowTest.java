@@ -3,6 +3,7 @@ package com.brandon.nightsky.sim;
 import com.brandon.nightsky.processing.HaloOptics;
 import com.brandon.nightsky.processing.RainbowLook;
 import com.brandon.nightsky.processing.RainbowOptics;
+import com.brandon.nightsky.processing.YuvFrame;
 
 import java.io.File;
 import java.util.Locale;
@@ -45,6 +46,7 @@ public final class RainbowTest {
         water();
         airy();
         colours();
+        decode();
         scenes();
         refusals();
         cards();
@@ -256,12 +258,15 @@ public final class RainbowTest {
             check("  its brightest ring within 0.2° of the drawn one's", Math.abs(r1.peak - shot1.peak1) < 0.2, f("%.3f against %.3f", r1.peak, shot1.peak1));
             check("  water's index within 0.005 from the main bow", Math.abs(r1.n - s1.nD) < 0.005, f("%.4f against %.4f", r1.n, s1.nD));
             check("  within 0.002 from the gap between the bows", Math.abs(r1.nGap - s1.nD) < 0.002, f("%.4f ± %.4f", r1.nGap, r1.nGapSigma));
-            check("  the second bow within 0.2° of the drawn one's", Math.abs(r1.peak2 - shot1.peak2) < 0.2, f("%.3f against %.3f", r1.peak2, shot1.peak2));
+            check("  the second bow within 0.1° of the drawn one's (3.12: in its own light, the sky taken away)", Math.abs(r1.peak2 - shot1.peak2) < 0.1,
+                    f("%.3f against %.3f", r1.peak2, shot1.peak2));
             check("  the cards: own, measured, colours, water, second, the daytime rainbows",
                     r1.cards.contains("bow:own") && r1.cards.contains("bow:measured") && r1.cards.contains("bow:colours") && r1.cards.contains("bow:index")
                             && r1.cards.contains("bow:second") && r1.cards.contains("day:rainbow") && r1.cards.contains("day:rainbow2"), r1.cards.toString());
             check("  words beside the textbook's", RainbowLook.words(r1).size() >= 5 && RainbowLook.headline(r1).contains("double"), RainbowLook.words(r1).get(1));
         }
+
+        cameraFrames();
 
         RainbowSim.Scene s6 = doubleBow();
         s6.name = "the same, the compass 10° out and the tilt 1.5° out";
@@ -401,6 +406,95 @@ public final class RainbowTest {
         RainbowLook.Result rm = RainbowLook.measure(mf, null);
         check("a moonbow (the Moon behind you): measured, its card", rm.found && rm.cards.contains("bow:moon") && RainbowLook.headline(rm).contains("moonbow"),
                 rm.refusal + " " + rm.cards);
+    }
+
+    /**
+     * The camera's YUV frames turned back into colours (3.12, {@link YuvFrame}: the Day tab's camera's decode): every
+     * colour comes back within a level, and on average right, the grey-blue of a rainy sky too. 3.10 cut the colours
+     * toward zero instead of rounding them, half a level too red and too dim in blue on average, with green stuck at
+     * the brightness for nearly grey pixels; and a picture turned upright the way the sensor lies.
+     */
+    static void decode() {
+        System.out.println("== the camera's colours (YUV)");
+        // every whole Y, U and V of a grey-blue sky (U above 128, V below) against the exact sums: within half a level,
+        // and right on average (3.10's cut colours were half a level too red and half a level too dim in blue)
+        double worstHalf = 0;
+        double[] sum = new double[3];
+        int n = 0;
+        for (int y = 60; y <= 220; y++) {
+            for (int u = 128; u <= 150; u++) {
+                for (int v = 108; v <= 128; v++) {
+                    double R = y + 1.402 * (v - 128), G = y - 0.344136 * (u - 128) - 0.714136 * (v - 128), B = y + 1.772 * (u - 128);
+                    if (R < 0 || G < 0 || B < 0 || R > 255 || G > 255 || B > 255) continue;
+                    int px = YuvFrame.argb(y, u, v);
+                    double dr = ((px >> 16) & 255) - R, dg = ((px >> 8) & 255) - G, db = (px & 255) - B;
+                    worstHalf = Math.max(worstHalf, Math.max(Math.abs(dr), Math.max(Math.abs(dg), Math.abs(db))));
+                    sum[0] += dr;
+                    sum[1] += dg;
+                    sum[2] += db;
+                    n++;
+                }
+            }
+        }
+        check("a grey-blue sky's colours decoded to the nearest level", n > 50000 && worstHalf <= 0.5001, f("worst %.3f over %d", worstHalf, n));
+        check("  and right on average: red, green and blue", Math.abs(sum[0] / n) < 0.05 && Math.abs(sum[1] / n) < 0.05 && Math.abs(sum[2] / n) < 0.05,
+                f("%+.3f %+.3f %+.3f levels", sum[0] / n, sum[1] / n, sum[2] / n));
+        // a camera's whole round trip, each pixel its own colours: every 8-bit colour back within a level
+        int worst = 0;
+        for (int r = 0; r < 256; r += 3) {
+            for (int g = 0; g < 256; g += 3) {
+                for (int b = 0; b < 256; b += 3) {
+                    double l = 0.299 * r + 0.587 * g + 0.114 * b;
+                    int px = YuvFrame.argb(RainbowSim.level(l), RainbowSim.level(128 + (b - l) / 1.772), RainbowSim.level(128 + (r - l) / 1.402));
+                    worst = Math.max(worst, Math.max(Math.abs(((px >> 16) & 255) - r), Math.max(Math.abs(((px >> 8) & 255) - g), Math.abs((px & 255) - b))));
+                }
+            }
+        }
+        check("  every colour through the camera and back within a level", worst <= 1, f("worst %d", worst));
+        // a picture through the sensor (turned a quarter) and back: each corner where it was
+        int w = 64, h = 96;
+        int[] pic = new int[w * h];
+        java.util.Arrays.fill(pic, 0xFF808080);
+        int[] at = {0, w - 1, (h - 1) * w, h * w - 1}, col = {0xFFF02020, 0xFF20F020, 0xFF2020F0, 0xFFF0F020};
+        for (int k = 0; k < 4; k++) {
+            for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++) pic[at[k] + (k >= 2 ? -dy : dy) * w + (k % 2 == 1 ? -dx : dx)] = col[k];
+        }
+        int[] back = RainbowSim.throughCamera(pic, w, h);
+        boolean corners = true;
+        for (int k = 0; k < 4; k++) {
+            int c = back[at[k]];
+            int want = col[k];
+            for (int sh = 0; sh <= 16; sh += 8) corners &= Math.abs(((c >> sh) & 255) - ((want >> sh) & 255)) <= 2;
+        }
+        check("  a picture through the sensor (lying a quarter turned) and back upright: each coloured corner where it was", corners, "");
+    }
+
+    /**
+     * The double bow as the phone's camera hands it over (3.12): YUV with the colours at half size, decoded by the app's
+     * own {@link YuvFrame}. From those frames 3.11's Rainbow robot found the second bow 0.27° in (51.40° against 51.67°)
+     * where this test's frames, straight from the simulator, showed nothing: the decode cut the colours toward zero.
+     * The Sun in three places (the robot's December morning in the south-east, a spring morning, an afternoon).
+     */
+    static void cameraFrames() throws Exception {
+        for (double az : new double[]{146, 105, 250}) {
+            RainbowSim.Scene s = doubleBow();
+            s.name = f("the double bow through the camera's frames, the Sun at %.0f°", az);
+            s.sunAz = az;
+            s.headingErr = 9;
+            RainbowSim.Shot shot = RainbowSim.draw(s);
+            long t0 = System.currentTimeMillis();
+            int[] cam = RainbowSim.throughCamera(shot.argb, shot.w, shot.h);
+            RainbowLook.Result r = RainbowLook.measure(new RainbowLook.Frame(cam, shot.w, shot.h, shot.f, shot.viewToEnu, shot.light), null);
+            System.out.println(f("  -- %s: measured %.1f s", s.name, (System.currentTimeMillis() - t0) / 1000.0));
+            if (r.found && r.second) System.out.println(f("     peak %.3f° (drawn %.3f°), second %.3f° (drawn %.3f°, textbook %.3f°), n from gap %.4f", r.peak, shot.peak1,
+                    r.peak2, shot.peak2, r.peak2Textbook, r.nGap));
+            check(s.name + ": a double bow", r.found && r.second, r.refusal);
+            if (!r.found || !r.second) continue;
+            check("  the second bow within 0.1° of the drawn one's, the textbook's too", Math.abs(r.peak2 - shot.peak2) < 0.1
+                    && Math.abs(r.peak2Textbook - shot.peak2) < 0.1, f("%.3f (the textbook's %.3f) against %.3f", r.peak2, r.peak2Textbook, shot.peak2));
+            check("  the main bow within 0.2°, water's index from the gap within 0.002", Math.abs(r.peak - shot.peak1) < 0.2 && Math.abs(r.nGap - s.nD) < 0.002,
+                    f("%.3f against %.3f, %.4f", r.peak, shot.peak1, r.nGap));
+        }
     }
 
     static void refusals() throws Exception {

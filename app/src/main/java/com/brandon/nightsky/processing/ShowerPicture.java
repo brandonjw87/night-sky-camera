@@ -920,6 +920,19 @@ public final class ShowerPicture {
     }
 
     /**
+     * The title (in capitals), its subtitle and the clock across the top of a picture {@code w} px wide. 3.12: the title
+     * kept clear of the clock on its right and each made smaller, never larger, to fit (sim/CaptionTest tries the longest).
+     */
+    public static void heading(Painter g, int w, float s, String title, String subtitle, String clock, boolean gold) {
+        float pad = 34 * s;
+        boolean timed = clock != null && !clock.isEmpty();
+        float cs = 50 * s, cw = timed ? g.width(clock, cs, true) : 0;
+        Captions.line(g, title.toUpperCase(Locale.US), pad, pad + 58 * s, 62 * s, true, gold ? GOLD : WHITE, w - 2 * pad - (timed ? cw + 24 * s : 0));
+        if (!subtitle.isEmpty()) Captions.line(g, subtitle, pad, pad + 104 * s, 32 * s, false, 0xFFE0E0E0, w - 2 * pad);
+        if (timed) g.text(clock, w - pad - cw, pad + 52 * s, cs, true, WHITE);
+    }
+
+    /**
      * The lines and words over the sky: the constellations' figures and names, the bright stars' names, the first
      * {@code upTo} meteors (in the order they flew; {@code flash}: the one just flown, drawn white, -1 for none), the
      * radiant (the shower's ring; where the lines meet, a cross, once they're all drawn), "Trace them back" when
@@ -969,12 +982,7 @@ public final class ShowerPicture {
         }
         // the title, the clock, and the words under the sky
         float pad = 34 * s;
-        g.text(p.title.toUpperCase(Locale.US), pad, pad + 58 * s, 62 * s, true, p.shower != null ? GOLD : WHITE);
-        if (!p.subtitle.isEmpty()) g.text(p.subtitle, pad, pad + 104 * s, 32 * s, false, 0xFFE0E0E0);
-        if (clock != null && !clock.isEmpty()) {
-            float cs = 50 * s;
-            g.text(clock, p.w - pad - g.width(clock, cs, true), pad + 52 * s, cs, true, WHITE);
-        }
+        heading(g, p.w, s, p.title, p.subtitle, clock, p.shower != null);
         float y = p.skyH + 62 * s, max = p.w - 2 * pad;
         SkyChart.fit(g, p.caption, pad, y, 46 * s, true, WHITE, max);
         SkyChart.fit(g, p.verdict, pad, y + 58 * s, 32 * s, false, p.fit.clear ? GOLD : 0xFFE0E0E0, max);

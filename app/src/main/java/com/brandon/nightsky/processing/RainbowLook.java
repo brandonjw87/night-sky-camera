@@ -1460,7 +1460,10 @@ public final class RainbowLook {
         int w0 = pr.bin(R2 - 4), w1 = Math.min(pr.nb, pr.bin(R2 + 5.5) + 1);
         double[][] data = slice(prof, w0, w1), model = render(f, f.n, radii, w0, w1), tb = render(f, RainbowOptics.WATER_D, radii, w0, w1);
         double[] rad = Arrays.copyOfRange(radii, w0, w1), lumD = lum(data);
-        double pk = peakOf(rad, lumD, R2 - 1, R2 + 3, 1);
+        // 3.12: the second bow's brightest ring is looked for in its own light, the fitted sky taken away. It's faint (a
+        // few percent over the sky) and broad, so a sky brightening toward the horizon moved its top a tenth of a degree
+        double[] sky = background(f, rad);
+        double pk = peakOf(rad, minus(lumD, sky), R2 - 1, R2 + 3, 1);
         boolean clear = plain - f.chi2 > 25 * s2 && f.gain[1] > 0;
         if (!clear || Double.isNaN(pk)) return;
         r.contrast2 = contrastOf(rad, lumD, pk, -3.5, -1.5, 2.0, 3.5, 0.6);
@@ -1468,7 +1471,7 @@ public final class RainbowLook {
         if (!(r.contrast2 >= CONTRAST2) || !(r.colourSlope2 < -0.5 * HaloFinder.BOW_COLOUR) || pk < SECOND_LO || pk > SECOND_HI) return;
         r.second = true;
         r.peak2 = pk;
-        r.peak2Textbook = peakOf(rad, lum(tb), R2 - 2, R2 + 3.5, 1);
+        r.peak2Textbook = peakOf(rad, minus(lum(tb), sky), R2 - 2, R2 + 3.5, 1);
         r.n2 = f.n;
         r.radii2 = rad;
         r.data2 = data;
