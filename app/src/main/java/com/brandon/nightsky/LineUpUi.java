@@ -138,6 +138,7 @@ final class LineUpUi {
         if (a.place == null || a.offsetMs != 0 || a.locked() || a.readings.size() == 0) return false;
         // not over a list (Find, In view, Coming up): it would sit on its rows
         if (shown(a.findBox) || shown(a.inViewBox) || (a.timeTravel != null && shown(a.timeTravel.panel))) return false;
+        if (a.deepSky != null && shown(a.deepSky.panel)) return false; // 3.12 Deep sky: nor over Where in our galaxy?
         SkyWindow.Sky s = a.sky;
         if (s == null) return false;
         for (SkyWindow.Item it : s.items) if (LineUp.bright(it) && it.altDeg > 0) return true;

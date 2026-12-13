@@ -287,11 +287,12 @@ public final class SkyHunt {
         });
         for (Card c : cons) d.add(c);
         Tour.addCards(d); // 3.11 star-hop tours: a card for each tour finished
-        for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.DEEP) d.add(fromItem(it, Set.DEEP, 30));
+        for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.DEEP && DeepSky.card(it)) d.add(fromItem(it, Set.DEEP, 30)); // 3.12 Deep sky: not the ones it adds
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.BLACK_HOLE) d.add(fromItem(it, Set.HOLES, 40));
         for (SkyWindow.Item it : any.items) if (it.kind == SkyWindow.Kind.XRAY) d.add(fromItem(it, Set.HIDDEN, 25));
         for (SkyWindow.Item it : any.items) {
-            if (it.kind == SkyWindow.Kind.PROBE || it.kind == SkyWindow.Kind.POINT) d.add(fromItem(it, Set.CRAFT, it.kind == SkyWindow.Kind.POINT ? 40 : 50));
+            if ((it.kind == SkyWindow.Kind.PROBE || it.kind == SkyWindow.Kind.POINT) && DeepSky.card(it)) // 3.12 Deep sky: not our galaxy's middle and edge
+                d.add(fromItem(it, Set.CRAFT, it.kind == SkyWindow.Kind.POINT ? 40 : 50));
         }
         Card iss = new Card("sat:" + ISS, "the ISS", Set.SATS, 100);
         iss.about = "the International Space Station, with people on board";

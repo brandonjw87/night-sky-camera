@@ -186,6 +186,8 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
     TimeTravelUi timeTravel;
     LineUpUi lineUp;
     NightRed nightRed;
+    /** 3.12 Deep sky: the galaxies, clusters and nebulae at their real size, the Milky Way's band, Where in our galaxy? */
+    DeepSkyUi deepSky;
     int lockTries, lockFails;
 
     // the camera
@@ -713,6 +715,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         timeTravel = TimeTravelUi.attach(this);
         lineUp = LineUpUi.attach(this);
         nightRed = NightRed.attach(this);
+        deepSky = DeepSkyUi.attach(this); // 3.12 Deep sky: the shapes, the band, the card's Where in our galaxy?
 
         applyRed();
         hideBars();
@@ -784,6 +787,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             @Override
             public void run() {
                 BrightStars stars = SkyCatalog.get(ctx);
+                DeepSkyUi.load(ctx); // 3.12 Deep sky: OpenNGC's list and the Milky Way's band, before the sky is placed
                 catalogue = new SkyWindow.Catalogue(stars);
                 Hunt.adopt(catalogue);
                 Locator.Place p = place;
@@ -1654,6 +1658,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
         cardShoot.setVisibility(!it.shoot.isEmpty() && alt > 0 ? View.VISIBLE : View.GONE);
         cardShoot.setText("venus".equals(it.shoot) || "plane".equals(it.shoot) ? "Spot it with the 5x" : "Shoot it with the 5x");
         if ("comet".equals(it.shoot)) cardShoot.setText(CometShot.BUTTON); // 3.12 Comet
+        if (deepSky != null) deepSky.onCard(it); // 3.12 Deep sky: how big it looks, and Where in our galaxy?
         cardBox.setVisibility(View.VISIBLE);
         window.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         if (!it.moving()) {
@@ -2876,6 +2881,7 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             double[] M = v.fromJ2000(toEnu);
             ringTop = topBar != null && topBar.getHeight() > 0 ? topBar.getBottom() : 0;
             ringBottom = barTop(h) - dp(6);
+            if (deepSky != null) deepSky.band(c, v, M, p, utc); // 3.12 Deep sky: the Milky Way, under everything else
             ground(c, v, cam);
             figures(c, v, M, toEnu);
             if (cat != null) stars(c, v, M, toEnu, cat, picShown);
@@ -3261,6 +3267,10 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
 
         /** Draws an item's mark; its radius. */
         float marker(Canvas c, SkyWindow.Item it, float x, float y, SkyWindow.View v, double[] e, double[] sunEnu, int alpha) {
+            if (it.deep != null && deepSky != null) { // 3.12 Deep sky: its real size and shape (0: too small, today's oval)
+                float r = deepSky.glyph(c, it, x, y, alpha);
+                if (r > 0) return r;
+            }
             int col = (it.colour & 0x00FFFFFF) | (alpha << 24);
             fill.setColor(col);
             stroke.setColor(col);
@@ -3679,7 +3689,9 @@ public final class SkyWindowActivity extends Activity implements SkyCamera.Liste
             }
             String where = (alt < -2 ? "Through the Earth: " : "Looking ") + SkyPointer.where(alt, az);
             if (best < 0) {
-                caption("", where + (alt < -2 ? ". This is the sky on the other side of the planet." : ""));
+                String mw = deepSky != null ? deepSky.middleWords(v) : null; // 3.12 Deep sky: on the Milky Way
+                if (mw != null) caption("The Milky Way", mw + " · " + where);
+                else caption("", where + (alt < -2 ? ". This is the sky on the other side of the planet." : ""));
                 return;
             }
             String name, about;

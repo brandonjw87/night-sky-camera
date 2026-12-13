@@ -66,6 +66,10 @@
 #                                    itself on the charger, screen-down at night (a camera that cuts to 4 s), the Tonight card's
 #                                    "Ready" line and the meteor plan's; 14 meteors counted on the paired watch (taps, a held
 #                                    fireball, the crown, a swipe) during a rehearsal left undisturbed; the shower picture's card
+#   robo/run.sh DeepSky              the deep sky at its real size and the winter Milky Way (3.12): Taurus at 9 PM on 15 January
+#                                    2027 (the Pleiades' ring f tan(MajAx/2), no band with the Moon up, their card's Where in our
+#                                    galaxy? and Back, Andromeda and the Orion Nebula at 3x, red), then 1:30 AM: the band by the
+#                                    anticentre, "The Milky Way" in the caption, the edge's card and map, red
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,
