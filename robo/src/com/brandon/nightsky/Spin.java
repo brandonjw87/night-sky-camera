@@ -420,17 +420,43 @@ public class Spin {
         }
         check("the other groups, a line each: their latitudes as drawn, the well-seen ones' turns within 2% of the drawn, the trap \"changed shape\"",
                 lines && nl == names.size() - 1, nl + " lines; " + why);
-        // Galileo's proof
+        // Galileo's proof. 3.12: from January the Sun's north pole tips away from us, and the fortnight's far sightings
+        // near 66° out can lose a spot past the 70° the spots are looked for in; the app rightly leaves those out, and on
+        // some dates (28 of 200 from 1 November) the height left isn't sure enough to rule out a tenth of the radius. Then
+        // the app says so ("not sure enough yet") and that is what's checked; either way the words carry the sums' own
+        // numbers (3.11 compared their rounded "give or take 4%" with the 10%, which failed 26 sure proofs).
         String gal = galileoText(a);
-        Matcher gm = Pattern.compile("^Galileo's proof: (AR \\d{4}) slowed and squeezed as it neared the edge.*Its height above the Sun came out (-?\\d+)% of the radius, "
-                + "give or take (\\d+)%.*So it's on the Sun\\.$").matcher(gal);
-        boolean gok = gm.find();
-        String gn = gok ? gm.group(1) : "";
-        double far = gok ? Math.max(Math.abs(rb.where(gn, rb.first(gn))[1]), Math.abs(rb.where(gn, rb.last(gn))[1])) : 0;
-        check("Galileo's proof: a group truly seen 60° or more out (" + String.format(Locale.US, "%.0f°", far) + "), its height 0 within the error",
-                gok && far >= 60 && Math.abs(Double.parseDouble(gm.group(2))) <= 2 * Double.parseDouble(gm.group(3)) + 1
-                        && Double.parseDouble(gm.group(2)) + 3 * Double.parseDouble(gm.group(3)) < 10, gal);
-        check("  its speeds drawn: on the Sun and floating above it", Rainbow.find(content(a), SunSpinActivity.SpeedChart.class) != null, "");
+        com.brandon.nightsky.processing.SunSpin.Track gt = rb.report.galileo;
+        com.brandon.nightsky.processing.SunSpin.Height gh = gt == null ? null : gt.height;
+        boolean proof = gh != null && gh.proves();
+        Matcher gm = Pattern.compile(proof ? "^Galileo's proof: (AR \\d{4}) slowed and squeezed as it neared the edge.*Its height above the Sun came out (-?\\d+)% "
+                + "of the radius, give or take (\\d+)%.*So it's on the Sun\\.$" : "^(AR \\d{4})'s height above the Sun: (-?\\d+)% of the radius, give or take "
+                + "(\\d+)%: not sure enough yet to rule out Galileo's twentieth of the width\\. Catch it again near the edge\\.$").matcher(gal);
+        boolean gok = gh != null && gm.find() && gm.group(1).equals(gt.name()) && Math.abs(Double.parseDouble(gm.group(2)) - 100 * gh.h) <= 0.5001
+                && Math.abs(Double.parseDouble(gm.group(3)) - 100 * gh.sh) <= 0.5001;
+        String gn = gt == null ? "" : gt.name();
+        double far = gt == null ? 0 : Math.max(Math.abs(rb.where(gn, rb.first(gn))[1]), Math.abs(rb.where(gn, rb.last(gn))[1]));
+        if (gh != null) {
+            check((proof ? "Galileo's proof" : "Galileo's proof not sure enough yet, and said so") + ": a group truly seen 60° or more out ("
+                    + String.format(Locale.US, "%.0f°", far) + "), its height 0 within the error", gok && far >= 60 && Math.abs(gh.h) <= 2 * gh.sh + 0.01, gal);
+        } else {
+            // none to be had (6 of 200 dates, March and April): no group seen on 4 days or more with 2 of them 35° or less out
+            // and 1 still whole (none of its spots past the 70°) 60° or more out
+            boolean could = false;
+            for (com.brandon.nightsky.processing.SunSpin.Track k : rb.report.tracks) {
+                int use = 0, in = 0, out = 0;
+                for (com.brandon.nightsky.processing.SunSpin.Sighting x : k.seen) {
+                    if (!x.usable || x.young || x.cut || x.clipped) continue;
+                    use++;
+                    if (Math.abs(x.cmd) <= 35) in++;
+                    if (Math.abs(x.cmd) >= 60) out++;
+                }
+                could |= use >= 4 && in >= 2 && out >= 1;
+            }
+            check("Galileo's proof not to be had this fortnight (no group seen whole 60° or more out on top of 4 days' sightings), and the card says what "
+                    + "it would be", !could && gal.startsWith("Were the spots on the Sun, or little moons circling close to it?"), gal);
+        }
+        check("  its speeds drawn: on the Sun and floating above it", (Rainbow.find(content(a), SunSpinActivity.SpeedChart.class) != null) == (gh != null), "");
         // the equator's race
         String race = raceText(a);
         Matcher rm = Pattern.compile("^The equator wins! (AR \\d{4}) at (\\d+)° (north|south) turns once in ([0-9.]+) days; (AR \\d{4}) at (\\d+)° (north|south) takes "
@@ -443,6 +469,10 @@ public class Spin {
                     + "from them", lo, rb.lat(lo), hi, rb.lat(hi), rb.trueSid(lo), rb.trueSid(hi)), Math.abs(rb.lat(lo)) + 12 <= Math.abs(rb.lat(hi)) && A < B
                     && Math.abs(A / rb.trueSid(lo) - 1) <= 0.02 && Math.abs(B / rb.trueSid(hi) - 1) <= 0.02 && Math.abs(gain - 360 * (1 - A / B)) <= 1.5
                     && Math.abs(Double.parseDouble(rm.group(2)) - Math.abs(rb.meanLat(lo))) <= 1.5 && Math.abs(Double.parseDouble(rm.group(6)) - Math.abs(rb.meanLat(hi))) <= 1.5, race);
+        } else if (rb.report.race == null) {
+            // 3.12: on 2 of 200 start dates no two groups 12° apart are both measured to 1.5%: the card says how to race them
+            check("the equator's race not run yet (no two groups 12° apart both measured to 1.5%), and the card says how", race.startsWith("The Sun isn't "
+                    + "solid. Measure two groups well (each to 1.5%), 12° or more of latitude apart, and see which turns faster"), race);
         } else {
             check("the equator's race won", false, race);
         }
@@ -480,12 +510,13 @@ public class Spin {
                 && colours == month, colours + " colours, " + gold + " gold px");
         safety(Day.texts(content(a)));
         // the cards: back from the far side and the equator wins are new; not Carrington's (five groups), not the movie's yet
-        fld.waitFor(() -> Hunt.load(app).has("day:race") && Field.toastWith(t0, "Sky Hunt:") != null, 30_000);
+        boolean raced = rb.report.race != null; // 3.12: not on every date (above)
+        fld.waitFor(() -> Hunt.load(app).has(raced ? "day:race" : "day:return") && Field.toastWith(t0, "Sky Hunt:") != null, 30_000);
         SkyHunt hunt = Hunt.load(app);
         String toast = Field.toastWith(t0, "Sky Hunt:");
-        check("the fortnight's cards: back from the far side (the -12° group's last turn) and the equator wins, new; the others kept",
-                hunt.has("day:return") && hunt.has("day:race") && toast != null && toast.contains("New card: Back from the far side")
-                        && toast.contains("New card: The equator wins") && !toast.contains("New card: The Sun's turn") && returned(), String.valueOf(toast));
+        check("the fortnight's cards: back from the far side (the -12° group's last turn) and the equator wins (when it's run), new; the others kept",
+                hunt.has("day:return") && hunt.has("day:race") == raced && toast != null && toast.contains("New card: Back from the far side")
+                        && toast.contains("New card: The equator wins") == raced && !toast.contains("New card: The Sun's turn") && returned(), String.valueOf(toast));
         check("  not Carrington's curve (eight groups needed) nor the movie's (no movie yet)", !hunt.has("day:carrington") && !hunt.has("day:spinmovie"), "");
         checkPoints(hunt, "  ");
         boolean snaps = true;
@@ -685,7 +716,8 @@ public class Spin {
         ShadowLooper.idleMainLooper(2000, TimeUnit.MILLISECONDS);
         Thread.sleep(500);
         ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
-        check("the cards kept, none caught again (no banner)", Field.toastWith(t0, "Sky Hunt") == null && spinCards(Hunt.load(app)).size() == 8, "");
+        check("the cards kept, none caught again (no banner)", Field.toastWith(t0, "Sky Hunt") == null
+                && spinCards(Hunt.load(app)).size() == (rb.report.race != null ? 8 : 7), "");
         android.view.ViewRootImpl vri = a.getWindow().getDecorView().getViewRootImpl();
         OnBackInvokedCallback top = vri != null ? vri.getOnBackInvokedDispatcher().getTopCallback() : null;
         // as Rainbow's Back: Android's own callback (the screen adds none), then the system's answer for a screen that isn't
