@@ -530,20 +530,23 @@ final class DeepSkyUi {
      * (galactic longitude 90°) is to the left, as seen from that side.
      */
     static final class GalaxyMap extends View {
-        static final double RADIUS_LY = 50000, PITCH = Math.tan(Math.toRadians(12));
+        static final double RADIUS_LY = 50000, PITCH = Math.tan(Math.toRadians(12)), ARM_FROM_LY = 12000;
+        static final int ARM_STEPS = 120;
         DeepSky.Where w;
         int colour, ring;
+        /** Its name and the words by its arrow, made once in {@link #set} so drawing makes nothing new. */
+        String name = "", arrowWords = "";
+        boolean edge;
         final float dens;
         final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG), arm = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG),
                 line = new Paint(Paint.ANTI_ALIAS_FLAG), dash = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Path path = new Path();
 
         GalaxyMap(Context c) {
             super(c);
             dens = c.getResources().getDisplayMetrics().density;
             arm.setStyle(Paint.Style.STROKE);
-            arm.setStrokeCap(Paint.Cap.ROUND);
-            arm.setColor(0x40B0C4FF);
+            arm.setStrokeCap(Paint.Cap.BUTT);
+            arm.setColor(0xFFB0C4FF);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(1.6f * dens);
             dash.setStyle(Paint.Style.STROKE);
@@ -559,6 +562,9 @@ final class DeepSkyUi {
             this.w = w;
             this.colour = colour;
             this.ring = ring;
+            name = w.name.startsWith("the ") ? Character.toUpperCase(w.name.charAt(4)) + w.name.substring(5) : w.name;
+            edge = DeepSky.EDGE.equals(w.name);
+            arrowWords = edge ? "Out through the edge" : w.outside ? name + ": off the map" : name + " is this way";
             setContentDescription("A map of our galaxy from above. " + w.words);
             invalidate();
         }
@@ -588,21 +594,24 @@ final class DeepSkyUi {
             fill.setColor(0x55FFE9C4);
             c.drawOval(cx - 4000 * s, cy - 13000 * s, cx + 4000 * s, cy + 13000 * s, fill);
             c.restore();
-            // four spiral arms, trailing as the galaxy turns (clockwise, seen from this side)
-            arm.setStrokeWidth(Math.max(2 * dens, 2600 * s));
+            // four spiral arms, trailing as the galaxy turns (clockwise, seen from this side): each one turn long, from the
+            // bar's ends out to 45,600 light years, thinner and fainter as it goes. The Sun sits between two of them.
             for (int j = 0; j < 4; j++) {
-                path.rewind();
-                boolean first = true;
-                for (int k = 0; k <= 160; k++) {
-                    double r = 9000 * Math.exp(PITCH * k * 0.055);
-                    if (r > 52000) break;
+                float px = 0, py = 0;
+                for (int k = 0; k <= ARM_STEPS; k++) {
+                    double r = ARM_FROM_LY * Math.exp(PITCH * 2 * Math.PI * k / ARM_STEPS);
                     double phi = Math.PI - j * Math.PI / 2 + Math.log(r / 22500) / PITCH;
                     float x = sx(cx, s, r * Math.cos(phi), r * Math.sin(phi)), y = sy(cy, s, r * Math.cos(phi));
-                    if (first) path.moveTo(x, y);
-                    else path.lineTo(x, y);
-                    first = false;
+                    if (k > 0) {
+                        double m = (k - 0.5) / ARM_STEPS;
+                        double fade = m < 0.12 ? m / 0.12 : Math.pow((1 - m) / 0.88, 1.2);
+                        arm.setAlpha((int) Math.round(0x58 * fade));
+                        arm.setStrokeWidth(Math.max(1.5f * dens, (float) ((3200 - 2000 * m) * s)));
+                        c.drawLine(px, py, x, y, arm);
+                    }
+                    px = x;
+                    py = y;
                 }
-                c.drawPath(path, arm);
             }
             // the middle and the Sun
             fill.setColor(Color.WHITE);
@@ -615,9 +624,8 @@ final class DeepSkyUi {
             line.setColor(col);
             dash.setColor(col);
             fill.setColor(col);
-            String name = w.name.startsWith("the ") ? Character.toUpperCase(w.name.charAt(4)) + w.name.substring(5) : w.name;
-            boolean frameEdge = name.equals("Edge we look out through");
-            if (w.outside || Double.isNaN(w.x) || frameEdge) {
+            boolean below = false;
+            if (w.outside || Double.isNaN(w.x) || edge) {
                 // which way it is from the Sun, to the edge of the map (an arrow off it for another galaxy)
                 double l = Math.toRadians(w.lDeg);
                 float ux = (float) -Math.sin(l), uy = (float) -Math.cos(l);
@@ -625,10 +633,10 @@ final class DeepSkyUi {
                 float b = ox * ux + oy * uy, q = ox * ox + oy * oy - R * R;
                 float t = (float) (-b + Math.sqrt(Math.max(0, b * b - q)));
                 float ex = sunX + ux * t, ey = sunY + uy * t;
-                c.drawLine(sunX, sunY, ex, ey, w.outside || frameEdge ? line : dash);
-                if (w.outside || frameEdge) arrowHead(c, ex, ey, ux, uy, line);
-                String words = frameEdge ? "Out through the edge" : w.outside ? name + ": off the map" : name + " is this way";
-                label(c, words, ex + (ux >= 0 ? 6 * dens : -6 * dens - text.measureText(words)), ey + (uy >= 0 ? 14 * dens : -6 * dens), W);
+                c.drawLine(sunX, sunY, ex, ey, w.outside || edge ? line : dash);
+                if (w.outside || edge) arrowHead(c, ex, ey, ux, uy, line);
+                label(c, arrowWords, ex + (ux >= 0 ? 6 * dens : -6 * dens - text.measureText(arrowWords)), ey + (uy >= 0 ? 14 * dens : -6 * dens), W);
+                below = uy > 0.3f;
             } else {
                 float x = sx(cx, s, w.x, w.y), y = sy(cy, s, w.x);
                 float dx = x - sunX, dy = y - sunY, d = (float) Math.hypot(dx, dy), least = 12 * dens;
@@ -644,11 +652,15 @@ final class DeepSkyUi {
                     line.setColor(ring);
                     c.drawCircle(x, y, 7 * dens, line);
                 }
-                label(c, name, x + 8 * dens, y + (y < sunY ? -6 * dens : 16 * dens), W);
+                // its name beside its own dot, on the side away from the Sun
+                boolean left = x < sunX - 2 * dens;
+                label(c, name, left ? x - 10 * dens - text.measureText(name) : x + 10 * dens, y + 4 * dens, W);
+                below = y > sunY + 2 * dens;
             }
             fill.setColor(0xFFFFD54F);
             c.drawCircle(sunX, sunY, 4 * dens, fill);
-            label(c, "You are here (the Sun)", sunX + 8 * dens, sunY + 16 * dens, W);
+            // the Sun's words under it, or over it when the thing's line or dot is under it
+            label(c, "You are here (the Sun)", sunX + 8 * dens, below ? sunY - 9 * dens : sunY + 16 * dens, W);
             // how big: 10,000 light years
             float bar = (float) (10000 * s), bx = 8 * dens, by = H - 8 * dens;
             line.setColor(0xFFB0BEC5);

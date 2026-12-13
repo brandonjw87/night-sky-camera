@@ -201,6 +201,21 @@ public class DeepSky {
             a.closeCard();
         }
         zoomed("Andromeda Galaxy", 3f, "4_andromeda_3x");
+        // Andromeda's map: an arrow off it, another galaxy
+        SkyWindow.Item m31 = a.sky.find("Andromeda Galaxy");
+        if (m31 != null) {
+            a.showCard(m31, null);
+            hand.idle(50);
+            a.deepSky.whereButton.performClick();
+            hand.idle(100);
+            String mw = a.deepSky.panelWords.getText().toString();
+            check("Andromeda's map: a whole other galaxy, 2.5 million light years away, off the map", a.deepSky.panel.getVisibility() == View.VISIBLE
+                    && mw.contains("outside ours") && mw.contains("2.5 million light years"), mw);
+            screen("4b_andromeda_map");
+            a.deepSky.close();
+            a.closeCard();
+            hand.idle(50);
+        }
         zoomed("Orion Nebula", 3f, "5_orion_nebula_3x");
         // red at night: all of it red
         hold(Math.toDegrees(Astro.azimuth(mid)), Math.toDegrees(Astro.altitude(mid)));
