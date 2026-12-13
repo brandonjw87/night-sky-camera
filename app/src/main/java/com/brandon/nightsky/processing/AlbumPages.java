@@ -198,7 +198,7 @@ public final class AlbumPages {
     }
 
     /** A card's name after "Sam's": "sundog" for "A sundog", "Moon" for "the Moon", "Jupiter". */
-    static String bare(String name) {
+    public static String bare(String name) {
         String n = name.trim();
         String l = n.toLowerCase(Locale.US);
         if (l.startsWith("the ")) return n.substring(4);
@@ -208,7 +208,7 @@ public final class AlbumPages {
     }
 
     /** A card's name in the middle of a line: "the Moon", "a sundog", "Jupiter". */
-    static String lower(String name) {
+    public static String lower(String name) {
         String n = name.trim();
         String l = n.toLowerCase(Locale.US);
         if (l.startsWith("the ") || l.startsWith("an ") || l.startsWith("a ")) return Character.toLowerCase(n.charAt(0)) + n.substring(1);

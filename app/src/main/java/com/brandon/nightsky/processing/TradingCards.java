@@ -222,6 +222,31 @@ public final class TradingCards {
         public String fact = "", note = "", days = "", next = "";
         public int dayCount, ribbons;
 
+        /** The same card with no name on it, as a card shared with "Hide names on shared cards" on. */
+        public Face withoutName() {
+            Face f = new Face();
+            f.name = name;
+            f.set = set;
+            f.tier = tier;
+            f.date = date;
+            f.number = number;
+            f.foil = foil;
+            f.about = about;
+            f.points = points;
+            f.tierColour = tierColour;
+            f.hunterColour = hunterColour;
+            f.rarity = rarity;
+            f.star = star;
+            f.isFoil = isFoil;
+            f.fact = fact;
+            f.note = note;
+            f.days = days;
+            f.next = next;
+            f.dayCount = dayCount;
+            f.ribbons = ribbons;
+            return f;
+        }
+
         /** The face's words, as a screen reader says them. */
         public String frontWords() {
             StringBuilder b = new StringBuilder(name).append(". ").append(tier).append(" card, ").append(points).append(" points. ").append(set)
