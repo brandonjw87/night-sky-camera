@@ -70,6 +70,10 @@
 #                                    2027 (the Pleiades' ring f tan(MajAx/2), no band with the Moon up, their card's Where in our
 #                                    galaxy? and Back, Andromeda and the Orion Nebula at 3x, red), then 1:30 AM: the band by the
 #                                    anticentre, "The Milky Way" in the caption, the edge's card and map, red
+#   robo/run.sh Sunbeams             the Sunbeam Finder and Good right now (3.12): the Sun 3° down, rays swiped through it (found on
+#                                    the height, then with a Sun lock to under 1°), refusals, the point opposite, Snap, the
+#                                    Finder's own Sun lock; the Day tab's chips through thirteen skies, dawn to dusk, each opening
+#                                    its tool
 #
 # Output goes to $OUT (default build/robo): the test's log and pictures, and TEST.out (the console, whose end is shown).
 # Environment: ROBO_HOME (as for robo/setup.sh); ANDROID_JAR and ANDROID_RES_JAR (as for tools/build_apk.sh); SESSIONS,

@@ -9,9 +9,10 @@ import java.util.Locale;
  * works now is at the top, not tenth in a fixed list. Pure: the Sun, the Moon and Venus where you are, and the hour's
  * forecast ({@link QuestSky.Weather}, Open-Meteo's hours as the Hunt tab's quests read them). Snow and sunny showers
  * come first (they don't last), then thin high cloud (halos), a low Sun with a clear sky (the Sunset Lab, then the
- * Earth's shadow once it's down), the Sun 15-35° up in a clear sky (Measure the Earth), broken cloud with the Sun low
- * (sunbeams), Venus and the Moon in daylight (exactly when the Hunt tab's "Right now" names them: {@link QuestSky#rightNow}),
- * and the Cloud Collector or the Plane Spotter when nothing else fits. Nothing after dark, unless it's snowing.
+ * Earth's shadow once it's down, or before sunrise), the Sun 15-35° up in a clear sky (Measure the Earth), broken cloud
+ * with the Sun low (sunbeams), Venus and the Moon in daylight (exactly when the Hunt tab's "Right now" names them:
+ * {@link QuestSky#rightNow}), and the Cloud Collector or the Plane Spotter when nothing else fits, by day or in
+ * twilight. Nothing after dark, unless it's snowing.
  */
 public final class GoodNow {
     private GoodNow() {}
@@ -81,9 +82,9 @@ public final class GoodNow {
             out.add(new Pick(Tool.SUNSET, "Sunset Lab", (min > 0 ? "The Sun sets in " + min + (min == 1 ? " minute" : " minutes") : "The Sun is setting")
                     + (known ? " and the sky looks clear: watch it flatten." : ": if the west is clear, watch it flatten.")));
         }
-        if (west && sun < DOWN && sun >= SHADOW_LO && clearWest) {
-            out.add(new Pick(Tool.SHADOW, "Earth's shadow", "The Sun has just set: look east for the Earth's dark-blue shadow rising, with a pink band "
-                    + "on top."));
+        if (sun < DOWN && sun >= SHADOW_LO && clearWest) {
+            out.add(new Pick(Tool.SHADOW, "Earth's shadow", west ? "The Sun has just set: look east for the Earth's dark-blue shadow rising, with a "
+                    + "pink band on top." : "The Sun rises soon: look west for the Earth's dark-blue shadow sinking, with a pink band on top."));
         }
         if (sun >= EARTH_LO && sun <= EARTH_HI && (!known || (cloud < CLEAR && dry))) {
             out.add(new Pick(Tool.EARTH, "Measure the Earth", String.format(Locale.US, "The Sun is %.0f° up%s: just right to measure the Earth by a "
@@ -107,12 +108,14 @@ public final class GoodNow {
                         + "see in daylight.", m.alt, DayGuide.way(m.az), m.elong)));
             }
         }
-        if (sun > 0 && out.size() < 2) {
+        if (out.size() < 2) {
+            // day or twilight (after dark has gone already): never fewer than two chips when a fallback fits
             if (!known || cloud >= 10) {
                 if (!has(out, Tool.CLOUDS)) out.add(new Pick(Tool.CLOUDS, "Cloud Collector", "Which clouds are up there? Collect them."));
             }
             if (out.size() < 2 && (!known || cloud < 70)) {
-                out.add(new Pick(Tool.PLANES, "Plane Spotter", "Planes are up all day: point at one and find out where it's going."));
+                out.add(new Pick(Tool.PLANES, "Plane Spotter", sun > 0 ? "Planes are up all day: point at one and find out where it's going."
+                        : "Planes are still easy to see in twilight: point at one and find out where it's going."));
             }
         }
         while (out.size() > MAX) out.remove(out.size() - 1);

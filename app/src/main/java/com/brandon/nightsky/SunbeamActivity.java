@@ -580,10 +580,16 @@ public final class SunbeamActivity extends Activity implements HaloCamera.Listen
     /** The live picture ({@code w} x {@code h}, or its own size for 0) with the rays on it (and the caption), or null. */
     Bitmap picture(int w, int h, boolean caption) {
         if (!texture.isAvailable()) return null;
-        Bitmap b = w > 0 ? texture.getBitmap(w, h) : texture.getBitmap();
-        if (b == null) return null;
-        rays.paint(new Canvas(b), b.getWidth(), b.getHeight(), caption);
-        return b;
+        try {
+            Bitmap b = w > 0 ? texture.getBitmap(w, h) : texture.getBitmap();
+            if (b == null) return null;
+            rays.paint(new Canvas(b), b.getWidth(), b.getHeight(), caption);
+            return b;
+        } catch (RuntimeException e) {
+            // the surface going as the screen closes: no picture rather than a crash
+            android.util.Log.w("NightSky", "sunbeam picture", e);
+            return null;
+        }
     }
 
     /** The picture with the rays, where they meet and the Sun marked, saved in Pictures/NightSky. */
@@ -698,6 +704,7 @@ public final class SunbeamActivity extends Activity implements HaloCamera.Listen
                 float d = getResources().getDisplayMetrics().density;
                 live.setColor(0xFFFFFFFF);
                 live.setStrokeWidth(3 * d);
+                live.setShadowLayer(2 * d, 0, 0, 0x99000000);
                 c.drawLine(x0, y0, x1, y1, live);
             }
         }
@@ -713,6 +720,11 @@ public final class SunbeamActivity extends Activity implements HaloCamera.Listen
             horizon.setColor(0x99FFFFFF);
             horizon.setStrokeWidth(1.5f * d);
             horizon.setPathEffect(new DashPathEffect(new float[]{3 * d, 5 * d}, 0));
+            // a soft dark edge on every line, so they show on a white cloud as well as a blue sky
+            horizon.setShadowLayer(1.5f * d, 0, 0, 0x80000000);
+            solid.setShadowLayer(2 * d, 0, 0, 0x99000000);
+            dash.setShadowLayer(1.5f * d, 0, 0, 0x80000000);
+            ring.setShadowLayer(2 * d, 0, 0, 0x99000000);
             curve(c, v, hz, horizon);
             // the rays: solid where traced, dashed on beyond their ends
             solid.setColor(0xFFFFE082);

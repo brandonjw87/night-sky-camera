@@ -390,7 +390,15 @@ public final class SunbeamTest {
         check("5:10 PM, the Sun just set behind broken cloud: rays fanning up in the south-west, meeting again in the north-east", beams != null
                 && beams.why.contains("just below the horizon in the south-west") && beams.why.contains("meeting again in the north-east"),
                 names(af) + (beams == null ? "" : ": " + beams.why));
-        check("5:10 PM, clear: the Earth's shadow", !afc.isEmpty() && afc.get(0).tool == GoodNow.Tool.SHADOW, names(afc));
+        check("5:10 PM, clear: the Earth's shadow, then the Plane Spotter (two chips in twilight too)", names(afc).equals("[Earth's shadow, Plane Spotter]")
+                && afc.get(0).why.contains("look east") && afc.get(1).why.contains("twilight"), names(afc));
+        check("5:10 PM, broken cloud: the Sunbeam Finder, then the Cloud Collector", names(af).equals("[Sunbeam Finder, Cloud Collector]"), names(af));
+        long t700 = local(2027, 1, 15, 7, 0);
+        double dawn = Astro.altitude(Astro.sunEnu(t700, LAT * DEG, LON * DEG)) / DEG;
+        List<GoodNow.Pick> am = GoodNow.picks(LAT, LON, t700, clear);
+        check(String.format(Locale.US, "7:00 AM, clear, the Sun %.1f° down and rising: the Earth's shadow in the west first", -dawn), dawn < GoodNow.DOWN
+                && dawn > GoodNow.SHADOW_LO && !am.isEmpty() && am.get(0).tool == GoodNow.Tool.SHADOW && am.get(0).why.contains("look west"),
+                names(am) + (am.isEmpty() ? "" : ": " + am.get(0).why));
         long nine = local(2027, 1, 15, 21, 0);
         check("9 PM: no chips; snowing at 9 PM, the Snowflake Catcher alone", GoodNow.picks(LAT, LON, nine, clear).isEmpty()
                 && names(GoodNow.picks(LAT, LON, nine, snow)).equals("[Snowflake Catcher]"), names(GoodNow.picks(LAT, LON, nine, snow)));
@@ -405,9 +413,10 @@ public final class SunbeamTest {
             List<GoodNow.Pick> l = GoodNow.picks(LAT, LON, tt, clear);
             most = Math.max(most, l.size());
             double sun = Astro.altitude(Astro.sunEnu(tt, LAT * DEG, LON * DEG)) / DEG;
-            if (sun > 0 && l.isEmpty()) empty++;
+            if (sun > GoodNow.SHADOW_LO && l.isEmpty()) empty++;
         }
-        check("all day, every 10 minutes: never more than three chips, never none while the Sun is up", most <= 3 && empty == 0, most + " at most");
+        check("all day, every 10 minutes: never more than three chips, never none from first light to last", most <= 3 && empty == 0,
+                most + " at most, " + empty + " times none");
     }
 
     /** Venus and the Moon: the chips name them exactly when the Hunt tab's "Right now" line does (it names Venus first). */
