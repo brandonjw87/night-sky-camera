@@ -1109,7 +1109,9 @@ public final class SpinTest {
             ok &= c != null && c.set == SkyHunt.Set.SPIN && c.points == Integer.parseInt(w[1]);
         }
         check("nine cards of the Sun's spin, with the research note's points", ok, spin.size() + " cards");
-        check("the daytime sky's own fourteen cards as they were", deck.of(SkyHunt.Set.DAY).size() == 14, deck.of(SkyHunt.Set.DAY).size() + "");
+        // 3.12 Sunbeams: the Day set also holds the Sunbeam Finder's five
+        check("the daytime sky's own fourteen cards as they were, and the Sunbeam Finder's five", deck.of(SkyHunt.Set.DAY).size() == 19,
+                deck.of(SkyHunt.Set.DAY).size() + "");
         SkyHunt h = new SkyHunt();
         long t = when;
         for (String id : lane.report.cards) h.caught(deck, deck.get(id), t += 60_000, false, NY, null);

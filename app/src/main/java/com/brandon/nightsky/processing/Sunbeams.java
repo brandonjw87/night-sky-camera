@@ -32,14 +32,14 @@ public final class Sunbeams {
     public static final double FAR_DEG = 25;
     /** The found tolerance's floor (degrees): on the whole angle, and on the height alone. */
     public static final double FOUND_ANGLE_DEG = 2, FOUND_HEIGHT_DEG = 1;
+    /** And its ceiling (degrees): rays that fix the point less surely than this aren't a find, whatever they say. */
+    public static final double MOST_ANGLE_DEG = 4, MOST_HEIGHT_DEG = 3;
     /** The Sun has set (its centre's height, degrees, as seen): "Rays from a set Sun". */
     public static final double SET_DEG = -0.8;
     /** "The hidden Sun found to 1°" (degrees, on the whole angle). */
     public static final double TO_1_DEG = 1;
     /** Both ends within this long (ms): rays to the Sun and to its opposite. */
     public static final long BOTH_MS = 30 * 60_000L;
-    /** The rays' planes must turn this much (degrees) between them, or they all lie along one line. */
-    static final double FAN_DEG = 2;
 
     /** The Sunbeam Finder's Sky Hunt cards: {id, name, about, points} (in the Day set). */
     public static final String[][] CARDS = {
@@ -81,12 +81,20 @@ public final class Sunbeams {
     public static final class Meet {
         /** The meeting point (unit, east-north-up), on the side of the sky the rays were drawn on. */
         public double[] r;
-        /** Its give or take (degrees), and each ray's miss (degrees). */
+        /**
+         * The research's give or take (degrees): the rays' misses weighted by their lengths, shared among the rays beyond
+         * the two any point needs. Over 5° and the lines don't meet in one place. Each ray's miss (degrees).
+         */
         public double sigmaDeg;
         public double[] missDeg;
-        /** How many rays, and how much their planes turn between them (degrees: tiny when they all lie along one line). */
         public int n;
-        public double fanDeg;
+        /**
+         * How surely the meeting point is fixed (degrees, one standard deviation): up and down, and in its least sure
+         * direction. Rays far from where they meet, or nearly side by side, fix it less surely than the misses alone say.
+         */
+        public double heightSigmaDeg, sureDeg;
+        /** The finger's wobble the misses imply (degrees at each ray's ends, a typical 0.3° counted in for few rays). */
+        public double wobbleDeg;
 
         public double heightDeg() {
             return Math.asin(Math.max(-1, Math.min(1, r[2]))) / DEG;
@@ -97,55 +105,99 @@ public final class Sunbeams {
         }
     }
 
-    /** Where the rays meet (null for fewer than two rays with a plane). */
+    /** A finger's typical wobble (degrees at a ray's ends): counted in as two rays' worth when only a few are traced. */
+    static final double WOBBLE_DEG = 0.3;
+
+    /**
+     * Where the rays meet (null for fewer than two rays with a plane). First as the research has it, each ray's plane
+     * weighted by its length; then (as a short ray far from the meeting point swings its circle a long way there) by how
+     * surely each ray fixes its circle at the meeting point, for wobbly ends: 1 over the circle's spread there, which is
+     * [sin²(L/2 - φ) + sin²(L/2 + φ)] / sin²L for a ray L long whose middle is φ along its circle from the meeting point.
+     */
     public static Meet meet(List<Ray> rays) {
-        double[][] M = new double[3][3];
+        List<double[]> normals = new ArrayList<double[]>(), mids = new ArrayList<double[]>();
+        List<Double> lens = new ArrayList<Double>();
         double[] side = new double[3];
-        double wSum = 0;
-        int n = 0;
-        List<double[]> normals = new ArrayList<double[]>();
-        List<Double> weights = new ArrayList<Double>();
         for (Ray ray : rays) {
             double[] nn = ray.normal();
             if (nn == null) continue;
-            double w = ray.lengthDeg() * DEG;
-            for (int i = 0; i < 3; i++) {
-                for (int j = 0; j < 3; j++) M[i][j] += w * nn[i] * nn[j];
-                side[i] += ray.a[i] + ray.b[i];
-            }
             normals.add(nn);
-            weights.add(w);
-            wSum += w;
-            n++;
+            mids.add(unit(new double[]{ray.a[0] + ray.b[0], ray.a[1] + ray.b[1], ray.a[2] + ray.b[2]}));
+            lens.add(ray.lengthDeg() * DEG);
+            for (int i = 0; i < 3; i++) side[i] += ray.a[i] + ray.b[i];
         }
+        int n = normals.size();
         if (n < 2) return null;
-        double[] d = new double[3];
-        double[][] V = new double[3][3];
-        Rot.jacobi(M, d, V);
-        int lo = 0, hi = 0;
-        for (int i = 1; i < 3; i++) {
-            if (d[i] < d[lo]) lo = i;
-            if (d[i] > d[hi]) hi = i;
+        double[] w = new double[n];
+        for (int k = 0; k < n; k++) w[k] = lens.get(k);
+        double[] r = smallest(normals, w, side);
+        for (int pass = 0; pass < 4; pass++) {
+            for (int k = 0; k < n; k++) w[k] = sureness(normals.get(k), mids.get(k), lens.get(k), r);
+            r = smallest(normals, w, side);
         }
-        int mid = 3 - lo - hi;
-        if (lo == hi) mid = (lo + 1) % 3;
-        double[] r = unit(new double[]{V[0][lo], V[1][lo], V[2][lo]});
-        if (dot(r, side) < 0) r = new double[]{-r[0], -r[1], -r[2]};
         Meet m = new Meet();
         m.r = r;
         m.n = n;
         m.missDeg = new double[n];
-        double s2 = 0;
+        double s2 = 0, lSum = 0, ws2 = 0;
         for (int k = 0; k < n; k++) {
             double miss = Math.asin(Math.min(1, Math.abs(dot(normals.get(k), r))));
             m.missDeg[k] = miss / DEG;
-            s2 += weights.get(k) * miss * miss;
+            s2 += lens.get(k) * miss * miss;
+            lSum += lens.get(k);
+            ws2 += w[k] * miss * miss;
         }
-        m.sigmaDeg = Math.sqrt(s2 / wSum) / Math.sqrt(Math.max(1, n - 2)) / DEG;
-        // the planes' turn: the middle eigenvalue against the largest is tan²(half the angle between two equal rays' planes)
-        double ratio = d[hi] <= 0 ? 0 : Math.max(0, d[mid]) / d[hi];
-        m.fanDeg = 2 * Math.atan(Math.sqrt(ratio)) / DEG;
+        m.sigmaDeg = Math.sqrt(s2 / lSum) / Math.sqrt(Math.max(1, n - 2)) / DEG;
+        // the wobble, with a typical finger's counted in as two more rays (three rays leave one ray's worth to judge by)
+        double wob = WOBBLE_DEG * DEG;
+        double wobble2 = (ws2 + 2 * wob * wob) / (Math.max(0, n - 2) + 2);
+        m.wobbleDeg = Math.sqrt(wobble2) / DEG;
+        // how surely r is fixed: the planes' pull on it across the sky there (u along the horizon, v up), inverted
+        double[] u = cross(new double[]{0, 0, 1}, r);
+        if (len(u) < 1e-9) u = new double[]{1, 0, 0};
+        u = unit(u);
+        double[] v = cross(r, u);
+        double auu = 0, auv = 0, avv = 0;
+        for (int k = 0; k < n; k++) {
+            double nu = dot(normals.get(k), u), nv = dot(normals.get(k), v);
+            auu += w[k] * nu * nu;
+            auv += w[k] * nu * nv;
+            avv += w[k] * nv * nv;
+        }
+        double det = auu * avv - auv * auv;
+        if (det <= 1e-18 * Math.max(1e-300, (auu + avv) * (auu + avv))) {
+            m.heightSigmaDeg = m.sureDeg = Double.POSITIVE_INFINITY;
+        } else {
+            double cuu = wobble2 * avv / det, cvv = wobble2 * auu / det, cuv = -wobble2 * auv / det;
+            double half = (cuu + cvv) / 2, root = Math.sqrt(Math.max(0, (cuu - cvv) * (cuu - cvv) / 4 + cuv * cuv));
+            m.heightSigmaDeg = Math.sqrt(cvv) / DEG;
+            m.sureDeg = Math.sqrt(half + root) / DEG;
+        }
         return m;
+    }
+
+    /** The point nearest all the weighted planes: the smallest eigenvalue's eigenvector, on the rays' side of the sky. */
+    static double[] smallest(List<double[]> normals, double[] w, double[] side) {
+        double[][] M = new double[3][3];
+        for (int k = 0; k < normals.size(); k++) {
+            double[] nn = normals.get(k);
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) M[i][j] += w[k] * nn[i] * nn[j];
+        }
+        double[] d = new double[3];
+        double[][] V = new double[3][3];
+        Rot.jacobi(M, d, V);
+        int lo = 0;
+        for (int i = 1; i < 3; i++) if (d[i] < d[lo]) lo = i;
+        double[] r = unit(new double[]{V[0][lo], V[1][lo], V[2][lo]});
+        return dot(r, side) < 0 ? new double[]{-r[0], -r[1], -r[2]} : r;
+    }
+
+    /** How surely a ray fixes its circle at {@code r}: 1 over the circle's spread there, per unit wobble of its ends. */
+    static double sureness(double[] n, double[] mid, double len, double[] r) {
+        double[] t = cross(n, mid);
+        double phi = Math.atan2(dot(r, t), dot(r, mid));
+        double a = Math.sin(len / 2 - phi), b = Math.sin(len / 2 + phi), sl = Math.sin(len);
+        return sl * sl / Math.max(1e-12, a * a + b * b);
     }
 
     /** What the rays say, against the Sun. */
@@ -197,12 +249,12 @@ public final class Sunbeams {
         Meet m = meet(rays);
         v.meet = m;
         v.r = m.r;
-        if (m.fanDeg < FAN_DEG) {
-            v.refusal = "These rays all run along one line, so they can't show where they meet. Trace rays that fan out.";
-            return v;
-        }
         if (m.sigmaDeg > MAX_SIGMA_DEG) {
             v.refusal = "These lines don't meet in one place, and sunbeams always do. Contrails or cloud streets?";
+            return v;
+        }
+        if (m.sureDeg > MAX_SIGMA_DEG) {
+            v.refusal = "These rays run side by side, so they can't show where they meet. Trace rays that fan out from different parts of the sky.";
             return v;
         }
         double toSun = angle(m.r, v.sun);
@@ -216,11 +268,14 @@ public final class Sunbeams {
             v.refusal = "They meet far from the Sun: not sunbeams.";
             return v;
         }
+        // found within twice how surely the rays fix the point (the research's give or take is how well they agree, which
+        // says too little when the rays are far from where they meet), and never stricter than the research's floors
+        // (and never more forgiving than the ceilings: a lucky guess isn't a find)
         if (locked) {
-            v.tolDeg = Math.max(FOUND_ANGLE_DEG, 2 * m.sigmaDeg);
+            v.tolDeg = Math.min(MOST_ANGLE_DEG, Math.max(FOUND_ANGLE_DEG, 2 * Math.max(m.sigmaDeg, m.sureDeg)));
             v.found = v.offDeg < v.tolDeg;
         } else {
-            v.tolDeg = Math.max(FOUND_HEIGHT_DEG, 2 * m.sigmaDeg);
+            v.tolDeg = Math.min(MOST_HEIGHT_DEG, Math.max(FOUND_HEIGHT_DEG, 2 * Math.max(m.sigmaDeg, m.heightSigmaDeg)));
             v.found = Math.abs(v.heightOffDeg) < v.tolDeg;
         }
         v.words = words(v);
